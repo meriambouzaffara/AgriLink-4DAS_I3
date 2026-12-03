@@ -7,6 +7,7 @@ import tn.agrilink.backend.qualitycertificationservice.dto.ChangerStatutCertific
 import tn.agrilink.backend.qualitycertificationservice.services.ICertificationService;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -51,10 +52,19 @@ public class CertificationController {
     }
 
     // Archiver une certification
+
+    // Archiver une certification
     @PatchMapping("/{id}/archivage")
-    public void archive(@PathVariable Long id) {
+    public Map<String, String> archive(@PathVariable Long id) {
+
         service.archive(id);
+
+        return Map.of(
+                "message",
+                "La certification a été archivée avec succès."
+        );
     }
+
 
     // Rechercher les certifications par nom
     @GetMapping("/recherche")

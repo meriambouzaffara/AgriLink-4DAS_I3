@@ -144,6 +144,7 @@ public class CertificationService implements ICertificationService {
                 .toList();
     }
 
+
     @Override
     public void archive(Long id) {
 
@@ -152,10 +153,19 @@ public class CertificationService implements ICertificationService {
                         "Certification introuvable avec ID : " + id
                 ));
 
+        // Vérifier si la certification est déjà archivée
+        if (certification.getStatut() == StatutCertification.ARCHIVEE) {
+            throw new BusinessException(
+                    "Cette certification est déjà archivée."
+            );
+        }
+
+        // Archivage sans suppression de la base
         certification.setStatut(StatutCertification.ARCHIVEE);
 
         repo.save(certification);
     }
+
 
 
     @Override
