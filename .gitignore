@@ -1,3 +1,11 @@
+
+# IntelliJ IDEA
 .idea/
+**/.idea/
 *.iml
+
+# Maven generated files
+**/target/
+
+# macOS
 .DS_Store
