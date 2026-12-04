@@ -1,0 +1,181 @@
+<app-quality-header
+  [pageTitle]="isEditMode() ? 'MODIFIER LE CONTRÔLE QUALITÉ' : 'NOUVEAU CONTRÔLE QUALITÉ'"
+  [currentPage]="isEditMode() ? 'Modifier contrôle #' + controlId() : 'Nouveau contrôle'"
+/>
+
+<main class="quality-page-body">
+  <div class="container">
+
+    <div class="quality-toolbar">
+      <div class="quality-toolbar-title">
+        <h2>
+          {{ isEditMode() ? 'Modifier le contrôle #' + controlId() : 'Enregistrer un contrôle qualité' }}
+        </h2>
+        <p>
+          {{
+            isEditMode()
+              ? 'Mettez à jour les informations et la décision qualité d’un contrôle en cours.'
+              : 'Planifiez et enregistrez un nouveau contrôle qualité pour une récolte agricole.'
+          }}
+        </p>
+      </div>
+
+      <div class="quality-toolbar-actions">
+        <button type="button" class="btn-q-secondary" (click)="retour()">
+          <i class="fa fa-arrow-left"></i>
+          <span>Retour à la liste</span>
+        </button>
+      </div>
+    </div>
+
+    @if (initialLoading()) {
+      <div class="quality-card loading-state" role="status">
+        <i class="fa fa-spinner fa-spin"></i>
+        Chargement du contrôle qualité...
+      </div>
+    } @else {
+      @if (isEditMode() && !isEditable) {
+        <div class="q-alert q-alert-warning" role="alert">
+          <div class="q-alert-main">
+            <i class="fa fa-lock"></i>
+            <span>
+              Ce contrôle a le statut <strong>{{ statusLabel(currentStatut()) }}</strong>.
+              Conformément aux règles métier, seuls les contrôles <strong>En cours</strong> peuvent être modifiés.
+            </span>
+          </div>
+        </div>
+      }
+
+      <form class="quality-card form-card" (ngSubmit)="submit()">
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="dateControle">Date et heure *</label>
+            <input
+              id="dateControle"
+              type="datetime-local"
+              name="dateControle"
+              [(ngModel)]="dateControle"
+              [disabled]="!isEditable"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="typeControle">Type de contrôle *</label>
+            <select
+              id="typeControle"
+              name="typeControle"
+              [(ngModel)]="typeControle"
+              [disabled]="!isEditable"
+              required
+            >
+              @for (type of typesControle; track type) {
+                <option [value]="type">{{ typeLabel(type) }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="recolteId">ID de la récolte (UUID) *</label>
+            <input
+              id="recolteId"
+              type="text"
+              name="recolteId"
+              [(ngModel)]="recolteId"
+              placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+              [disabled]="!isEditable"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="idResponsable">ID du responsable *</label>
+            <input
+              id="idResponsable"
+              type="number"
+              name="idResponsable"
+              [(ngModel)]="idResponsable"
+              min="1"
+              [disabled]="!isEditable"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="decision">Décision qualité</label>
+            <select
+              id="decision"
+              name="decision"
+              [(ngModel)]="decision"
+              [disabled]="!isEditable"
+            >
+              <option value="">Non renseignée</option>
+              <option value="CONFORME">Conforme</option>
+              <option value="NON_CONFORME">Non conforme</option>
+            </select>
+          </div>
+
+          <div class="form-group full-width">
+            <label for="observations">Observations</label>
+            <textarea
+              id="observations"
+              name="observations"
+              [(ngModel)]="observations"
+              maxlength="2000"
+              rows="5"
+              placeholder="Observations techniques du contrôle..."
+              [disabled]="!isEditable"
+            ></textarea>
+            <small>{{ observations.length }} / 2000 caractères</small>
+          </div>
+        </div>
+
+        @if (!isEditMode()) {
+          <div class="info-box">
+            <i class="fa fa-info-circle"></i>
+            <span>
+              Le contrôle sera créé avec le statut <strong>En cours</strong>. Vous pourrez renseigner ou modifier
+              la décision qualité avant sa finalisation.
+            </span>
+          </div>
+        }
+
+        @if (error()) {
+          <div class="q-alert q-alert-error form-alert" role="alert">
+            <div class="q-alert-main">
+              <i class="fa fa-exclamation-circle"></i>
+              <span>{{ error() }}</span>
+            </div>
+          </div>
+        }
+
+        @if (success()) {
+          <div class="q-alert q-alert-success form-alert" role="status">
+            <div class="q-alert-main">
+              <i class="fa fa-check-circle"></i>
+              <span>{{ success() }}</span>
+            </div>
+          </div>
+        }
+
+        <div class="form-actions">
+          <button type="button" class="btn-q-secondary" (click)="retour()">
+            Annuler
+          </button>
+
+          <button type="submit" class="btn-q-primary" [disabled]="loading() || !isEditable">
+            <i class="fa fa-check"></i>
+            <span>
+              {{
+                loading()
+                  ? (isEditMode() ? 'Enregistrement...' : 'Création...')
+                  : (isEditMode() ? 'Enregistrer les modifications' : 'Créer le contrôle')
+              }}
+            </span>
+          </button>
+        </div>
+      </form>
+    }
+
+  </div>
+</main>

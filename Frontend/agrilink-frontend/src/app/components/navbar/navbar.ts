@@ -27,6 +27,7 @@ export class Navbar {
     { label: 'Offres Producteurs', href: '/product/orange-maltaise-succulente', isFarmer: false, isCoop: false },
     { label: 'Services', href: '/#services', isFarmer: false, isCoop: false },
     { label: 'Contact', href: '/#contact', isFarmer: false, isCoop: false },
+    {label: 'Qualité & Certifications',href: '/espace-qualite',isFarmer: false,isCoop: false},
   ];
 
   constructor() {

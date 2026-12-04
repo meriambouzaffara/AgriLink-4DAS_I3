@@ -1,0 +1,222 @@
+<app-quality-header
+  pageTitle="TABLEAU DE BORD QUALITÉ & CERTIFICATION"
+  currentPage="Tableau de bord"
+  [controlsCount]="totalControls()"
+  [certificationsCount]="totalCertifications()"
+  [reportsCount]="totalReports()"
+/>
+
+<main class="quality-page-body">
+  <div class="container">
+
+    <div class="quality-toolbar">
+      <div class="quality-toolbar-title">
+        <h2>Vue d'ensemble Qualité</h2>
+        <p>Suivez les contrôles qualité, les certifications agricoles et les rapports PDF générés.</p>
+      </div>
+
+      <div class="quality-toolbar-actions">
+        <button type="button" class="btn-q-refresh" (click)="refresh()" [disabled]="loading()">
+          <i class="fa fa-arrows-rotate" [class.fa-spin]="loading()"></i>
+          <span>Actualiser</span>
+        </button>
+      </div>
+    </div>
+
+    @if (hasError()) {
+      <div class="q-alert q-alert-warning" role="alert">
+        <div class="q-alert-main">
+          <i class="fa fa-exclamation-triangle"></i>
+          <span>Certaines données n'ont pas pu être chargées. Vérifiez que le microservice MS6 (port 8086) est démarré.</span>
+        </div>
+      </div>
+    }
+
+    @if (loading()) {
+      <div class="quality-card loading-state" role="status">
+        <i class="fa fa-spinner fa-spin"></i>
+        Chargement des indicateurs qualité...
+      </div>
+    } @else {
+
+      <!-- CONTROLES KPI -->
+      <section class="dashboard-section">
+        <div class="section-header-row">
+          <div class="section-title-block">
+            <div class="section-icon"><i class="fa fa-clipboard-check"></i></div>
+            <div>
+              <h3>Contrôles qualité</h3>
+              <p>Suivi des opérations de contrôle sur les récoltes</p>
+            </div>
+          </div>
+          <a routerLink="/espace-qualite/controles" class="section-link">Gérer les contrôles →</a>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card kpi-total">
+            <div class="kpi-icon"><i class="fa fa-list"></i></div>
+            <span class="kpi-label">Total des contrôles</span>
+            <strong class="kpi-value">{{ totalControls() }}</strong>
+          </div>
+
+          <div class="kpi-card kpi-progress">
+            <div class="kpi-icon"><i class="fa fa-clock"></i></div>
+            <span class="kpi-label">En cours</span>
+            <strong class="kpi-value">{{ controlsInProgress() }}</strong>
+          </div>
+
+          <div class="kpi-card kpi-completed">
+            <div class="kpi-icon"><i class="fa fa-check-circle"></i></div>
+            <span class="kpi-label">Terminés</span>
+            <strong class="kpi-value">{{ completedControls() }}</strong>
+          </div>
+
+          <div class="kpi-card kpi-cancelled">
+            <div class="kpi-icon"><i class="fa fa-times-circle"></i></div>
+            <span class="kpi-label">Annulés</span>
+            <strong class="kpi-value">{{ cancelledControls() }}</strong>
+          </div>
+        </div>
+      </section>
+
+      <!-- CERTIFICATIONS KPI -->
+      <section class="dashboard-section">
+        <div class="section-header-row">
+          <div class="section-title-block">
+            <div class="section-icon"><i class="fa fa-award"></i></div>
+            <div>
+              <h3>Certifications agricoles</h3>
+              <p>Suivi de la validité et de l'archivage des certificats</p>
+            </div>
+          </div>
+          <a routerLink="/espace-qualite/certifications" class="section-link">Gérer les certifications →</a>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card kpi-total">
+            <div class="kpi-icon"><i class="fa fa-certificate"></i></div>
+            <span class="kpi-label">Total des certifications</span>
+            <strong class="kpi-value">{{ totalCertifications() }}</strong>
+          </div>
+
+          <div class="kpi-card kpi-completed">
+            <div class="kpi-icon"><i class="fa fa-shield-alt"></i></div>
+            <span class="kpi-label">Validées</span>
+            <strong class="kpi-value">{{ validCertifications() }}</strong>
+          </div>
+
+          <div class="kpi-card kpi-progress">
+            <div class="kpi-icon"><i class="fa fa-exclamation-circle"></i></div>
+            <span class="kpi-label">Expirées</span>
+            <strong class="kpi-value">{{ expiredCertifications() }}</strong>
+          </div>
+
+          <div class="kpi-card kpi-cancelled">
+            <div class="kpi-icon"><i class="fa fa-archive"></i></div>
+            <span class="kpi-label">Archivées</span>
+            <strong class="kpi-value">{{ archivedCertifications() }}</strong>
+          </div>
+        </div>
+      </section>
+
+      <!-- QUICK NAVIGATION CARDS -->
+      <section class="quick-nav-grid" aria-label="Accès rapides MS6">
+        <div class="quick-nav-card">
+          <div class="qnc-icon"><i class="fa fa-clipboard-list"></i></div>
+          <div class="qnc-body">
+            <h4>Planifier un contrôle qualité</h4>
+            <p>Enregistrez une inspection de réception, stockage ou expédition sur une récolte.</p>
+          </div>
+          <a routerLink="/espace-qualite/controles/nouveau" class="btn-q-primary">
+            <i class="fa fa-plus"></i> Créer un contrôle
+          </a>
+        </div>
+
+        <div class="quick-nav-card">
+          <div class="qnc-icon qnc-gold"><i class="fa fa-award"></i></div>
+          <div class="qnc-body">
+            <h4>Délivrer une certification</h4>
+            <p>Associez un certificat qualité officiel et ses dates de validité à une récolte.</p>
+          </div>
+          <a routerLink="/espace-qualite/certifications/nouvelle" class="btn-q-accent">
+            <i class="fa fa-plus"></i> Ajouter une certification
+          </a>
+        </div>
+
+        <div class="quick-nav-card">
+          <div class="qnc-icon qnc-blue"><i class="fa fa-file-pdf"></i></div>
+          <div class="qnc-body">
+            <h4>Rapports PDF ({{ totalReports() }})</h4>
+            <p>Générez des rapports officiels de contrôles ou certifications et téléchargez-les en PDF.</p>
+          </div>
+          <a routerLink="/espace-qualite/rapports" class="btn-q-secondary">
+            <i class="fa fa-folder-open"></i> Ouvrir les rapports
+          </a>
+        </div>
+      </section>
+
+      <!-- RECENT DATA -->
+      <div class="details-grid">
+        <section class="dash-box">
+          <div class="box-header">
+            <div>
+              <h3><i class="fa fa-clipboard-list"></i> Derniers contrôles</h3>
+              <p>Les cinq derniers contrôles enregistrés</p>
+            </div>
+            <a routerLink="/espace-qualite/controles">Voir tout →</a>
+          </div>
+
+          @if (recentControls().length > 0) {
+            @for (control of recentControls(); track control.idControle) {
+              <div class="data-row">
+                <div class="data-info">
+                  <strong>
+                    Contrôle #{{ control.idControle }} · {{ typeLabel(control.typeControle) }}
+                  </strong>
+                  <span>
+                    {{ control.dateControle | date:'dd/MM/yyyy HH:mm' }} ·
+                    Décision : {{ decisionLabel(control.decision) }}
+                  </span>
+                </div>
+                <span class="status-badge" [class]="'status-' + control.statut.toLowerCase()">
+                  {{ controlStatusLabel(control.statut) }}
+                </span>
+              </div>
+            }
+          } @else {
+            <p class="empty-state-inline">Aucun contrôle enregistré.</p>
+          }
+        </section>
+
+        <section class="dash-box">
+          <div class="box-header">
+            <div>
+              <h3><i class="fa fa-award"></i> Dernières certifications</h3>
+              <p>Les cinq dernières certifications enregistrées</p>
+            </div>
+            <a routerLink="/espace-qualite/certifications">Voir tout →</a>
+          </div>
+
+          @if (recentCertifications().length > 0) {
+            @for (cert of recentCertifications(); track cert.idCertification) {
+              <div class="data-row">
+                <div class="data-info">
+                  <strong>{{ cert.nomCertification }}</strong>
+                  <span>
+                    N° {{ cert.numeroCertification }} · Expire le {{ cert.dateExpiration | date:'dd/MM/yyyy' }}
+                  </span>
+                </div>
+                <span class="status-badge" [class]="'status-' + cert.statut.toLowerCase()">
+                  {{ certificationStatusLabel(cert.statut) }}
+                </span>
+              </div>
+            }
+          } @else {
+            <p class="empty-state-inline">Aucune certification enregistrée.</p>
+          }
+        </section>
+      </div>
+    }
+
+  </div>
+</main>

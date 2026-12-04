@@ -13,6 +13,12 @@ import { CooperativeOverview } from './components/cooperative/cooperative-overvi
 import { CooperativeAnnonces } from './components/cooperative/cooperative-annonces/cooperative-annonces';
 import { CooperativeBesoins } from './components/cooperative/cooperative-besoins/cooperative-besoins';
 import { CooperativePropositions } from './components/cooperative/cooperative-propositions/cooperative-propositions';
+import { QualityDashboard } from './components/quality/quality-dashboard/quality-dashboard';
+import { QualityControls } from './components/quality/quality-controls/quality-controls';
+import { QualityControlForm } from './components/quality/quality-control-form/quality-control-form';
+import { Certifications } from './components/quality/certifications/certifications';
+import { CertificationForm } from './components/quality/certification-form/certification-form';
+import { QualityReports } from './components/quality/quality-reports/quality-reports';
 
 export const routes: Routes = [
   { path: '', component: Home },
@@ -46,5 +52,15 @@ export const routes: Routes = [
   { path: 'agriculteur/offres', redirectTo: 'espace-agriculteur/offres', pathMatch: 'full' },
   { path: 'agriculteur/recoltes', redirectTo: 'espace-agriculteur/recoltes', pathMatch: 'full' },
   
+
+  //MS6:controle des qualités 
+  { path: 'espace-qualite', component: QualityDashboard },
+  { path: 'espace-qualite/controles/nouveau', component: QualityControlForm },
+  { path: 'espace-qualite/controles/:id/modifier', component: QualityControlForm },
+  { path: 'espace-qualite/controles', component: QualityControls },
+  { path: 'espace-qualite/certifications/nouvelle', component: CertificationForm },
+  { path: 'espace-qualite/certifications/:id/modifier', component: CertificationForm },
+  { path: 'espace-qualite/certifications', component: Certifications },
+  { path: 'espace-qualite/rapports', component: QualityReports },
   { path: '**', redirectTo: '' }
 ];

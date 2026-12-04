@@ -1,0 +1,429 @@
+<app-quality-header
+  pageTitle="GESTION DES CONTRÔLES QUALITÉ"
+  currentPage="Contrôles qualité"
+  [controlsCount]="controls().length"
+/>
+
+<main class="quality-page-body">
+  <div class="container">
+
+    <div class="quality-toolbar">
+      <div class="quality-toolbar-title">
+        <h2>Liste des contrôles qualité</h2>
+        <p>Consultez, modifiez, finalisez ou annulez les contrôles de vos récoltes agricoles.</p>
+      </div>
+
+      <div class="quality-toolbar-actions">
+        <button type="button" class="btn-q-refresh" (click)="loadControls()" [disabled]="loading()">
+          <i class="fa fa-arrows-rotate" [class.fa-spin]="loading()"></i>
+          <span>Actualiser</span>
+        </button>
+
+        <a routerLink="/espace-qualite/controles/nouveau" class="btn-q-primary">
+          <i class="fa fa-plus-circle"></i>
+          <span>Nouveau contrôle</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- MESSAGES -->
+    @if (successMessage()) {
+      <div class="q-alert q-alert-success" role="status">
+        <div class="q-alert-main">
+          <i class="fa fa-check-circle"></i>
+          <span>{{ successMessage() }}</span>
+        </div>
+        <button type="button" class="q-alert-close" (click)="successMessage.set('')" aria-label="Fermer">×</button>
+      </div>
+    }
+
+    @if (errorMessage()) {
+      <div class="q-alert q-alert-error" role="alert">
+        <div class="q-alert-main">
+          <i class="fa fa-exclamation-circle"></i>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <button type="button" class="q-alert-close" (click)="errorMessage.set('')" aria-label="Fermer">×</button>
+      </div>
+    }
+
+    <!-- FILTERS -->
+    <section class="quality-card filters-grid">
+      <div class="search-box">
+        <i class="fa fa-search"></i>
+        <input
+          type="text"
+          placeholder="Rechercher par ID, type, récolte ou observations..."
+          [ngModel]="searchTerm()"
+          (ngModelChange)="searchTerm.set($event)"
+        />
+      </div>
+
+      <div class="filter-field">
+        <label for="statusFilter">Statut</label>
+        <select
+          id="statusFilter"
+          [ngModel]="statusFilter()"
+          (ngModelChange)="statusFilter.set($event)"
+        >
+          <option value="TOUS">Tous les statuts</option>
+          <option value="EN_COURS">En cours</option>
+          <option value="TERMINE">Terminés</option>
+          <option value="ANNULE">Annulés</option>
+        </select>
+      </div>
+
+      <div class="filter-field">
+        <label for="typeFilter">Type de contrôle</label>
+        <select
+          id="typeFilter"
+          [ngModel]="typeFilter()"
+          (ngModelChange)="typeFilter.set($event)"
+        >
+          <option value="TOUS">Tous les types</option>
+          @for (type of typesControle; track type) {
+            <option [value]="type">{{ typeLabel(type) }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="filter-field">
+        <label for="decisionFilter">Décision</label>
+        <select
+          id="decisionFilter"
+          [ngModel]="decisionFilter()"
+          (ngModelChange)="decisionFilter.set($event)"
+        >
+          <option value="TOUS">Toutes décisions</option>
+          <option value="CONFORME">Conforme</option>
+          <option value="NON_CONFORME">Non conforme</option>
+          <option value="NON_RENSEIGNEE">Non renseignée</option>
+        </select>
+      </div>
+
+      <button type="button" class="btn-reset-filters" (click)="resetFilters()" title="Réinitialiser les filtres">
+        <i class="fa fa-rotate-left"></i>
+      </button>
+    </section>
+
+    <!-- TABLE -->
+    <section class="quality-card">
+      <div class="table-header">
+        <div>
+          <h3>Contrôles enregistrés</h3>
+          <p>{{ filteredControls().length }} contrôle(s) affiché(s)</p>
+        </div>
+        <span class="total-badge">Total : {{ controls().length }}</span>
+      </div>
+
+      @if (loading()) {
+        <div class="loading-state" role="status">
+          <i class="fa fa-spinner fa-spin"></i>
+          Chargement des contrôles...
+        </div>
+      } @else if (filteredControls().length > 0) {
+        <div class="table-responsive">
+          <table class="q-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Date</th>
+                <th>Type</th>
+                <th>Décision</th>
+                <th>Récolte</th>
+                <th>Resp.</th>
+                <th>Statut</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              @for (control of filteredControls(); track control.idControle) {
+                <tr>
+                  <td class="id-cell">#{{ control.idControle }}</td>
+
+                  <td>{{ control.dateControle | date:'dd/MM/yyyy HH:mm' }}</td>
+
+                  <td>{{ typeLabel(control.typeControle) }}</td>
+
+                  <td>
+                    <span
+                      class="decision-text"
+                      [class.decision-positive]="control.decision === 'CONFORME'"
+                      [class.decision-negative]="control.decision === 'NON_CONFORME'"
+                    >
+                      {{ decisionLabel(control.decision) }}
+                    </span>
+                  </td>
+
+                  <td>
+                    <button
+                      type="button"
+                      class="recolte-link-btn uuid-cell"
+                      [title]="'Voir l’historique de ' + control.recolteId"
+                      (click)="loadHarvestHistory(control.recolteId)"
+                    >
+                      <i class="fa fa-history"></i>
+                      {{ control.recolteId }}
+                    </button>
+                  </td>
+
+                  <td>#{{ control.idResponsable }}</td>
+
+                  <td>
+                    <span class="status-badge" [class]="'status-' + control.statut.toLowerCase()">
+                      {{ statusLabel(control.statut) }}
+                    </span>
+                  </td>
+
+                  <td>
+                    <div class="row-actions">
+                      <button
+                        type="button"
+                        class="btn-icon-action"
+                        (click)="openDetails(control)"
+                        title="Voir les détails"
+                      >
+                        <i class="fa fa-eye"></i>
+                        <span>Détails</span>
+                      </button>
+
+                      @if (control.statut === 'EN_COURS') {
+                        <a
+                          class="btn-icon-action"
+                          [routerLink]="['/espace-qualite/controles', control.idControle, 'modifier']"
+                          title="Modifier le contrôle"
+                        >
+                          <i class="fa fa-pen"></i>
+                          <span>Modifier</span>
+                        </a>
+
+                        <button
+                          type="button"
+                          class="btn-icon-action btn-action-success"
+                          [disabled]="actionLoadingId() === control.idControle"
+                          (click)="finalizeControl(control)"
+                          title="Finaliser le contrôle"
+                        >
+                          <i class="fa fa-check"></i>
+                          <span>Finaliser</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          class="btn-icon-action btn-action-danger"
+                          [disabled]="actionLoadingId() === control.idControle"
+                          (click)="cancelControl(control.idControle)"
+                          title="Annuler le contrôle"
+                        >
+                          <i class="fa fa-ban"></i>
+                          <span>Annuler</span>
+                        </button>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <div class="empty-state">
+          <i class="fa fa-clipboard-list"></i>
+          <h3>Aucun contrôle trouvé</h3>
+          <p>Modifiez vos critères de recherche ou créez un nouveau contrôle qualité.</p>
+          <a routerLink="/espace-qualite/controles/nouveau" class="btn-q-primary">
+            <i class="fa fa-plus-circle"></i> Nouveau contrôle
+          </a>
+        </div>
+      }
+    </section>
+
+    <!-- HISTORIQUE PAR RÉCOLTE -->
+    <section class="quality-card history-section" id="harvest-history">
+      <div class="table-header">
+        <div>
+          <h3><i class="fa fa-history"></i> Historique qualité par récolte</h3>
+          <p>Consultez la chronologie complète des contrôles effectués sur un lot de récolte.</p>
+        </div>
+        @if (historyQueried()) {
+          <button type="button" class="btn-icon-action" (click)="clearHistory()">
+            <i class="fa fa-times"></i> Fermer l'historique
+          </button>
+        }
+      </div>
+
+      <form class="history-search-bar" (ngSubmit)="loadHarvestHistory()">
+        <div class="search-box">
+          <i class="fa fa-seedling"></i>
+          <input
+            type="text"
+            name="historyRecolteId"
+            placeholder="Entrez l'UUID de la récolte (ou cliquez sur une récolte dans le tableau)..."
+            [ngModel]="historyRecolteId()"
+            (ngModelChange)="historyRecolteId.set($event)"
+          />
+        </div>
+        <button type="submit" class="btn-q-primary" [disabled]="historyLoading()">
+          <i class="fa fa-search"></i>
+          <span>{{ historyLoading() ? 'Recherche...' : 'Consulter l’historique' }}</span>
+        </button>
+      </form>
+
+      @if (historyError()) {
+        <div class="q-alert q-alert-error" role="alert">
+          <div class="q-alert-main">
+            <i class="fa fa-exclamation-circle"></i>
+            <span>{{ historyError() }}</span>
+          </div>
+        </div>
+      }
+
+      @if (historyLoading()) {
+        <div class="loading-state">
+          <i class="fa fa-spinner fa-spin"></i> Chargement de l'historique...
+        </div>
+      } @else if (historyQueried()) {
+        @if (historyControls().length > 0) {
+          <div class="history-timeline">
+            @for (item of historyControls(); track item.idControle) {
+              <div class="history-item">
+                <div class="history-item-head">
+                  <strong>
+                    Contrôle #{{ item.idControle }} · {{ typeLabel(item.typeControle) }}
+                  </strong>
+                  <span class="status-badge" [class]="'status-' + item.statut.toLowerCase()">
+                    {{ statusLabel(item.statut) }}
+                  </span>
+                </div>
+                <div class="history-item-meta">
+                  <span><i class="fa fa-calendar-alt"></i> {{ item.dateControle | date:'dd/MM/yyyy HH:mm' }}</span>
+                  <span><i class="fa fa-user-check"></i> Responsable #{{ item.idResponsable }}</span>
+                  <span
+                    class="decision-text"
+                    [class.decision-positive]="item.decision === 'CONFORME'"
+                    [class.decision-negative]="item.decision === 'NON_CONFORME'"
+                  >
+                    Décision : {{ decisionLabel(item.decision) }}
+                  </span>
+                </div>
+                @if (item.observations) {
+                  <p class="history-obs">{{ item.observations }}</p>
+                }
+              </div>
+            }
+          </div>
+        } @else if (!historyError()) {
+          <p class="empty-history">Aucun contrôle enregistré pour la récolte <code>{{ historyRecolteId() }}</code>.</p>
+        }
+      }
+    </section>
+
+  </div>
+</main>
+
+<!-- MODALE DÉTAILS CONTRÔLE -->
+@if (selectedControl(); as ctrl) {
+  <div class="q-modal-backdrop" (click)="closeDetails()">
+    <div class="q-modal-dialog" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+      <div class="q-modal-header">
+        <div class="q-modal-title">
+          <i class="fa fa-clipboard-check"></i>
+          <h3>Détails du contrôle #{{ ctrl.idControle }}</h3>
+        </div>
+        <button type="button" class="q-modal-close" (click)="closeDetails()" aria-label="Fermer">×</button>
+      </div>
+
+      <div class="q-modal-body">
+        @if (detailLoading()) {
+          <p class="detail-refreshing"><i class="fa fa-spinner fa-spin"></i> Synchronisation...</p>
+        }
+
+        <div class="detail-grid">
+          <div class="detail-item">
+            <span class="detail-label">Statut</span>
+            <span class="status-badge" [class]="'status-' + ctrl.statut.toLowerCase()">
+              {{ statusLabel(ctrl.statut) }}
+            </span>
+          </div>
+
+          <div class="detail-item">
+            <span class="detail-label">Type de contrôle</span>
+            <span class="detail-value">{{ typeLabel(ctrl.typeControle) }}</span>
+          </div>
+
+          <div class="detail-item">
+            <span class="detail-label">Date et heure</span>
+            <span class="detail-value">{{ ctrl.dateControle | date:'dd/MM/yyyy HH:mm' }}</span>
+          </div>
+
+          <div class="detail-item">
+            <span class="detail-label">Décision qualité</span>
+            <span
+              class="detail-value"
+              [class.decision-positive]="ctrl.decision === 'CONFORME'"
+              [class.decision-negative]="ctrl.decision === 'NON_CONFORME'"
+            >
+              {{ decisionLabel(ctrl.decision) }}
+            </span>
+          </div>
+
+          <div class="detail-item">
+            <span class="detail-label">Identifiant récolte (UUID)</span>
+            <span class="detail-value">{{ ctrl.recolteId }}</span>
+          </div>
+
+          <div class="detail-item">
+            <span class="detail-label">ID Responsable</span>
+            <span class="detail-value">#{{ ctrl.idResponsable }}</span>
+          </div>
+
+          <div class="detail-item full-width">
+            <span class="detail-label">Observations</span>
+            <span class="detail-value">{{ ctrl.observations || 'Aucune observation renseignée.' }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="q-modal-footer">
+        <button
+          type="button"
+          class="btn-q-secondary"
+          (click)="loadHarvestHistory(ctrl.recolteId); closeDetails()"
+        >
+          <i class="fa fa-history"></i> Historique récolte
+        </button>
+
+        @if (ctrl.statut === 'EN_COURS') {
+          <a
+            class="btn-q-secondary"
+            [routerLink]="['/espace-qualite/controles', ctrl.idControle, 'modifier']"
+            (click)="closeDetails()"
+          >
+            <i class="fa fa-pen"></i> Modifier
+          </a>
+
+          <button
+            type="button"
+            class="btn-q-primary"
+            [disabled]="actionLoadingId() === ctrl.idControle"
+            (click)="finalizeControl(ctrl)"
+          >
+            <i class="fa fa-check"></i> Finaliser
+          </button>
+
+          <button
+            type="button"
+            class="btn-icon-action btn-action-danger"
+            [disabled]="actionLoadingId() === ctrl.idControle"
+            (click)="cancelControl(ctrl.idControle)"
+          >
+            <i class="fa fa-ban"></i> Annuler
+          </button>
+        }
+
+        <button type="button" class="btn-icon-action" (click)="closeDetails()">Fermer</button>
+      </div>
+    </div>
+  </div>
+}
