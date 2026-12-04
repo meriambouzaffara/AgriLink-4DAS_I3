@@ -4,6 +4,8 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { ComplaintMessagesModule } from './complaint-messages/complaint-messages.module';
 import { ComplaintsModule } from './complaints/complaints.module';
 import { ReviewsModule } from './reviews/reviews.module';
+import { EurekaService } from './eureka/eureka.service';
+
 
 @Module({
   imports: [
@@ -18,5 +20,8 @@ import { ReviewsModule } from './reviews/reviews.module';
     ComplaintsModule,
     ComplaintMessagesModule,
   ],
+   providers: [
+        EurekaService
+    ]
 })
 export class AppModule {}
