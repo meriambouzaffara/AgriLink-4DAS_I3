@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/products")
+@RequestMapping("/api/ms2/products")
 public class ProduitController {
 
     private final ProduitService produitService;

@@ -1,6 +1,6 @@
 $kind: http-request
 description: ""
-url: http://localhost:8082/api/products
+url: http://localhost:8082/api/ms2/products
 method: POST
 headers:
   X-User-Id: 550e8400-e29b-41d4-a716-446655440000

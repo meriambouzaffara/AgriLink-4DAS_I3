@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.UUID;
 
 @RestController
+@RequestMapping("/api/ms2")
 public class RecolteController {
 
     private final RecolteService recolteService;
@@ -23,31 +24,31 @@ public class RecolteController {
         this.recolteService = recolteService;
     }
 
-    @GetMapping("/api/recoltes")
+    @GetMapping("/recoltes")
     public ResponseEntity<List<RecolteReponseDTO>> consulterToutesLesRecoltes() {
         List<RecolteReponseDTO> recoltes = recolteService.consulterToutesLesRecoltes();
         return ResponseEntity.ok(recoltes);
     }
 
-    @GetMapping("/api/recoltes/{id}")
+    @GetMapping("/recoltes/{id}")
     public ResponseEntity<RecolteReponseDTO> consulterRecolteParId(@PathVariable UUID id) {
         RecolteReponseDTO recolte = recolteService.consulterRecolteParId(id);
         return ResponseEntity.ok(recolte);
     }
 
-    @GetMapping("/api/recoltes/agriculteur/{agriculteurId}")
+    @GetMapping("/recoltes/agriculteur/{agriculteurId}")
     public ResponseEntity<List<RecolteReponseDTO>> consulterRecoltesParAgriculteur(@PathVariable UUID agriculteurId) {
         List<RecolteReponseDTO> recoltes = recolteService.consulterRecoltesParAgriculteur(agriculteurId);
         return ResponseEntity.ok(recoltes);
     }
 
-    @GetMapping("/api/recoltes/produit/{produitId}")
+    @GetMapping("/recoltes/produit/{produitId}")
     public ResponseEntity<List<RecolteReponseDTO>> consulterRecoltesParProduit(@PathVariable UUID produitId) {
         List<RecolteReponseDTO> recoltes = recolteService.consulterRecoltesParProduit(produitId);
         return ResponseEntity.ok(recoltes);
     }
 
-    @PostMapping("/api/products/{produitId}/recoltes")
+    @PostMapping("/products/{produitId}/recoltes")
     public ResponseEntity<RecolteReponseDTO> declarerRecoltePourProduit(@PathVariable UUID produitId,
                                                                        @Valid @RequestBody RecolteCreationDTO dto) {
         RecolteCreationDTO dtoFinal = dto;
@@ -66,20 +67,20 @@ public class RecolteController {
         return ResponseEntity.status(HttpStatus.CREATED).body(nouvelleRecolte);
     }
 
-    @PostMapping("/api/recoltes")
+    @PostMapping("/recoltes")
     public ResponseEntity<RecolteReponseDTO> declarerRecolte(@Valid @RequestBody RecolteCreationDTO dto) {
         RecolteReponseDTO nouvelleRecolte = recolteService.declarerRecolte(dto);
         return ResponseEntity.status(HttpStatus.CREATED).body(nouvelleRecolte);
     }
 
-    @PutMapping("/api/recoltes/{id}")
+    @PutMapping("/recoltes/{id}")
     public ResponseEntity<RecolteReponseDTO> modifierRecolte(@PathVariable UUID id,
                                                             @Valid @RequestBody RecolteCreationDTO dto) {
         RecolteReponseDTO recolteModifiee = recolteService.modifierRecolte(id, dto);
         return ResponseEntity.ok(recolteModifiee);
     }
 
-    @PatchMapping("/api/recoltes/{id}/status")
+    @PatchMapping("/recoltes/{id}/status")
     public ResponseEntity<RecolteReponseDTO> modifierStatutRecolte(
             @PathVariable UUID id,
             @RequestBody(required = false) RecolteStatutModificationDTO body,

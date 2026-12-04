@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/offers")
+@RequestMapping("/api/ms2/offers")
 public class OffreController {
 
     private final OffreService offreService;

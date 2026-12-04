@@ -72,9 +72,9 @@
               "raw": "{\n  \"designation\": \"Pomme Gala Bio\",\n  \"description\": \"Pommes fraîches certifiées bio récoltées en verger\",\n  \"categorie\": \"FRUIT\",\n  \"creeParAgriculteurId\": \"{{agriculteurId}}\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/products",
+              "raw": "{{baseUrl}}/api/ms2/products",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "products"]
+              "path": ["api", "ms2", "products"]
             }
           }
         },
@@ -84,9 +84,9 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/products",
+              "raw": "{{baseUrl}}/api/ms2/products",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "products"]
+              "path": ["api", "ms2", "products"]
             }
           }
         },
@@ -96,9 +96,9 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/products/{{produitId}}",
+              "raw": "{{baseUrl}}/api/ms2/products/{{produitId}}",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "products", "{{produitId}}"]
+              "path": ["api", "ms2", "products", "{{produitId}}"]
             }
           }
         },
@@ -108,9 +108,9 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/products/agriculteur/{{agriculteurId}}",
+              "raw": "{{baseUrl}}/api/ms2/products/agriculteur/{{agriculteurId}}",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "products", "agriculteur", "{{agriculteurId}}"]
+              "path": ["api", "ms2", "products", "agriculteur", "{{agriculteurId}}"]
             }
           }
         },
@@ -137,9 +137,9 @@
               "raw": "{\n  \"designation\": \"Pomme Gala Bio Extra\",\n  \"description\": \"Pommes fraîches catégorie 1 verger nord\",\n  \"categorie\": \"FRUIT\",\n  \"creeParAgriculteurId\": \"{{agriculteurId}}\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/products/{{produitId}}",
+              "raw": "{{baseUrl}}/api/ms2/products/{{produitId}}",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "products", "{{produitId}}"]
+              "path": ["api", "ms2", "products", "{{produitId}}"]
             }
           }
         },
@@ -168,9 +168,9 @@
               ]
             },
             "url": {
-              "raw": "{{baseUrl}}/api/products/{{produitId}}/image",
+              "raw": "{{baseUrl}}/api/ms2/products/{{produitId}}/image",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "products", "{{produitId}}", "image"]
+              "path": ["api", "ms2", "products", "{{produitId}}", "image"]
             }
           }
         },
@@ -189,9 +189,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/products/{{produitId}}/image",
+              "raw": "{{baseUrl}}/api/ms2/products/{{produitId}}/image",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "products", "{{produitId}}", "image"]
+              "path": ["api", "ms2", "products", "{{produitId}}", "image"]
             }
           }
         },
@@ -226,9 +226,9 @@
               ]
             },
             "url": {
-              "raw": "{{baseUrl}}/api/products",
+              "raw": "{{baseUrl}}/api/ms2/products",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "products"]
+              "path": ["api", "ms2", "products"]
             }
           }
         }
@@ -279,9 +279,9 @@
               "raw": "{\n  \"produitId\": \"{{produitId}}\",\n  \"agriculteurId\": \"{{agriculteurId}}\",\n  \"quantiteTotale\": 500.0,\n  \"dateRecolte\": \"2026-11-20\",\n  \"dateDisponibilite\": \"2026-11-23\",\n  \"description\": \"Première récolte de la saison\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/products/{{produitId}}/recoltes",
+              "raw": "{{baseUrl}}/api/ms2/products/{{produitId}}/recoltes",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "products", "{{produitId}}", "recoltes"]
+              "path": ["api", "ms2", "products", "{{produitId}}", "recoltes"]
             }
           }
         },
@@ -291,9 +291,9 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/recoltes",
+              "raw": "{{baseUrl}}/api/ms2/recoltes",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "recoltes"]
+              "path": ["api", "ms2", "recoltes"]
             }
           }
         },
@@ -303,9 +303,9 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/recoltes/{{recolteId}}",
+              "raw": "{{baseUrl}}/api/ms2/recoltes/{{recolteId}}",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "recoltes", "{{recolteId}}"]
+              "path": ["api", "ms2", "recoltes", "{{recolteId}}"]
             }
           }
         },
@@ -315,9 +315,9 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/recoltes/agriculteur/{{agriculteurId}}",
+              "raw": "{{baseUrl}}/api/ms2/recoltes/agriculteur/{{agriculteurId}}",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "recoltes", "agriculteur", "{{agriculteurId}}"]
+              "path": ["api", "ms2", "recoltes", "agriculteur", "{{agriculteurId}}"]
             }
           }
         },
@@ -344,9 +344,9 @@
               "raw": "{\n  \"produitId\": \"{{produitId}}\",\n  \"agriculteurId\": \"{{agriculteurId}}\",\n  \"quantiteTotale\": 550.0,\n  \"dateRecolte\": \"2026-11-20\",\n  \"dateDisponibilite\": \"2026-11-23\",\n  \"description\": \"Récolte ajustée\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/recoltes/{{recolteId}}",
+              "raw": "{{baseUrl}}/api/ms2/recoltes/{{recolteId}}",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "recoltes", "{{recolteId}}"]
+              "path": ["api", "ms2", "recoltes", "{{recolteId}}"]
             }
           }
         },
@@ -373,9 +373,9 @@
               "raw": "{\n  \"statut\": \"PARTIELLEMENT_DISPONIBLE\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/recoltes/{{recolteId}}/status",
+              "raw": "{{baseUrl}}/api/ms2/recoltes/{{recolteId}}/status",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "recoltes", "{{recolteId}}", "status"]
+              "path": ["api", "ms2", "recoltes", "{{recolteId}}", "status"]
             }
           }
         }
@@ -425,9 +425,9 @@
               "raw": "{\n  \"produitId\": \"{{produitId}}\",\n  \"agriculteurId\": \"{{agriculteurId}}\",\n  \"prix\": 2.80,\n  \"quantite\": 100.0,\n  \"dateDisponibilite\": \"2026-11-25\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/offers",
+              "raw": "{{baseUrl}}/api/ms2/offers",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "offers"]
+              "path": ["api", "ms2", "offers"]
             }
           }
         },
@@ -437,9 +437,9 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/offers",
+              "raw": "{{baseUrl}}/api/ms2/offers",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "offers"]
+              "path": ["api", "ms2", "offers"]
             }
           }
         },
@@ -449,9 +449,9 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/offers/{{offreId}}",
+              "raw": "{{baseUrl}}/api/ms2/offers/{{offreId}}",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "offers", "{{offreId}}"]
+              "path": ["api", "ms2", "offers", "{{offreId}}"]
             }
           }
         },
@@ -461,9 +461,9 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/offers/agriculteur/{{agriculteurId}}",
+              "raw": "{{baseUrl}}/api/ms2/offers/agriculteur/{{agriculteurId}}",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "offers", "agriculteur", "{{agriculteurId}}"]
+              "path": ["api", "ms2", "offers", "agriculteur", "{{agriculteurId}}"]
             }
           }
         },
@@ -490,9 +490,9 @@
               "raw": "{\n  \"produitId\": \"{{produitId}}\",\n  \"agriculteurId\": \"{{agriculteurId}}\",\n  \"prix\": 2.65,\n  \"quantite\": 120.0,\n  \"dateDisponibilite\": \"2026-11-25\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/offers/{{offreId}}",
+              "raw": "{{baseUrl}}/api/ms2/offers/{{offreId}}",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "offers", "{{offreId}}"]
+              "path": ["api", "ms2", "offers", "{{offreId}}"]
             }
           }
         },
@@ -529,9 +529,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/offers/{{offreId}}/publish",
+              "raw": "{{baseUrl}}/api/ms2/offers/{{offreId}}/publish",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "offers", "{{offreId}}", "publish"]
+              "path": ["api", "ms2", "offers", "{{offreId}}", "publish"]
             }
           }
         },
@@ -550,9 +550,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/offers/{{offreId}}/withdraw",
+              "raw": "{{baseUrl}}/api/ms2/offers/{{offreId}}/withdraw",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "offers", "{{offreId}}", "withdraw"]
+              "path": ["api", "ms2", "offers", "{{offreId}}", "withdraw"]
             }
           }
         },
@@ -571,9 +571,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/offers/{{offreId}}/archive",
+              "raw": "{{baseUrl}}/api/ms2/offers/{{offreId}}/archive",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "offers", "{{offreId}}", "archive"]
+              "path": ["api", "ms2", "offers", "{{offreId}}", "archive"]
             }
           }
         }
@@ -588,9 +588,9 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/marketplace/offers?page=0&size=10&sort=datePublication,desc",
+              "raw": "{{baseUrl}}/api/ms2/marketplace/offers?page=0&size=10&sort=datePublication,desc",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "marketplace", "offers"],
+              "path": ["api", "ms2", "marketplace", "offers"],
               "query": [
                 {
                   "key": "page",
@@ -614,9 +614,9 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/marketplace/offers?categorie=FRUIT&prixMin=1.0&prixMax=10.0&sort=prix,asc",
+              "raw": "{{baseUrl}}/api/ms2/marketplace/offers?categorie=FRUIT&prixMin=1.0&prixMax=10.0&sort=prix,asc",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "marketplace", "offers"],
+              "path": ["api", "ms2", "marketplace", "offers"],
               "query": [
                 {
                   "key": "categorie",
@@ -644,9 +644,9 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/marketplace/offers/{{offreId}}",
+              "raw": "{{baseUrl}}/api/ms2/marketplace/offers/{{offreId}}",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "marketplace", "offers", "{{offreId}}"]
+              "path": ["api", "ms2", "marketplace", "offers", "{{offreId}}"]
             }
           }
         }
@@ -691,9 +691,9 @@
               "raw": "{\n  \"produitId\": \"{{produitId}}\",\n  \"agriculteurId\": \"{{agriculteurId}}\",\n  \"prix\": 3.0,\n  \"quantite\": 999999.0,\n  \"dateDisponibilite\": \"2026-11-25\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/offers",
+              "raw": "{{baseUrl}}/api/ms2/offers",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "offers"]
+              "path": ["api", "ms2", "offers"]
             }
           }
         },
@@ -725,9 +725,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/products/{{produitId}}",
+              "raw": "{{baseUrl}}/api/ms2/products/{{produitId}}",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "products", "{{produitId}}"]
+              "path": ["api", "ms2", "products", "{{produitId}}"]
             }
           }
         },
@@ -767,9 +767,9 @@
               "raw": "{\n  \"designation\": \"Fraises\",\n  \"description\": \"Fraises bio\",\n  \"categorie\": \"FRUIT\",\n  \"creeParAgriculteurId\": \"{{agriculteurId}}\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/products",
+              "raw": "{{baseUrl}}/api/ms2/products",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "products"]
+              "path": ["api", "ms2", "products"]
             }
           }
         },
@@ -792,9 +792,9 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/products/00000000-0000-0000-0000-000000000000",
+              "raw": "{{baseUrl}}/api/ms2/products/00000000-0000-0000-0000-000000000000",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "products", "00000000-0000-0000-0000-000000000000"]
+              "path": ["api", "ms2", "products", "00000000-0000-0000-0000-000000000000"]
             }
           }
         }

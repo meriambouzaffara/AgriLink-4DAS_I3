@@ -66,9 +66,9 @@
               "raw": "{\n  \"clientId\": \"{{clientId}}\",\n  \"agriculteurId\": \"{{agriculteurId}}\",\n  \"commandeId\": \"{{commandeId}}\",\n  \"note\": 5,\n  \"commentaire\": \"Excellente qualité des légumes et livraison rapide !\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/reviews",
+              "raw": "{{baseUrl}}/api/ms7/reviews",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "reviews"]
+              "path": ["api", "ms7", "reviews"]
             },
             "description": "Noter un agriculteur après une commande livrée (note entre 1 et 5)."
           }
@@ -79,9 +79,9 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/reviews/agriculteur/{{agriculteurId}}",
+              "raw": "{{baseUrl}}/api/ms7/reviews/agriculteur/{{agriculteurId}}",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "reviews", "agriculteur", "{{agriculteurId}}"]
+              "path": ["api", "ms7", "reviews", "agriculteur", "{{agriculteurId}}"]
             },
             "description": "Récupérer la liste des avis reçus par un agriculteur."
           }
@@ -92,9 +92,9 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/reviews/agriculteur/{{agriculteurId}}/average",
+              "raw": "{{baseUrl}}/api/ms7/reviews/agriculteur/{{agriculteurId}}/average",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "reviews", "agriculteur", "{{agriculteurId}}", "average"]
+              "path": ["api", "ms7", "reviews", "agriculteur", "{{agriculteurId}}", "average"]
             },
             "description": "Calculer la moyenne des notes et le nombre total d'avis pour un agriculteur."
           }
@@ -105,9 +105,9 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/reviews/{{reviewId}}",
+              "raw": "{{baseUrl}}/api/ms7/reviews/{{reviewId}}",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "reviews", "{{reviewId}}"]
+              "path": ["api", "ms7", "reviews", "{{reviewId}}"]
             },
             "description": "Obtenir les détails d'un avis via son identifiant MongoDB."
           }
@@ -137,9 +137,9 @@
               "raw": "{\n  \"note\": 4,\n  \"commentaire\": \"Mise à jour: très bons produits, emballage perfectible.\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/reviews/{{reviewId}}",
+              "raw": "{{baseUrl}}/api/ms7/reviews/{{reviewId}}",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "reviews", "{{reviewId}}"]
+              "path": ["api", "ms7", "reviews", "{{reviewId}}"]
             },
             "description": "Permet au client connecté de modifier sa note ou son commentaire."
           }
@@ -161,9 +161,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/reviews/{{reviewId}}",
+              "raw": "{{baseUrl}}/api/ms7/reviews/{{reviewId}}",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "reviews", "{{reviewId}}"]
+              "path": ["api", "ms7", "reviews", "{{reviewId}}"]
             },
             "description": "Supprime définitivement l'avis appartenant au client connecté."
           }
@@ -198,9 +198,9 @@
               "raw": "{\n  \"clientId\": \"{{clientId}}\",\n  \"commandeId\": \"{{commandeId}}\",\n  \"sujet\": \"Produits abîmés à la livraison\",\n  \"description\": \"Une partie des tomates et des fraises était écrasée lors de la réception du colis.\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/complaints",
+              "raw": "{{baseUrl}}/api/ms7/complaints",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "complaints"]
+              "path": ["api", "ms7", "complaints"]
             },
             "description": "Crée une nouvelle réclamation associée à une commande (statut initial OPEN)."
           }
@@ -222,9 +222,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/complaints/mine",
+              "raw": "{{baseUrl}}/api/ms7/complaints/mine",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "complaints", "mine"]
+              "path": ["api", "ms7", "complaints", "mine"]
             },
             "description": "Récupère toutes les réclamations créées par le client connecté."
           }
@@ -246,9 +246,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/complaints",
+              "raw": "{{baseUrl}}/api/ms7/complaints",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "complaints"]
+              "path": ["api", "ms7", "complaints"]
             },
             "description": "Consultation globale des réclamations réservée aux administrateurs, service client et agriculteurs."
           }
@@ -270,9 +270,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/complaints/{{complaintId}}",
+              "raw": "{{baseUrl}}/api/ms7/complaints/{{complaintId}}",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "complaints", "{{complaintId}}"]
+              "path": ["api", "ms7", "complaints", "{{complaintId}}"]
             },
             "description": "Consulter les détails d'une réclamation (accessible par le client propriétaire, l'agriculteur ou l'administrateur)."
           }
@@ -302,9 +302,9 @@
               "raw": "{\n  \"statut\": \"IN_PROGRESS\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/complaints/{{complaintId}}/status",
+              "raw": "{{baseUrl}}/api/ms7/complaints/{{complaintId}}/status",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "complaints", "{{complaintId}}", "status"]
+              "path": ["api", "ms7", "complaints", "{{complaintId}}", "status"]
             },
             "description": "Fait passer la réclamation de OPEN à IN_PROGRESS (ou de IN_PROGRESS à RESOLVED)."
           }
@@ -334,9 +334,9 @@
               "raw": "{\n  \"statut\": \"CLOSED\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/complaints/{{complaintId}}/status",
+              "raw": "{{baseUrl}}/api/ms7/complaints/{{complaintId}}/status",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "complaints", "{{complaintId}}", "status"]
+              "path": ["api", "ms7", "complaints", "{{complaintId}}", "status"]
             },
             "description": "Clôture définitivement la réclamation (réservé à ADMIN et SERVICE_CLIENT)."
           }
@@ -371,9 +371,9 @@
               "raw": "{\n  \"auteurId\": \"{{clientId}}\",\n  \"contenu\": \"Bonjour, voici une photo du carton endommagé pour appuyer ma demande.\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/complaints/{{complaintId}}/messages",
+              "raw": "{{baseUrl}}/api/ms7/complaints/{{complaintId}}/messages",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "complaints", "{{complaintId}}", "messages"]
+              "path": ["api", "ms7", "complaints", "{{complaintId}}", "messages"]
             },
             "description": "Ajoute un message dans le fil de discussion de la réclamation."
           }
@@ -395,9 +395,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/complaints/{{complaintId}}/messages",
+              "raw": "{{baseUrl}}/api/ms7/complaints/{{complaintId}}/messages",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "complaints", "{{complaintId}}", "messages"]
+              "path": ["api", "ms7", "complaints", "{{complaintId}}", "messages"]
             },
             "description": "Récupère tous les messages associés à la réclamation triés chronologiquement."
           }

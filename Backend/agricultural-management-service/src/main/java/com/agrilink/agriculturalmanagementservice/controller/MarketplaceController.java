@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/marketplace/offers")
+@RequestMapping("/api/ms2/marketplace/offers")
 public class MarketplaceController {
 
     private final OffreService offreService;
