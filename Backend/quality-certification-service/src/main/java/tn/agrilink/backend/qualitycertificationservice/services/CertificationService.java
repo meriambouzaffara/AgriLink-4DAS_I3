@@ -10,9 +10,9 @@ import tn.agrilink.backend.qualitycertificationservice.exception.BusinessExcepti
 import tn.agrilink.backend.qualitycertificationservice.exception.ResourceNotFoundException;
 import tn.agrilink.backend.qualitycertificationservice.services.ICertificationService;
 import tn.agrilink.backend.qualitycertificationservice.mapper.CertificationMapper;
-import tn.agrilink.backend.
-        qualitycertificationservice.repository.CertificationRepository;
-
+import tn.agrilink.backend.qualitycertificationservice.repository.CertificationRepository;
+//import du producer
+import tn.agrilink.backend.qualitycertificationservice.producer.CertificationProducer;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -23,6 +23,8 @@ public class CertificationService implements ICertificationService {
 
     private CertificationRepository repo;
     private CertificationMapper mapper;
+    private CertificationProducer certificationProducer;
+
 
     @Override
     public CertificationDTO add(CertificationDTO dto) {
@@ -42,14 +44,29 @@ public class CertificationService implements ICertificationService {
             );
         }
 
+        // 1. Création de l'entité
         Certification certification = mapper.toEntity(dto);
 
+        // 2. Définition du statut par défaut
         if (certification.getStatut() == null) {
             certification.setStatut(StatutCertification.VALIDEE);
         }
 
+        // 3. Sauvegarde en base de données
         Certification saved = repo.save(certification);
 
+        // 4. Construction du message
+        String message = "Nouvelle certification créée : "
+                + saved.getNomCertification()
+                + " | Numéro : "
+                + saved.getNumeroCertification()
+                + " | Récolte : "
+                + saved.getRecolteId();
+
+        // 5. Publication asynchrone dans RabbitMQ
+        certificationProducer.envoyerNotification(message);
+
+        // 6. Retour de la réponse REST habituelle
         return mapper.toDTO(saved);
     }
 
