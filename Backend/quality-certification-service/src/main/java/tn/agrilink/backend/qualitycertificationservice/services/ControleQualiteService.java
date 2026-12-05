@@ -10,7 +10,11 @@ import tn.agrilink.backend.qualitycertificationservice.exception.BusinessExcepti
 import tn.agrilink.backend.qualitycertificationservice.exception.ResourceNotFoundException;
 import tn.agrilink.backend.qualitycertificationservice.mapper.ControleQualiteMapper;
 import tn.agrilink.backend.qualitycertificationservice.repository.ControleQualiteRepository;
-
+//les imports de openfeign ducommunication synchrone entrems6 et ms2
+import tn.agrilink.backend.qualitycertificationservice.openfeign.RecolteClient;
+import tn.agrilink.backend.qualitycertificationservice.dto.RecolteRemoteDTO;
+import feign.FeignException;
+import tn.agrilink.backend.qualitycertificationservice.exception.ServiceUnavailableException;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
@@ -21,6 +25,7 @@ public class ControleQualiteService implements IControleQualiteService {
 
     private final ControleQualiteRepository repo;
     private final ControleQualiteMapper mapper;
+    private final RecolteClient recolteClient;
 
     // Vérifier les informations obligatoires
     private void validerDonnees(ControleQualiteDTO dto) {
@@ -50,9 +55,10 @@ public class ControleQualiteService implements IControleQualiteService {
     @Override
     public ControleQualiteDTO add(ControleQualiteDTO dto) {
 
+        // 1. Vérifier les données reçues
         validerDonnees(dto);
 
-        // Un nouveau contrôle ne peut pas être directement terminé ou annulé
+        // 2. Vérifier le statut initial
         if (dto.getStatut() != null
                 && dto.getStatut() != StatutControle.EN_COURS) {
 
@@ -61,21 +67,53 @@ public class ControleQualiteService implements IControleQualiteService {
             );
         }
 
-        // La décision sera renseignée pendant le contrôle
+        // 3. La décision sera renseignée pendant le contrôle
         if (dto.getDecision() != null) {
             throw new BusinessException(
                     "La décision qualité doit être renseignée pendant le contrôle."
             );
         }
 
+        // 4. Vérification synchrone de l'existence de la récolte dans MS2
+        try {
+            RecolteRemoteDTO recolte =
+                    recolteClient.getRecolteById(dto.getRecolteId());
+
+            if (recolte == null || recolte.getId() == null) {
+                throw new ResourceNotFoundException(
+                        "Récolte introuvable dans MS2 avec ID : " + dto.getRecolteId()
+                );
+            }
+
+        } catch (FeignException ex) {
+
+            if (ex.status() == 404) {
+                throw new ResourceNotFoundException(
+                        "Récolte introuvable dans MS2 avec ID : " + dto.getRecolteId()
+                );
+            }
+
+            if (ex.status() >= 500 || ex.status() == -1) {
+                throw new ServiceUnavailableException(
+                        "Le service MS2 est indisponible. Réessayez plus tard."
+                );
+            }
+
+            throw new BusinessException(
+                    "La vérification de la récolte dans MS2 a échoué."
+            );
+        }
+
+        // 5. Convertir le DTO en entité
         ControleQualite controle = mapper.toEntity(dto);
 
-        // Génération automatique de l'identifiant
+        // 6. Génération automatique de l'identifiant
         controle.setIdControle(null);
 
-        // Statut initial obligatoire
+        // 7. Définir le statut initial
         controle.setStatut(StatutControle.EN_COURS);
 
+        // 8. Enregistrer le contrôle dans MS6
         ControleQualite saved = repo.save(controle);
 
         return mapper.toDTO(saved);

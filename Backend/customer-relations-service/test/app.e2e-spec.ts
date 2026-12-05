@@ -54,7 +54,7 @@ describe('Customer relations API (e2e)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
-    app.setGlobalPrefix('api');
+    app.setGlobalPrefix('api/ms7');
     app.useGlobalPipes(
       new ValidationPipe({
         whitelist: true,
@@ -71,9 +71,9 @@ describe('Customer relations API (e2e)', () => {
     await app.close();
   });
 
-  it('POST /api/reviews refuse une requête sans identité', () => {
+  it('POST /api/ms7/reviews refuse une requête sans identité', () => {
     return request(app.getHttpServer())
-      .post('/api/reviews')
+      .post('/api/ms7/reviews')
       .send({
         clientId: 'client-001',
         agriculteurId: 'agri-001',
@@ -83,9 +83,9 @@ describe('Customer relations API (e2e)', () => {
       .expect(401);
   });
 
-  it('POST /api/reviews refuse une note hors limites', () => {
+  it('POST /api/ms7/reviews refuse une note hors limites', () => {
     return request(app.getHttpServer())
-      .post('/api/reviews')
+      .post('/api/ms7/reviews')
       .set('x-utilisateur-id', 'client-001')
       .set('x-utilisateur-role', 'CLIENT')
       .send({
@@ -97,9 +97,9 @@ describe('Customer relations API (e2e)', () => {
       .expect(400);
   });
 
-  it('POST /api/reviews crée un avis pour un client', () => {
+  it('POST /api/ms7/reviews crée un avis pour un client', () => {
     return request(app.getHttpServer())
-      .post('/api/reviews')
+      .post('/api/ms7/reviews')
       .set('x-utilisateur-id', 'client-001')
       .set('x-utilisateur-role', 'CLIENT')
       .send({
@@ -115,22 +115,22 @@ describe('Customer relations API (e2e)', () => {
       });
   });
 
-  it('GET /api/reviews/agriculteur/:id/average ne requiert pas d’identité', () => {
+  it('GET /api/ms7/reviews/agriculteur/:id/average ne requiert pas d’identité', () => {
     return request(app.getHttpServer())
-      .get('/api/reviews/agriculteur/agri-001/average')
+      .get('/api/ms7/reviews/agriculteur/agri-001/average')
       .expect(200)
       .expect({ agriculteurId: 'agri-001', moyenne: 0, nombreAvis: 0 });
   });
 
-  it('GET /api/complaints/mine est réservé au client', async () => {
+  it('GET /api/ms7/complaints/mine est réservé au client', async () => {
     await request(app.getHttpServer())
-      .get('/api/complaints/mine')
+      .get('/api/ms7/complaints/mine')
       .set('x-utilisateur-id', 'admin-001')
       .set('x-utilisateur-role', 'ADMIN')
       .expect(403);
 
     await request(app.getHttpServer())
-      .get('/api/complaints/mine')
+      .get('/api/ms7/complaints/mine')
       .set('x-utilisateur-id', 'client-001')
       .set('x-utilisateur-role', 'CLIENT')
       .expect(200);
@@ -138,9 +138,9 @@ describe('Customer relations API (e2e)', () => {
     expect(complaintsService.obtenirMesReclamations).toHaveBeenCalled();
   });
 
-  it('PATCH /api/complaints/:id/status clôture via le service dédié', () => {
+  it('PATCH /api/ms7/complaints/:id/status clôture via le service dédié', () => {
     return request(app.getHttpServer())
-      .patch('/api/complaints/665f1f77bcf86cd799439011/status')
+      .patch('/api/ms7/complaints/665f1f77bcf86cd799439011/status')
       .set('x-utilisateur-id', 'admin-001')
       .set('x-utilisateur-role', 'ADMIN')
       .send({ statut: 'CLOSED' })
@@ -151,9 +151,9 @@ describe('Customer relations API (e2e)', () => {
       });
   });
 
-  it('POST /api/complaints/:id/messages valide le contenu', () => {
+  it('POST /api/ms7/complaints/:id/messages valide le contenu', () => {
     return request(app.getHttpServer())
-      .post('/api/complaints/665f1f77bcf86cd799439011/messages')
+      .post('/api/ms7/complaints/665f1f77bcf86cd799439011/messages')
       .set('x-utilisateur-id', 'client-001')
       .set('x-utilisateur-role', 'CLIENT')
       .send({ auteurId: 'client-001', contenu: '' })

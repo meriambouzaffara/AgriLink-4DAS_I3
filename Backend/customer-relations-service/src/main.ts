@@ -2,6 +2,7 @@ import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
+import { EurekaService } from './eureka/eureka.service';
 import {
   UTILISATEUR_ID_HEADER,
   UTILISATEUR_ROLE_HEADER,
@@ -11,7 +12,7 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
-  app.setGlobalPrefix('api');
+  app.setGlobalPrefix('api/ms7');
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
@@ -47,6 +48,8 @@ async function bootstrap() {
 
   const port = process.env.PORT ?? 3007;
   await app.listen(port);
+   // Enregistrer NestJS dans Eureka
+    app.get(EurekaService).register();
 }
 
 void bootstrap();

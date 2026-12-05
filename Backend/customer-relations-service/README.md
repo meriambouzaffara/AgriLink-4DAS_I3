@@ -16,7 +16,7 @@ MS7 est responsable de la **Gestion de la Relation Client** :
 - **TypeScript**
 - **MongoDB** & **Mongoose**
 - **class-validator** & **class-transformer**
-- **Swagger / OpenAPI** (`/api/docs`)
+- **Swagger / OpenAPI** (`/api/ms7/docs`)
 - **Postman** (Collection v2.1 incluse : `agrilink-ms7.postman_collection.json`)
 
 ---
@@ -94,35 +94,35 @@ Pour préparer l'intégration future de Keycloak sans bloquer le développement 
 
 ---
 
-## 5. Endpoints de l'API REST (Préfixe `/api`)
+## 5. Endpoints de l'API REST (Préfixe `/api/ms7`)
 
-### Reviews (`/api/reviews`)
-
-| Méthode | Endpoint | Rôle requis | Description |
-|---|---|---|---|
-| `POST` | `/api/reviews` | `CLIENT` | Noter un agriculteur après commande (1 seul avis par commande) |
-| `GET` | `/api/reviews/agriculteur/:id` | Public | Liste des avis reçus par un agriculteur |
-| `GET` | `/api/reviews/agriculteur/:id/average` | Public | Moyenne des notes et nombre d'avis |
-| `GET` | `/api/reviews/:id` | Public | Détail d'un avis |
-| `PATCH` | `/api/reviews/:id` | `CLIENT` (auteur) | Modifier sa note ou son commentaire |
-| `DELETE` | `/api/reviews/:id` | `CLIENT` (auteur) | Supprimer son propre avis |
-
-### Complaints (`/api/complaints`)
+### Reviews (`/api/ms7/reviews`)
 
 | Méthode | Endpoint | Rôle requis | Description |
 |---|---|---|---|
-| `POST` | `/api/complaints` | `CLIENT` | Déposer une réclamation pour une commande (statut `OPEN`) |
-| `GET` | `/api/complaints/mine` | `CLIENT` | Lister toutes ses réclamations |
-| `GET` | `/api/complaints` | `ADMIN`, `AGRICULTEUR` | Consulter l'ensemble des réclamations |
-| `GET` | `/api/complaints/:id` | `CLIENT` (auteur), `ADMIN`, `AGRICULTEUR` | Détail d'une réclamation |
-| `PATCH` | `/api/complaints/:id/status` | `ADMIN`, `AGRICULTEUR` (ou `ADMIN` pour `CLOSED`) | Modifier le statut ou clôturer |
+| `POST` | `/api/ms7/reviews` | `CLIENT` | Noter un agriculteur après commande (1 seul avis par commande) |
+| `GET` | `/api/ms7/reviews/agriculteur/:id` | Public | Liste des avis reçus par un agriculteur |
+| `GET` | `/api/ms7/reviews/agriculteur/:id/average` | Public | Moyenne des notes et nombre d'avis |
+| `GET` | `/api/ms7/reviews/:id` | Public | Détail d'un avis |
+| `PATCH` | `/api/ms7/reviews/:id` | `CLIENT` (auteur) | Modifier sa note ou son commentaire |
+| `DELETE` | `/api/ms7/reviews/:id` | `CLIENT` (auteur) | Supprimer son propre avis |
 
-### Complaint Messages (`/api/complaints/:complaintId/messages`)
+### Complaints (`/api/ms7/complaints`)
 
 | Méthode | Endpoint | Rôle requis | Description |
 |---|---|---|---|
-| `POST` | `/api/complaints/:complaintId/messages` | `CLIENT` (auteur), `ADMIN`, `AGRICULTEUR` | Ajouter un message à une réclamation ouverte |
-| `GET` | `/api/complaints/:complaintId/messages` | `CLIENT` (auteur), `ADMIN`, `AGRICULTEUR` | Historique des messages par ordre chronologique |
+| `POST` | `/api/ms7/complaints` | `CLIENT` | Déposer une réclamation pour une commande (statut `OPEN`) |
+| `GET` | `/api/ms7/complaints/mine` | `CLIENT` | Lister toutes ses réclamations |
+| `GET` | `/api/ms7/complaints` | `ADMIN`, `AGRICULTEUR` | Consulter l'ensemble des réclamations |
+| `GET` | `/api/ms7/complaints/:id` | `CLIENT` (auteur), `ADMIN`, `AGRICULTEUR` | Détail d'une réclamation |
+| `PATCH` | `/api/ms7/complaints/:id/status` | `ADMIN`, `AGRICULTEUR` (ou `ADMIN` pour `CLOSED`) | Modifier le statut ou clôturer |
+
+### Complaint Messages (`/api/ms7/complaints/:complaintId/messages`)
+
+| Méthode | Endpoint | Rôle requis | Description |
+|---|---|---|---|
+| `POST` | `/api/ms7/complaints/:complaintId/messages` | `CLIENT` (auteur), `ADMIN`, `AGRICULTEUR` | Ajouter un message à une réclamation ouverte |
+| `GET` | `/api/ms7/complaints/:complaintId/messages` | `CLIENT` (auteur), `ADMIN`, `AGRICULTEUR` | Historique des messages par ordre chronologique |
 
 ---
 
@@ -159,8 +159,8 @@ npm run start:prod
 
 L'application écoute sur le port `3007`.
 
-- **Documentation Swagger** : [http://localhost:3007/api/docs](http://localhost:3007/api/docs)
-- **Préfixe global** : `/api`
+- **Documentation Swagger** : [http://localhost:3007/api/ms7/docs](http://localhost:3007/api/ms7/docs)
+- **Préfixe global** : `/api/ms7`
 
 ### Tests Unitaires
 
