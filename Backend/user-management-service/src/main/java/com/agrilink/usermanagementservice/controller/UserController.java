@@ -3,6 +3,7 @@ package com.agrilink.usermanagementservice.controller;
 
 import com.agrilink.usermanagementservice.dto.request.AdminCreateUserRequest;
 import com.agrilink.usermanagementservice.dto.request.CreateProfileRequest;
+import com.agrilink.usermanagementservice.dto.request.PublicRegisterRequest;
 import com.agrilink.usermanagementservice.dto.request.UpdateProfileRequest;
 
 import com.agrilink.usermanagementservice.dto.response.PageResponse;
@@ -50,6 +51,34 @@ public class UserController {
     }
 
     // ==========================================
+    // INSCRIPTION PUBLIQUE (SANS JWT PREALABLE)
+    // ==========================================
+
+    @Operation(
+            summary = "Inscription publique d'un nouvel utilisateur",
+            description = "Endpoint public (aucun JWT requis). Cree automatiquement le compte dans Keycloak "
+                    + "avec le role choisi (CLIENT, AGRICULTEUR ou TRANSPORTEUR uniquement), puis cree le profil dans H2."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Compte Keycloak et profil H2 crees avec succes"),
+            @ApiResponse(responseCode = "400", description = "Donnees d'inscription invalides",
+                    content = @Content(schema = @Schema(hidden = true))),
+            @ApiResponse(responseCode = "403", description = "Role non autorise pour l'inscription publique",
+                    content = @Content(schema = @Schema(hidden = true))),
+            @ApiResponse(responseCode = "409", description = "Username ou email deja utilise",
+                    content = @Content(schema = @Schema(hidden = true))),
+            @ApiResponse(responseCode = "502", description = "Echec de synchronisation avec Keycloak",
+                    content = @Content(schema = @Schema(hidden = true)))
+    })
+    @PostMapping("/register")
+    @ResponseStatus(HttpStatus.CREATED)
+    public UserResponse register(
+            @Valid @RequestBody PublicRegisterRequest request
+    ) {
+        return service.register(request);
+    }
+
+    // ==========================================
     // UTILISATEUR AUTHENTIFIE
     // ==========================================
 
@@ -87,8 +116,30 @@ public class UserController {
     // COMMUNICATION AVEC LES AUTRES MS
     // ==========================================
 
+    /**
+     * Endpoint reserve aux microservices internes qui ont le role ADMIN.
+     * Permet de recuperer le resume d'un profil utilisateur a partir de son keycloakId.
+     * NE PAS exposer aux utilisateurs finaux.
+     */
+    @Operation(
+            summary = "Recuperer un profil par keycloakId (usage interne)",
+            description = "Reserve aux microservices internes authentifies avec le role ADMIN. "
+                    + "Retourne le resume du profil utilisateur identifie par son keycloakId Keycloak.",
+            security = @SecurityRequirement(name = "bearerAuth")
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Profil trouve"),
+            @ApiResponse(responseCode = "401", description = "Non authentifie",
+                    content = @Content(schema = @Schema(hidden = true))),
+            @ApiResponse(responseCode = "403", description = "Role ADMIN requis",
+                    content = @Content(schema = @Schema(hidden = true))),
+            @ApiResponse(responseCode = "404", description = "Profil introuvable",
+                    content = @Content(schema = @Schema(hidden = true)))
+    })
     @GetMapping("/keycloak/{keycloakId}")
+    @PreAuthorize("hasRole('ADMIN')")
     public UserSummaryResponse getSummary(
+            @Parameter(description = "Identifiant Keycloak de l'utilisateur", required = true)
             @PathVariable String keycloakId
     ) {
         return service.getSummary(keycloakId);

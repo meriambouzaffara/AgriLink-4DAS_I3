@@ -3,6 +3,7 @@ package com.agrilink.usermanagementservice.service;
 
 import com.agrilink.usermanagementservice.dto.request.AdminCreateUserRequest;
 import com.agrilink.usermanagementservice.dto.request.CreateProfileRequest;
+import com.agrilink.usermanagementservice.dto.request.PublicRegisterRequest;
 import com.agrilink.usermanagementservice.dto.request.UpdateProfileRequest;
 
 import com.agrilink.usermanagementservice.dto.response.UserResponse;
@@ -18,7 +19,10 @@ import java.util.Set;
 
 public interface UserService {
 
-    // Inscription personnelle
+    // Inscription publique (sans JWT prealable : cree le compte Keycloak puis le profil H2)
+    UserResponse register(PublicRegisterRequest request);
+
+    // Inscription personnelle (compte Keycloak deja existant)
     UserResponse createMyProfile(
             String keycloakId,
             Set<String> callerRoles,

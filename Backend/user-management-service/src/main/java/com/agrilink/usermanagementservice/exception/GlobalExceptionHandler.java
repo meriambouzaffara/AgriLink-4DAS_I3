@@ -1,6 +1,8 @@
 package com.agrilink.usermanagementservice.exception;
 
 import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -16,6 +18,8 @@ import java.util.stream.Collectors;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(UserNotFoundException.class)
     ResponseEntity<ErrorResponse> notFound(UserNotFoundException ex, HttpServletRequest req) {
@@ -61,6 +65,7 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(KeycloakException.class)
     ResponseEntity<ErrorResponse> keycloakError(KeycloakException ex, HttpServletRequest req) {
+        log.error("Erreur Keycloak sur {} {} : {}", req.getMethod(), req.getRequestURI(), ex.getMessage(), ex);
         return build(HttpStatus.BAD_GATEWAY,
                 "Erreur de synchronisation avec le service d'authentification. "
                         + "Veuillez reessayer ou contacter l'administrateur.", req);

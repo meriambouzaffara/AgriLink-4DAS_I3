@@ -3,6 +3,7 @@ package com.agrilink.usermanagementservice.service.imp;
 
 import com.agrilink.usermanagementservice.dto.request.AdminCreateUserRequest;
 import com.agrilink.usermanagementservice.dto.request.CreateProfileRequest;
+import com.agrilink.usermanagementservice.dto.request.PublicRegisterRequest;
 import com.agrilink.usermanagementservice.dto.request.UpdateProfileRequest;
 
 import com.agrilink.usermanagementservice.dto.response.UserResponse;
@@ -24,6 +25,8 @@ import com.agrilink.usermanagementservice.service.UserService;
 
 import jakarta.persistence.criteria.Predicate;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -43,6 +46,8 @@ import java.util.Set;
 @Service
 @Transactional
 public class UserServiceImpl implements UserService {
+
+    private static final Logger log = LoggerFactory.getLogger(UserServiceImpl.class);
 
     // Roles autorises pour l'inscription personnelle
     private static final Set<UserRole> SELF_ASSIGNABLE =
@@ -72,7 +77,35 @@ public class UserServiceImpl implements UserService {
     }
 
     // ==========================================
-    // INSCRIPTION PERSONNELLE
+    // INSCRIPTION PUBLIQUE (SANS JWT PREALABLE)
+    // ==========================================
+
+    @Override
+    public UserResponse register(PublicRegisterRequest request) {
+
+        if (request.userRole() == null ||
+                !SELF_ASSIGNABLE.contains(request.userRole())) {
+
+            throw new ForbiddenRoleException(
+                    "Inscription publique autorisee uniquement pour "
+                            + "CLIENT, AGRICULTEUR ou TRANSPORTEUR"
+            );
+        }
+
+        return createKeycloakAndLocalUser(
+                request.username(),
+                request.email(),
+                request.password(),
+                request.firstName(),
+                request.lastName(),
+                request.phone(),
+                request.address(),
+                request.userRole()
+        );
+    }
+
+    // ==========================================
+    // INSCRIPTION PERSONNELLE (JWT EXISTANT)
     // ==========================================
 
     @Override
@@ -166,13 +199,43 @@ public class UserServiceImpl implements UserService {
             );
         }
 
+        return createKeycloakAndLocalUser(
+                request.username(),
+                request.email(),
+                request.password(),
+                request.firstName(),
+                request.lastName(),
+                request.phone(),
+                request.address(),
+                request.userRole()
+        );
+    }
+
+    /**
+     * Sequence atomique (avec compensation Keycloak) partagee entre
+     * l'inscription publique et la creation de responsables par ADMIN :
+     * 1. Creation du compte dans Keycloak
+     * 2. Attribution du Realm Role dans Keycloak
+     * 3. Creation du profil dans H2 (statut ACTIVE par defaut)
+     */
+    private UserResponse createKeycloakAndLocalUser(
+            String username,
+            String email,
+            String password,
+            String firstName,
+            String lastName,
+            String phone,
+            String address,
+            UserRole role
+    ) {
+
         // 1. Creer le compte dans Keycloak
         String keycloakId = keycloakAdminService.createUser(
-                request.username().trim(),
-                request.email().trim(),
-                request.firstName().trim(),
-                request.lastName().trim(),
-                request.password()
+                username.trim(),
+                email.trim(),
+                firstName.trim(),
+                lastName.trim(),
+                password
         );
 
         try {
@@ -180,17 +243,17 @@ public class UserServiceImpl implements UserService {
             // 2. Attribuer le Realm Role dans Keycloak
             keycloakAdminService.assignRealmRole(
                     keycloakId,
-                    request.userRole().name()
+                    role.name()
             );
 
-            // 3. Creer le profil dans H2
+            // 3. Creer le profil dans H2 (User.status est ACTIVE par defaut)
             User user = new User(
                     keycloakId,
-                    request.firstName().trim(),
-                    request.lastName().trim(),
-                    request.phone(),
-                    request.address(),
-                    request.userRole()
+                    firstName.trim(),
+                    lastName.trim(),
+                    phone,
+                    address,
+                    role
             );
 
             User savedUser = repository.saveAndFlush(user);
@@ -200,7 +263,7 @@ public class UserServiceImpl implements UserService {
         } catch (RuntimeException e) {
 
             // Compensation :
-            // supprimer le compte Keycloak si la sauvegarde H2 echoue
+            // supprimer le compte Keycloak si l'attribution du role ou la sauvegarde H2 echoue
             try {
                 keycloakAdminService.deleteUser(keycloakId);
 
@@ -237,16 +300,70 @@ public class UserServiceImpl implements UserService {
 
         User user = findByKeycloakId(keycloakId);
 
-        user.updatePersonalInfo(
-                request.firstName().trim(),
-                request.lastName().trim(),
-                request.phone(),
-                request.address()
+        // Sauvegarder l'etat precedent pour la compensation en cas d'echec H2
+        String previousFirstName = user.getFirstName();
+        String previousLastName = user.getLastName();
+        String previousPhone = user.getPhone();
+        String previousAddress = user.getAddress();
+
+        String newFirstName = request.firstName().trim();
+        String newLastName = request.lastName().trim();
+        String newPhone = normalizeOptional(request.phone());
+        String newAddress = normalizeOptional(request.address());
+
+        // 1. Synchroniser Keycloak en premier (en utilisant le keycloakId du JWT).
+        //    Seuls firstName, lastName, phone et address sont modifies :
+        //    le role, le keycloakId et le statut ne sont jamais modifies.
+        //    Si Keycloak echoue, H2 reste intact.
+        keycloakAdminService.updateUserProfile(
+                user.getKeycloakId(),
+                newFirstName,
+                newLastName,
+                newPhone,
+                newAddress
         );
 
-        return UserMapper.toResponse(
-                repository.saveAndFlush(user)
-        );
+        // 2. Mettre a jour H2 apres le succes Keycloak
+        try {
+            user.updatePersonalInfo(
+                    newFirstName,
+                    newLastName,
+                    newPhone,
+                    newAddress
+            );
+
+            return UserMapper.toResponse(
+                    repository.saveAndFlush(user)
+            );
+
+        } catch (RuntimeException dbException) {
+            // Keycloak a ete mis a jour mais H2 a echoue :
+            // compensation pour retablir les valeurs precedentes dans Keycloak.
+            try {
+                keycloakAdminService.updateUserProfile(
+                        user.getKeycloakId(),
+                        previousFirstName,
+                        previousLastName,
+                        previousPhone,
+                        previousAddress
+                );
+            } catch (RuntimeException compensationException) {
+                log.error("Echec de la compensation Keycloak apres erreur H2 lors de la mise a jour "
+                        + "du profil keycloakId={}", user.getKeycloakId(), compensationException);
+                dbException.addSuppressed(compensationException);
+            }
+
+            throw new ResponseStatusException(
+                    HttpStatus.INTERNAL_SERVER_ERROR,
+                    "La mise a jour du profil local a echoue apres la synchronisation Keycloak. "
+                            + "Une compensation a ete tentee. Veuillez reessayer ou contacter l'administrateur.",
+                    dbException
+            );
+        }
+    }
+
+    private String normalizeOptional(String value) {
+        return (value == null || value.isBlank()) ? null : value.trim();
     }
 
     // ==========================================

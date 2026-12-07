@@ -24,7 +24,7 @@ public record CreateProfileRequest(
         @Size(max = 20)
         String phone,
 
-        @Schema(description = "User address", example = "Beja")
+        @Schema(description = "User address", example = "Nabeul")
         @Size(max = 255)
         String address,
 
