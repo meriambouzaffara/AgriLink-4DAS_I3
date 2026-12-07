@@ -60,13 +60,13 @@ public class UserStatusCheckFilter extends OncePerRequestFilter {
     );
 
     /** Endpoint d'inscription publique (aucun JWT ni profil requis). */
-    private static final String PUBLIC_REGISTER_PATH = "/api/users/register";
+    private static final String PUBLIC_REGISTER_PATH = "/api/ms1/users/register";
 
     /**
      * Endpoint de creation de profil personnel.
      * Autorise pour les utilisateurs authentifies sans profil H2 existant.
      */
-    private static final String CREATE_PROFILE_PATH = "/api/users";
+    private static final String CREATE_PROFILE_PATH = "/api/ms1/users";
 
     /** Autorite ADMIN telle qu'elle apparait apres le convertisseur JWT. */
     private static final String ROLE_ADMIN = "ROLE_ADMIN";
@@ -140,7 +140,7 @@ public class UserStatusCheckFilter extends OncePerRequestFilter {
                 // Utilisateur authentifie mais sans profil H2 sur un endpoint qui en requiert un.
                 writeError(response, request, HttpStatus.FORBIDDEN,
                         "Aucun profil trouve pour ce compte. "
-                                + "Veuillez d'abord creer votre profil via POST /api/users.");
+                                + "Veuillez d'abord creer votre profil via POST /api/ms1/users.");
                 return;
             }
 

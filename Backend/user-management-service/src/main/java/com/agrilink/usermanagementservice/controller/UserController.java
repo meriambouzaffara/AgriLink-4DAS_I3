@@ -20,7 +20,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/api/users")
+@RequestMapping("/api/ms1/users")
 @Tag(name = "User Management", description = "Gestion des profils utilisateurs AgriLink")
 public class UserController {
 

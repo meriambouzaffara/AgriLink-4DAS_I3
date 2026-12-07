@@ -47,7 +47,7 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> {
                     // Inscription publique (aucun JWT prealable requis)
-                    a.requestMatchers(HttpMethod.POST, "/api/users/register").permitAll();
+                    a.requestMatchers(HttpMethod.POST, "/api/ms1/users/register").permitAll();
                     // Documentation de l'API (retirer ou restreindre en production)
                     a.requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll();
                     if (h2ConsoleEnabled) {

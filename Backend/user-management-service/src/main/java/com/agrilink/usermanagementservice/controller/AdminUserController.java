@@ -26,7 +26,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/api/users")
+@RequestMapping("/api/ms1/users")
 @Tag(name = "Admin User Management", description = "Administration des utilisateurs AgriLink (role ADMIN requis)")
 public class AdminUserController {
 

@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/users")
+@RequestMapping("/api/ms1/users")
 @Tag(name = "Internal User Management", description = "Communication interne entre microservices AgriLink")
 public class InternalUserController {
 
