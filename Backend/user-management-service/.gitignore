@@ -33,3 +33,8 @@ build/
 .vscode/
 # H2 local database
 data/
+# H2 Database files
+**/data/*.mv.db
+**/data/*.trace.db
+**/data/*.lock.db
+**/data/*.temp.db
