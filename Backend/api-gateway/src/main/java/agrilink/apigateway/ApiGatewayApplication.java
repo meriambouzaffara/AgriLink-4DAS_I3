@@ -1,0 +1,29 @@
+package agrilink.apigateway;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
+import org.springframework.cloud.gateway.route.RouteLocator;
+import org.springframework.cloud.gateway.route.builder.RouteLocatorBuilder;
+import org.springframework.context.annotation.Bean;
+
+@SpringBootApplication
+@EnableDiscoveryClient
+public class ApiGatewayApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(ApiGatewayApplication.class, args);
+    }
+    @Bean
+    public RouteLocator gatewayRoutes(RouteLocatorBuilder builder) {
+        return builder.routes()
+                .route("user-management-service", r -> r.path("/api/ms1/**")
+                        .uri("http://localhost:8083"))
+                .route("agricultural-management-service", r -> r.path("/api/ms2/**")
+                        .uri("http://localhost:8082"))
+                .route("Customer-relations-service", r -> r.path("/api/ms7/**")
+                        .uri("http://localhost:3007"))
+                .build();
+    }
+
+}

@@ -1,0 +1,378 @@
+<app-quality-header
+  pageTitle="RAPPORTS QUALITÉ & CERTIFICATIONS (PDF)"
+  currentPage="Rapports PDF"
+  [reportsCount]="reports().length"
+/>
+
+<main class="quality-page-body">
+  <div class="container">
+
+    <div class="quality-toolbar">
+      <div class="quality-toolbar-title">
+        <h2>Rapports officiels MS6</h2>
+        <p>Générez des rapports de synthèse pour vos contrôles qualité ou certifications et téléchargez-les au format PDF.</p>
+      </div>
+
+      <div class="quality-toolbar-actions">
+        <button type="button" class="btn-q-refresh" (click)="loadReports()" [disabled]="loading()">
+          <i class="fa fa-arrows-rotate" [class.fa-spin]="loading()"></i>
+          <span>Actualiser</span>
+        </button>
+
+        <button type="button" class="btn-q-primary" (click)="toggleGenerator()">
+          <i class="fa" [class.fa-plus-circle]="!showGenerator()" [class.fa-times]="showGenerator()"></i>
+          <span>{{ showGenerator() ? 'Fermer le générateur' : 'Générer un rapport' }}</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- MESSAGES -->
+    @if (successMessage()) {
+      <div class="q-alert q-alert-success" role="status">
+        <div class="q-alert-main">
+          <i class="fa fa-check-circle"></i>
+          <span>{{ successMessage() }}</span>
+        </div>
+        <button type="button" class="q-alert-close" (click)="successMessage.set('')" aria-label="Fermer">×</button>
+      </div>
+    }
+
+    @if (errorMessage()) {
+      <div class="q-alert q-alert-error" role="alert">
+        <div class="q-alert-main">
+          <i class="fa fa-exclamation-circle"></i>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <button type="button" class="q-alert-close" (click)="errorMessage.set('')" aria-label="Fermer">×</button>
+      </div>
+    }
+
+    <!-- GENERATEUR DE RAPPORT -->
+    @if (showGenerator()) {
+      <section class="quality-card generator-card">
+        <div class="generator-header">
+          <div>
+            <h3><i class="fa fa-file-circle-plus"></i> Nouveau rapport PDF</h3>
+            <p>Sélectionnez le type de rapport, indiquez l'ID du responsable et cochez les éléments à inclure.</p>
+          </div>
+        </div>
+
+        @if (sourcesError()) {
+          <div class="q-alert q-alert-warning">
+            <div class="q-alert-main">
+              <i class="fa fa-exclamation-triangle"></i>
+              <span>{{ sourcesError() }}</span>
+            </div>
+          </div>
+        }
+
+        <div class="generator-form-row">
+          <div class="form-field">
+            <label for="generationType">Type de rapport *</label>
+            <select
+              id="generationType"
+              [ngModel]="generationType()"
+              (ngModelChange)="onGenerationTypeChange($event)"
+            >
+              <option value="CONTROLE_QUALITE">Rapport de contrôles qualité</option>
+              <option value="CERTIFICATION">Rapport de certifications</option>
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label for="generationRespId">ID du responsable *</label>
+            <input
+              id="generationRespId"
+              type="number"
+              min="1"
+              placeholder="Ex: 1"
+              [ngModel]="generationResponsibleId()"
+              (ngModelChange)="generationResponsibleId.set($event ? +$event : null)"
+            />
+          </div>
+        </div>
+
+        <div class="selection-toolbar">
+          <strong>
+            Éléments disponibles ({{ availableItemsCount() }}) — {{ selectedIds().length }} sélectionné(s)
+          </strong>
+          <div class="selection-actions">
+            <button type="button" class="btn-icon-action" (click)="selectAllAvailable()" [disabled]="availableItemsCount() === 0">
+              Tout sélectionner
+            </button>
+            <button type="button" class="btn-icon-action" (click)="clearSelection()" [disabled]="selectedIds().length === 0">
+              Tout désélectionner
+            </button>
+          </div>
+        </div>
+
+        @if (generationType() === 'CONTROLE_QUALITE') {
+          @if (controls().length > 0) {
+            <div class="items-checklist">
+              @for (ctrl of controls(); track ctrl.idControle) {
+                <label class="check-item" [class.checked]="isSelected(ctrl.idControle)">
+                  <input
+                    type="checkbox"
+                    [checked]="isSelected(ctrl.idControle)"
+                    (change)="toggleIdSelection(ctrl.idControle)"
+                  />
+                  <div class="check-item-body">
+                    <strong>Contrôle #{{ ctrl.idControle }} · {{ controlTypeLabel(ctrl.typeControle) }}</strong>
+                    <span>
+                      {{ ctrl.dateControle | date:'dd/MM/yyyy HH:mm' }} ·
+                      {{ controlStatusLabel(ctrl.statut) }} · Récolte {{ ctrl.recolteId }}
+                    </span>
+                  </div>
+                </label>
+              }
+            </div>
+          } @else {
+            <p class="empty-sources">Aucun contrôle qualité disponible pour la génération.</p>
+          }
+        } @else {
+          @if (certifications().length > 0) {
+            <div class="items-checklist">
+              @for (cert of certifications(); track cert.idCertification) {
+                <label class="check-item" [class.checked]="isSelected(cert.idCertification)">
+                  <input
+                    type="checkbox"
+                    [checked]="isSelected(cert.idCertification)"
+                    (change)="toggleIdSelection(cert.idCertification)"
+                  />
+                  <div class="check-item-body">
+                    <strong>{{ cert.nomCertification }} ({{ cert.numeroCertification }})</strong>
+                    <span>
+                      #{{ cert.idCertification }} · {{ certificationStatusLabel(cert.statut) }} ·
+                      Expire le {{ cert.dateExpiration | date:'dd/MM/yyyy' }}
+                    </span>
+                  </div>
+                </label>
+              }
+            </div>
+          } @else {
+            <p class="empty-sources">Aucune certification disponible pour la génération.</p>
+          }
+        }
+
+        <div class="generator-footer">
+          <button type="button" class="btn-q-secondary" (click)="toggleGenerator()">
+            Annuler
+          </button>
+          <button
+            type="button"
+            class="btn-q-primary"
+            [disabled]="generating() || selectedIds().length === 0"
+            (click)="generateReport()"
+          >
+            <i class="fa fa-file-pdf"></i>
+            <span>{{ generating() ? 'Génération en cours...' : 'Générer le rapport' }}</span>
+          </button>
+        </div>
+      </section>
+    }
+
+    <!-- FILTRES -->
+    <section class="quality-card reports-filters-card">
+      <div class="filter-pills" role="group" aria-label="Filtrer par type">
+        <button
+          type="button"
+          class="pill-filter"
+          [class.active]="typeFilter() === 'TOUS'"
+          (click)="typeFilter.set('TOUS')"
+        >
+          Tous ({{ reports().length }})
+        </button>
+        <button
+          type="button"
+          class="pill-filter"
+          [class.active]="typeFilter() === 'CONTROLE_QUALITE'"
+          (click)="typeFilter.set('CONTROLE_QUALITE')"
+        >
+          Contrôles qualité
+        </button>
+        <button
+          type="button"
+          class="pill-filter"
+          [class.active]="typeFilter() === 'CERTIFICATION'"
+          (click)="typeFilter.set('CERTIFICATION')"
+        >
+          Certifications
+        </button>
+      </div>
+
+      <form class="resp-filter-form" (ngSubmit)="filterByResponsible()">
+        <input
+          type="number"
+          min="1"
+          name="responsibleFilter"
+          placeholder="Filtrer par ID responsable..."
+          [ngModel]="responsibleFilter()"
+          (ngModelChange)="responsibleFilter.set($event)"
+        />
+        <button type="submit" class="btn-q-secondary" [disabled]="loading()">
+          Filtrer
+        </button>
+        <button type="button" class="btn-icon-action" (click)="resetFilters()">
+          <i class="fa fa-rotate-left"></i> Réinitialiser
+        </button>
+      </form>
+    </section>
+
+    <!-- TABLE DES RAPPORTS -->
+    <section class="quality-card">
+      <div class="table-header">
+        <div>
+          <h3>Historique des rapports générés</h3>
+          <p>
+            {{ filteredReports().length }} rapport(s) affiché(s)
+            @if (activeResponsibleFilter() !== null) {
+              · Filtré pour le responsable #{{ activeResponsibleFilter() }}
+            }
+          </p>
+        </div>
+        <span class="total-badge">Total : {{ reports().length }}</span>
+      </div>
+
+      @if (loading()) {
+        <div class="loading-state" role="status">
+          <i class="fa fa-spinner fa-spin"></i>
+          Chargement des rapports...
+        </div>
+      } @else if (filteredReports().length > 0) {
+        <div class="table-responsive">
+          <table class="q-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Type de rapport</th>
+                <th>Date de génération</th>
+                <th>Responsable</th>
+                <th>Référence / URL</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              @for (report of filteredReports(); track report.idRapport) {
+                <tr>
+                  <td class="id-cell">#{{ report.idRapport }}</td>
+                  <td>
+                    <span
+                      class="report-type-pill"
+                      [class.type-cert]="report.typeRapport === 'CERTIFICATION'"
+                    >
+                      <i
+                        class="fa"
+                        [class.fa-clipboard-check]="report.typeRapport === 'CONTROLE_QUALITE'"
+                        [class.fa-award]="report.typeRapport === 'CERTIFICATION'"
+                      ></i>
+                      {{ reportTypeLabel(report.typeRapport) }}
+                    </span>
+                  </td>
+                  <td>{{ report.dateGeneration | date:'dd/MM/yyyy HH:mm' }}</td>
+                  <td>#{{ report.idResponsable }}</td>
+                  <td class="url-cell" [title]="report.urlRapport">{{ report.urlRapport || '—' }}</td>
+                  <td>
+                    <div class="row-actions">
+                      <button
+                        type="button"
+                        class="btn-icon-action"
+                        (click)="openDetails(report)"
+                        title="Détails du rapport"
+                      >
+                        <i class="fa fa-eye"></i>
+                        <span>Détails</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        class="btn-icon-action btn-action-success"
+                        [disabled]="downloadingId() === report.idRapport"
+                        (click)="downloadPdf(report)"
+                        title="Télécharger le PDF"
+                      >
+                        <i
+                          class="fa"
+                          [class.fa-download]="downloadingId() !== report.idRapport"
+                          [class.fa-spinner]="downloadingId() === report.idRapport"
+                          [class.fa-spin]="downloadingId() === report.idRapport"
+                        ></i>
+                        <span>{{ downloadingId() === report.idRapport ? 'Téléchargement...' : 'Télécharger PDF' }}</span>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <div class="empty-state">
+          <i class="fa fa-file-pdf"></i>
+          <h3>Aucun rapport trouvé</h3>
+          <p>Générez votre premier rapport de contrôles qualité ou de certifications au format PDF.</p>
+          <button type="button" class="btn-q-primary" (click)="showGenerator.set(true)">
+            <i class="fa fa-plus-circle"></i> Générer un rapport
+          </button>
+        </div>
+      }
+    </section>
+
+  </div>
+</main>
+
+<!-- MODALE DÉTAILS RAPPORT -->
+@if (selectedReport(); as rep) {
+  <div class="q-modal-backdrop" (click)="closeDetails()">
+    <div class="q-modal-dialog" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+      <div class="q-modal-header">
+        <div class="q-modal-title">
+          <i class="fa fa-file-pdf"></i>
+          <h3>Détails du rapport #{{ rep.idRapport }}</h3>
+        </div>
+        <button type="button" class="q-modal-close" (click)="closeDetails()" aria-label="Fermer">×</button>
+      </div>
+
+      <div class="q-modal-body">
+        @if (detailLoading()) {
+          <p class="detail-refreshing"><i class="fa fa-spinner fa-spin"></i> Synchronisation...</p>
+        }
+
+        <div class="detail-grid">
+          <div class="detail-item">
+            <span class="detail-label">Type de rapport</span>
+            <span class="detail-value">{{ reportTypeLabel(rep.typeRapport) }}</span>
+          </div>
+
+          <div class="detail-item">
+            <span class="detail-label">Date de génération</span>
+            <span class="detail-value">{{ rep.dateGeneration | date:'dd/MM/yyyy HH:mm' }}</span>
+          </div>
+
+          <div class="detail-item">
+            <span class="detail-label">ID Responsable</span>
+            <span class="detail-value">#{{ rep.idResponsable }}</span>
+          </div>
+
+          <div class="detail-item full-width">
+            <span class="detail-label">URL / Référence serveur</span>
+            <span class="detail-value">{{ rep.urlRapport || 'Non renseignée' }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="q-modal-footer">
+        <button
+          type="button"
+          class="btn-q-primary"
+          [disabled]="downloadingId() === rep.idRapport"
+          (click)="downloadPdf(rep)"
+        >
+          <i class="fa fa-download"></i>
+          <span>{{ downloadingId() === rep.idRapport ? 'Téléchargement...' : 'Télécharger PDF' }}</span>
+        </button>
+        <button type="button" class="btn-icon-action" (click)="closeDetails()">Fermer</button>
+      </div>
+    </div>
+  </div>
+}

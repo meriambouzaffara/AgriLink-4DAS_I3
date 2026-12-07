@@ -1,0 +1,1348 @@
+{
+  "info": {
+    "_postman_id": "agrilink-ms1-user-management-2026",
+    "name": "AgriLink - MS1 (User Management)",
+    "description": "Collection de tests Postman pour MS1 : inscription publique, profils utilisateurs, authentification JWT Keycloak, administration, activation/désactivation et endpoint interne. Par défaut, les requêtes passent par l'API Gateway sur localhost:9000. Variables et exemples de payload à adapter aux DTO exacts du projet.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:9000",
+      "type": "string"
+    },
+    {
+      "key": "directBaseUrl",
+      "value": "http://localhost:8083",
+      "type": "string"
+    },
+    {
+      "key": "keycloakUrl",
+      "value": "http://localhost:8081",
+      "type": "string"
+    },
+    {
+      "key": "realm",
+      "value": "agrilink",
+      "type": "string"
+    },
+    {
+      "key": "keycloakClientId",
+      "value": "agrilink-frontend",
+      "type": "string"
+    },
+    {
+      "key": "ADMIN_USERNAME",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "ADMIN_PASSWORD",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "CLIENT_USERNAME",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "CLIENT_PASSWORD",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "ADMIN_TOKEN",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "CLIENT_TOKEN",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "PROFILE_TOKEN",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "NEW_CLIENT_USERNAME",
+      "value": "client_ms1_test_01",
+      "type": "string"
+    },
+    {
+      "key": "NEW_CLIENT_EMAIL",
+      "value": "client.ms1.test01@example.com",
+      "type": "string"
+    },
+    {
+      "key": "NEW_CLIENT_PASSWORD",
+      "value": "ChangeMe123!",
+      "type": "string"
+    },
+    {
+      "key": "NEW_AGRI_USERNAME",
+      "value": "agri_ms1_test_01",
+      "type": "string"
+    },
+    {
+      "key": "NEW_AGRI_EMAIL",
+      "value": "agri.ms1.test01@example.com",
+      "type": "string"
+    },
+    {
+      "key": "NEW_TRANSPORTER_USERNAME",
+      "value": "transport_ms1_test_01",
+      "type": "string"
+    },
+    {
+      "key": "NEW_TRANSPORTER_EMAIL",
+      "value": "transport.ms1.test01@example.com",
+      "type": "string"
+    },
+    {
+      "key": "FORBIDDEN_ADMIN_USERNAME",
+      "value": "forbidden_admin_ms1",
+      "type": "string"
+    },
+    {
+      "key": "FORBIDDEN_ADMIN_EMAIL",
+      "value": "forbidden.admin.ms1@example.com",
+      "type": "string"
+    },
+    {
+      "key": "RESP_COOP_USERNAME",
+      "value": "resp_coop_ms1_test01",
+      "type": "string"
+    },
+    {
+      "key": "RESP_COOP_EMAIL",
+      "value": "resp.coop.ms1.test01@example.com",
+      "type": "string"
+    },
+    {
+      "key": "RESP_COOP_PASSWORD",
+      "value": "ChangeMe123!",
+      "type": "string"
+    },
+    {
+      "key": "RESP_QUALITE_USERNAME",
+      "value": "resp_qualite_ms1_test01",
+      "type": "string"
+    },
+    {
+      "key": "RESP_QUALITE_EMAIL",
+      "value": "resp.qualite.ms1.test01@example.com",
+      "type": "string"
+    },
+    {
+      "key": "RESP_QUALITE_PASSWORD",
+      "value": "ChangeMe123!",
+      "type": "string"
+    },
+    {
+      "key": "registeredUserId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "registeredKeycloakId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "agriculteurProfileId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "agriculteurKeycloakId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "transporteurProfileId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "transporteurKeycloakId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "createdMyProfileId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminUserId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminKeycloakId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "managedUserId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "managedKeycloakId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Authentification Keycloak",
+      "description": "Obtenir des tokens de test via Direct Access Grants si cette option est activée sur le client agrilink-frontend.",
+      "item": [
+        {
+          "name": "0.1 Obtenir un token ADMIN",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{keycloakClientId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "{{ADMIN_USERNAME}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{ADMIN_PASSWORD}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{keycloakUrl}}/realms/{{realm}}/protocol/openid-connect/token",
+              "host": [
+                "{{keycloakUrl}}"
+              ],
+              "path": [
+                "realms",
+                "{{realm}}",
+                "protocol",
+                "openid-connect",
+                "token"
+              ]
+            },
+            "description": "Direct Access Grants doit être activé pour le client Keycloak. Renseigner ADMIN_USERNAME et ADMIN_PASSWORD dans les variables de collection ou un Environment Postman."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Token endpoint returns 200', function () { pm.response.to.have.status(200); });",
+                  "const data = pm.response.json();",
+                  "pm.collectionVariables.set('ADMIN_TOKEN', data.access_token);",
+                  "pm.test('ADMIN_TOKEN saved', function () { pm.expect(data.access_token).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "0.2 Obtenir un token CLIENT (test 403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{keycloakClientId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "{{CLIENT_USERNAME}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{CLIENT_PASSWORD}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{keycloakUrl}}/realms/{{realm}}/protocol/openid-connect/token",
+              "host": [
+                "{{keycloakUrl}}"
+              ],
+              "path": [
+                "realms",
+                "{{realm}}",
+                "protocol",
+                "openid-connect",
+                "token"
+              ]
+            },
+            "description": "Utilisé pour vérifier qu'un utilisateur CLIENT ne peut pas appeler les endpoints ADMIN. Direct Access Grants doit être activé."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Token endpoint returns 200', function () { pm.response.to.have.status(200); });",
+                  "const data = pm.response.json();",
+                  "pm.collectionVariables.set('CLIENT_TOKEN', data.access_token);",
+                  "pm.test('CLIENT_TOKEN saved', function () { pm.expect(data.access_token).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1. Inscription publique (sans JWT)",
+      "description": "Les rôles CLIENT, AGRICULTEUR et TRANSPORTEUR sont auto-inscriptibles selon la politique MS1. ADMIN et les rôles responsables ne le sont pas.",
+      "item": [
+        {
+          "name": "1.1 Inscription publique CLIENT (POST)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{NEW_CLIENT_USERNAME}}\",\n  \"email\": \"{{NEW_CLIENT_EMAIL}}\",\n  \"password\": \"{{NEW_CLIENT_PASSWORD}}\",\n  \"firstName\": \"Amira\",\n  \"lastName\": \"Test\",\n  \"phone\": \"22112233\",\n  \"address\": \"Nabeul\",\n  \"userRole\": \"CLIENT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/ms1/users/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ms1",
+                "users",
+                "register"
+              ]
+            },
+            "description": "Endpoint public. Rôles autorisés selon la règle MS1 : CLIENT, AGRICULTEUR ou TRANSPORTEUR. ADMIN et les rôles responsables ne doivent pas être auto-inscriptibles. Modifier les variables NEW_CLIENT_* à chaque nouvel essai pour éviter un conflit 409."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Inscription publique : HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "const data = pm.response.json();",
+                  "pm.collectionVariables.set('registeredUserId', data.id);",
+                  "pm.collectionVariables.set('registeredKeycloakId', data.keycloakId);",
+                  "pm.test('La réponse contient les identifiants du profil', function () {",
+                  "    pm.expect(data.id).to.exist;",
+                  "    pm.expect(data.keycloakId).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.2 Inscription publique AGRICULTEUR (POST)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{NEW_AGRI_USERNAME}}\",\n  \"email\": \"{{NEW_AGRI_EMAIL}}\",\n  \"password\": \"{{NEW_CLIENT_PASSWORD}}\",\n  \"firstName\": \"Sami\",\n  \"lastName\": \"Agriculteur\",\n  \"phone\": \"22113344\",\n  \"address\": \"Béja\",\n  \"userRole\": \"AGRICULTEUR\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/ms1/users/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ms1",
+                "users",
+                "register"
+              ]
+            },
+            "description": "Exemple d'inscription publique avec le rôle AGRICULTEUR. Modifier les variables username/email avant l'exécution."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Inscription AGRICULTEUR : HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "const data = pm.response.json();",
+                  "pm.collectionVariables.set('agriculteurProfileId', data.id);",
+                  "pm.collectionVariables.set('agriculteurKeycloakId', data.keycloakId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.3 Inscription publique TRANSPORTEUR (POST)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{NEW_TRANSPORTER_USERNAME}}\",\n  \"email\": \"{{NEW_TRANSPORTER_EMAIL}}\",\n  \"password\": \"{{NEW_CLIENT_PASSWORD}}\",\n  \"firstName\": \"Nour\",\n  \"lastName\": \"Transporteur\",\n  \"phone\": \"22114455\",\n  \"address\": \"Tunis\",\n  \"userRole\": \"TRANSPORTEUR\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/ms1/users/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ms1",
+                "users",
+                "register"
+              ]
+            },
+            "description": "Exemple d'inscription publique avec le rôle TRANSPORTEUR. Modifier les variables username/email avant l'exécution."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Inscription TRANSPORTEUR : HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "const data = pm.response.json();",
+                  "pm.collectionVariables.set('transporteurProfileId', data.id);",
+                  "pm.collectionVariables.set('transporteurKeycloakId', data.keycloakId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.4 Refuser l'auto-inscription ADMIN (POST - 403 attendu)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{FORBIDDEN_ADMIN_USERNAME}}\",\n  \"email\": \"{{FORBIDDEN_ADMIN_EMAIL}}\",\n  \"password\": \"{{NEW_CLIENT_PASSWORD}}\",\n  \"firstName\": \"Unauthorized\",\n  \"lastName\": \"Admin\",\n  \"phone\": \"22000000\",\n  \"address\": \"Tunis\",\n  \"userRole\": \"ADMIN\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/ms1/users/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ms1",
+                "users",
+                "register"
+              ]
+            },
+            "description": "Test de règle métier : l'ADMIN ne doit pas pouvoir s'inscrire publiquement."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Auto-inscription ADMIN refusée : HTTP 403', function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Profil de l'utilisateur authentifié",
+      "item": [
+        {
+          "name": "2.1 Créer mon profil pour un compte Keycloak existant (POST)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{PROFILE_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Profil\",\n  \"lastName\": \"ACompleter\",\n  \"phone\": \"22334455\",\n  \"address\": \"Nabeul\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/ms1/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ms1",
+                "users"
+              ]
+            },
+            "description": "À utiliser uniquement avec un compte Keycloak existant qui n'a pas encore de profil H2. PROFILE_TOKEN doit être le token de ce compte. Ne pas exécuter sur un compte déjà doté d'un profil : le service peut répondre 409 ou 400 selon sa logique."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Création du profil : HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "const data = pm.response.json();",
+                  "pm.collectionVariables.set('createdMyProfileId', data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.2 Consulter mon profil (GET /me)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ADMIN_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/ms1/users/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ms1",
+                "users",
+                "me"
+              ]
+            },
+            "description": "Utilise le token ADMIN déjà testé. Remplacer ADMIN_TOKEN par un autre token si nécessaire pour consulter le profil de cet utilisateur."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('GET /me : HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "const data = pm.response.json();",
+                  "pm.collectionVariables.set('adminUserId', data.id);",
+                  "pm.collectionVariables.set('adminKeycloakId', data.keycloakId);",
+                  "pm.test('Le profil contient keycloakId et userRole', function () {",
+                  "    pm.expect(data.keycloakId).to.be.a('string').and.not.empty;",
+                  "    pm.expect(data.userRole).to.exist;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.3 Modifier mon profil (PUT /me)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ADMIN_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Yosr\",\n  \"lastName\": \"Ben Ammar\",\n  \"phone\": \"22334455\",\n  \"address\": \"Nabeul\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/ms1/users/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ms1",
+                "users",
+                "me"
+              ]
+            },
+            "description": "Met à jour les données personnelles du compte authentifié. Adapter les champs aux propriétés exactes de UpdateProfileRequest si elles diffèrent."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('PUT /me : HTTP 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.4 Accès à /me sans JWT (401 attendu)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/ms1/users/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ms1",
+                "users",
+                "me"
+              ]
+            },
+            "description": "Vérifie que le profil personnel est protégé par authentification."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Sans token : HTTP 401', function () { pm.response.to.have.status(401); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Administration (ADMIN requis)",
+      "item": [
+        {
+          "name": "3.1 ADMIN créer un responsable de coopérative (POST)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ADMIN_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{RESP_COOP_USERNAME}}\",\n  \"email\": \"{{RESP_COOP_EMAIL}}\",\n  \"password\": \"{{RESP_COOP_PASSWORD}}\",\n  \"firstName\": \"Mariem\",\n  \"lastName\": \"Bouzaffara\",\n  \"phone\": \"22115566\",\n  \"address\": \"Béja\",\n  \"userRole\": \"RESPONSABLE_COOPERATIVE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/ms1/users/admin/create",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ms1",
+                "users",
+                "admin",
+                "create"
+              ]
+            },
+            "description": "Réservé à ADMIN. Selon la politique MS1, l'ADMIN crée les rôles RESPONSABLE_COOPERATIVE et RESPONSABLE_QUALITE. Adapter userRole au nom exact du champ de AdminCreateUserRequest si nécessaire."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Création admin : HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "const data = pm.response.json();",
+                  "pm.collectionVariables.set('managedUserId', data.id);",
+                  "pm.collectionVariables.set('managedKeycloakId', data.keycloakId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.2 ADMIN créer un responsable qualité (POST)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ADMIN_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{RESP_QUALITE_USERNAME}}\",\n  \"email\": \"{{RESP_QUALITE_EMAIL}}\",\n  \"password\": \"{{RESP_QUALITE_PASSWORD}}\",\n  \"firstName\": \"Sarra\",\n  \"lastName\": \"Qualite\",\n  \"phone\": \"22116677\",\n  \"address\": \"Tunis\",\n  \"userRole\": \"RESPONSABLE_QUALITE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/ms1/users/admin/create",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ms1",
+                "users",
+                "admin",
+                "create"
+              ]
+            },
+            "description": "Deuxième exemple de création administrative. Modifier les variables d'identification pour éviter les doublons."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Création responsable qualité : HTTP 201', function () { pm.response.to.have.status(201); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.3 Lister et rechercher les utilisateurs (GET)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ADMIN_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/ms1/users?page=0&size=20&name=&role=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ms1",
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "20"
+                },
+                {
+                  "key": "name",
+                  "value": ""
+                },
+                {
+                  "key": "role",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Réservé à ADMIN. Les paramètres name et role sont facultatifs ; page et size ont des valeurs par défaut."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Liste des utilisateurs : HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('La réponse est paginée', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.be.an('object');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.4 Consulter les statistiques (GET)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ADMIN_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/ms1/users/statistics",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ms1",
+                "users",
+                "statistics"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statistiques : HTTP 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.5 Consulter un utilisateur par ID H2 (GET)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ADMIN_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/ms1/users/{{adminUserId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ms1",
+                "users",
+                "{{adminUserId}}"
+              ]
+            },
+            "description": "adminUserId est automatiquement enregistré après l'appel GET /me (2.2). Pour consulter un autre profil, remplace la variable par son ID H2."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Détail utilisateur : HTTP 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.6 Désactiver un utilisateur (PATCH)",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ADMIN_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/ms1/users/{{managedUserId}}/deactivate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ms1",
+                "users",
+                "{{managedUserId}}",
+                "deactivate"
+              ]
+            },
+            "description": "Opération sur le compte créé par 3.1. Ne pas utiliser l'ID de l'ADMIN lui-même. Le profil et le compte Keycloak sont désactivés selon le service."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Désactivation : HTTP 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.7 Réactiver un utilisateur (PATCH)",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ADMIN_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/ms1/users/{{managedUserId}}/activate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ms1",
+                "users",
+                "{{managedUserId}}",
+                "activate"
+              ]
+            },
+            "description": "À exécuter après 3.6 pour réactiver le compte désactivé."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Activation : HTTP 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.11 ADMIN ne peut pas désactiver son propre compte (400 attendu)",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ADMIN_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/ms1/users/{{adminUserId}}/deactivate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ms1",
+                "users",
+                "{{adminUserId}}",
+                "deactivate"
+              ]
+            },
+            "description": "Vérifie la règle métier documentée : un ADMIN ne peut pas désactiver son propre compte. Exécuter avant toute modification de l'ID adminUserId."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Auto-désactivation ADMIN refusée : HTTP 400', function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.10 Utilisateur inexistant (404 attendu)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ADMIN_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/ms1/users/999999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ms1",
+                "users",
+                "999999999"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Utilisateur inexistant : HTTP 404', function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.9 Un CLIENT ne peut pas lister les utilisateurs (403 attendu)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{CLIENT_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/ms1/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ms1",
+                "users"
+              ]
+            },
+            "description": "Utiliser un CLIENT_TOKEN valide. Ce endpoint est réservé à ADMIN."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('CLIENT interdit : HTTP 403', function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.8 Supprimer un utilisateur (DELETE - destructif)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ADMIN_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/ms1/users/{{managedUserId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ms1",
+                "users",
+                "{{managedUserId}}"
+              ]
+            },
+            "description": "OPTIONNEL ET DESTRUCTIF : supprime le profil correspondant à managedUserId. Vérifier l'ID avant l'exécution. Ne supprime pas automatiquement un autre compte par erreur."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Suppression : HTTP 204', function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Communication interne entre microservices",
+      "item": [
+        {
+          "name": "4.1 Récupérer un résumé par keycloakId (GET - usage interne)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ADMIN_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/ms1/users/keycloak/{{registeredKeycloakId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ms1",
+                "users",
+                "keycloak",
+                "{{registeredKeycloakId}}"
+              ]
+            },
+            "description": "Endpoint interne réservé aux appels autorisés portant le rôle ADMIN. Utilise le keycloakId capturé par l'inscription publique 1.1. Dans un vrai échange inter-microservices, le token doit provenir du service appelant autorisé."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Résumé interne : HTTP 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.2 Refuser un CLIENT sur le résumé interne (403 attendu)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{CLIENT_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/ms1/users/keycloak/{{registeredKeycloakId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ms1",
+                "users",
+                "keycloak",
+                "{{registeredKeycloakId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Accès interne refusé : HTTP 403', function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
