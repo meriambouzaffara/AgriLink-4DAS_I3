@@ -53,15 +53,9 @@ public class AnnonceCollecteServiceImpl implements AnnonceCollecteService {
     @Override
     @Transactional(readOnly = true)
     public List<AnnonceCollecteResponse> getAllAnnonces(StatutAnnonce statut, Long responsableId) {
-        List<AnnonceCollecte> result;
-        if (statut != null) {
-            result = annonceCollecteRepository.findByStatut(statut);
-        } else if (responsableId != null) {
-            result = annonceCollecteRepository.findByResponsableId(responsableId);
-        } else {
-            result = annonceCollecteRepository.findAll();
-        }
-        return result.stream().map(mapper::toResponse).toList();
+        return annonceCollecteRepository.search(statut, responsableId).stream()
+                .map(mapper::toResponse)
+                .toList();
     }
 
     @Override
@@ -85,6 +79,15 @@ public class AnnonceCollecteServiceImpl implements AnnonceCollecteService {
         AnnonceCollecte entity = findById(id);
         if (entity.getPropositions() != null && !entity.getPropositions().isEmpty()) {
             throw new BusinessException("Impossible de supprimer une annonce ayant déjà reçu des propositions de récolte.");
+        }
+        BesoinClient besoin = entity.getBesoin();
+        if (besoin != null) {
+            besoin.setAnnonceCollecte(null);
+            if (besoin.getStatut() == StatutBesoin.EN_COLLECTE) {
+                besoin.setStatut(StatutBesoin.EN_ATTENTE);
+            }
+            entity.setBesoin(null);
+            besoinClientRepository.save(besoin);
         }
         annonceCollecteRepository.delete(entity);
     }

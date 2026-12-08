@@ -35,6 +35,10 @@ public class PropositionRecolteServiceImpl implements PropositionRecolteService 
         AnnonceCollecte annonce = annonceCollecteRepository.findById(annonceId)
                 .orElseThrow(() -> new ResourceNotFoundException("Annonce de collecte introuvable avec l'identifiant: " + annonceId));
 
+        if (request.getAnnonceId() != null && !request.getAnnonceId().equals(annonceId)) {
+            throw new BusinessException("L'identifiant de l'annonce dans le corps ne correspond pas à l'URL.");
+        }
+
         if (annonce.getStatut() != StatutAnnonce.OUVERTE) {
             throw new BusinessException("Impossible de soumettre une proposition sur une annonce non ouverte (Statut: " + annonce.getStatut() + ").");
         }
@@ -47,17 +51,12 @@ public class PropositionRecolteServiceImpl implements PropositionRecolteService 
     @Override
     @Transactional(readOnly = true)
     public List<PropositionRecolteResponse> getAllPropositions(Long annonceId, Long agriculteurId, StatutProposition statut) {
-        List<PropositionRecolte> result;
-        if (annonceId != null && statut != null) {
-            result = propositionRecolteRepository.findByAnnonce_IdAndStatut(annonceId, statut);
-        } else if (annonceId != null) {
-            result = propositionRecolteRepository.findByAnnonce_Id(annonceId);
-        } else if (agriculteurId != null) {
-            result = propositionRecolteRepository.findByAgriculteurId(agriculteurId);
-        } else {
-            result = propositionRecolteRepository.findAll();
+        if (annonceId != null && !annonceCollecteRepository.existsById(annonceId)) {
+            throw new ResourceNotFoundException("Annonce de collecte introuvable avec l'identifiant: " + annonceId);
         }
-        return result.stream().map(mapper::toResponse).toList();
+        return propositionRecolteRepository.search(annonceId, agriculteurId, statut).stream()
+                .map(mapper::toResponse)
+                .toList();
     }
 
     @Override
@@ -158,6 +157,7 @@ public class PropositionRecolteServiceImpl implements PropositionRecolteService 
         }
         AnnonceCollecte annonce = entity.getAnnonce();
         propositionRecolteRepository.delete(entity);
+        propositionRecolteRepository.flush();
         recalculerQuantiteAccepteeAnnonce(annonce);
     }
 
@@ -180,6 +180,8 @@ public class PropositionRecolteServiceImpl implements PropositionRecolteService 
         annonce.setQuantiteAcceptee(totalAcceptee);
         if (totalAcceptee.compareTo(annonce.getQuantiteObjectif()) >= 0 && annonce.getStatut() == StatutAnnonce.OUVERTE) {
             annonce.setStatut(StatutAnnonce.OBJECTIF_ATTEINT);
+        } else if (totalAcceptee.compareTo(annonce.getQuantiteObjectif()) < 0 && annonce.getStatut() == StatutAnnonce.OBJECTIF_ATTEINT) {
+            annonce.setStatut(StatutAnnonce.OUVERTE);
         }
         annonceCollecteRepository.save(annonce);
     }
