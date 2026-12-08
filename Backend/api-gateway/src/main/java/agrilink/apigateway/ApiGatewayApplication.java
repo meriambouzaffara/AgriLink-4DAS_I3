@@ -17,12 +17,16 @@ public class ApiGatewayApplication {
     @Bean
     public RouteLocator gatewayRoutes(RouteLocatorBuilder builder) {
         return builder.routes()
-                .route("user-management-service", r -> r.path("/api/ms1/**")
-                        .uri("http://localhost:8083"))
                 .route("agricultural-management-service", r -> r.path("/api/ms2/**")
                         .uri("http://localhost:8082"))
                 .route("Customer-relations-service", r -> r.path("/api/ms7/**")
                         .uri("http://localhost:3007"))
+                .route("user-management-service", r -> r.path("/api/ms1/**")
+                        .uri("http://localhost:8083"))
+                //microservice6
+                .route("quality-certification-service", r -> r
+                        .path("/api/qualite-agricole/**")
+                        .uri("http://localhost:8086"))
                 .build();
     }
 
