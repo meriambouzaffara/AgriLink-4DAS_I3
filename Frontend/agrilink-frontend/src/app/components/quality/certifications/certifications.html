@@ -1,0 +1,370 @@
+<app-quality-header
+  pageTitle="GESTION DES CERTIFICATIONS AGRICOLES"
+  currentPage="Certifications"
+  [certificationsCount]="certifications().length"
+/>
+
+<main class="quality-page-body">
+  <div class="container">
+
+    <div class="quality-toolbar">
+      <div class="quality-toolbar-title">
+        <h2>Référentiel des certifications</h2>
+        <p>Consultez, mettez à jour, changez le statut ou archivez les certificats qualité de vos récoltes.</p>
+      </div>
+
+      <div class="quality-toolbar-actions">
+        <button type="button" class="btn-q-refresh" (click)="loadAll()" [disabled]="loading()">
+          <i class="fa fa-arrows-rotate" [class.fa-spin]="loading()"></i>
+          <span>Actualiser</span>
+        </button>
+
+        <a routerLink="/espace-qualite/certifications/nouvelle" class="btn-q-accent">
+          <i class="fa fa-certificate"></i>
+          <span>Nouvelle certification</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- MESSAGES -->
+    @if (successMessage()) {
+      <div class="q-alert q-alert-success" role="status">
+        <div class="q-alert-main">
+          <i class="fa fa-check-circle"></i>
+          <span>{{ successMessage() }}</span>
+        </div>
+        <button type="button" class="q-alert-close" (click)="successMessage.set('')" aria-label="Fermer">×</button>
+      </div>
+    }
+
+    @if (errorMessage()) {
+      <div class="q-alert q-alert-error" role="alert">
+        <div class="q-alert-main">
+          <i class="fa fa-exclamation-circle"></i>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <button type="button" class="q-alert-close" (click)="errorMessage.set('')" aria-label="Fermer">×</button>
+      </div>
+    }
+
+    <!-- FILTERS -->
+    <section class="quality-card cert-filters-card">
+      <div class="cert-search-row">
+        <div class="search-group">
+          <div class="search-box">
+            <i class="fa fa-search"></i>
+            <input
+              type="text"
+              placeholder="Rechercher par nom, numéro, ID ou récolte..."
+              [ngModel]="searchTerm()"
+              (ngModelChange)="searchTerm.set($event)"
+            />
+          </div>
+          <button type="button" class="btn-q-secondary" (click)="searchByNameApi()" [disabled]="loading()">
+            Rechercher par nom
+          </button>
+        </div>
+
+        <div class="search-group">
+          <div class="search-box">
+            <i class="fa fa-seedling"></i>
+            <input
+              type="text"
+              placeholder="Filtrer par ID récolte (UUID)..."
+              [ngModel]="harvestSearchTerm()"
+              (ngModelChange)="harvestSearchTerm.set($event)"
+            />
+          </div>
+          <button type="button" class="btn-q-secondary" (click)="filterByHarvestApi()" [disabled]="loading()">
+            Par récolte
+          </button>
+        </div>
+      </div>
+
+      <div class="cert-status-row">
+        <div class="status-pills" role="group" aria-label="Filtrer par statut">
+          <button
+            type="button"
+            class="pill-filter"
+            [class.active]="statusFilter() === 'TOUS'"
+            (click)="statusFilter.set('TOUS')"
+          >
+            Toutes ({{ certifications().length }})
+          </button>
+          <button
+            type="button"
+            class="pill-filter"
+            [class.active]="statusFilter() === 'VALIDEE'"
+            (click)="statusFilter.set('VALIDEE')"
+          >
+            Validées
+          </button>
+          <button
+            type="button"
+            class="pill-filter"
+            [class.active]="statusFilter() === 'EXPIREE'"
+            (click)="statusFilter.set('EXPIREE')"
+          >
+            Expirées
+          </button>
+          <button
+            type="button"
+            class="pill-filter"
+            [class.active]="statusFilter() === 'ARCHIVEE'"
+            (click)="statusFilter.set('ARCHIVEE')"
+          >
+            Archivées
+          </button>
+        </div>
+
+        <div class="filter-meta-right">
+          @if (apiFilterLabel()) {
+            <span class="active-api-tag">{{ apiFilterLabel() }}</span>
+          }
+          <button type="button" class="btn-icon-action" (click)="resetAllFilters()">
+            <i class="fa fa-rotate-left"></i> Réinitialiser
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TABLE -->
+    <section class="quality-card">
+      <div class="table-header">
+        <div>
+          <h3>Certifications enregistrées</h3>
+          <p>{{ filteredCertifications().length }} certification(s) affichée(s)</p>
+        </div>
+        <span class="total-badge">Total : {{ certifications().length }}</span>
+      </div>
+
+      @if (loading()) {
+        <div class="loading-state" role="status">
+          <i class="fa fa-spinner fa-spin"></i>
+          Chargement des certifications...
+        </div>
+      } @else if (filteredCertifications().length > 0) {
+        <div class="table-responsive">
+          <table class="q-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Certification</th>
+                <th>Numéro</th>
+                <th>Délivrance</th>
+                <th>Expiration</th>
+                <th>Récolte</th>
+                <th>Statut</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              @for (cert of filteredCertifications(); track cert.idCertification) {
+                <tr>
+                  <td class="id-cell">#{{ cert.idCertification }}</td>
+                  <td class="cert-name-cell">
+                    <strong>{{ cert.nomCertification }}</strong>
+                    <small>Resp. #{{ cert.idResponsable }}</small>
+                  </td>
+                  <td class="num-cell">{{ cert.numeroCertification }}</td>
+                  <td>{{ cert.dateDelivrance | date:'dd/MM/yyyy' }}</td>
+                  <td>{{ cert.dateExpiration | date:'dd/MM/yyyy' }}</td>
+                  <td class="uuid-cell" [title]="cert.recolteId">{{ cert.recolteId }}</td>
+                  <td>
+                    <span class="status-badge" [class]="'status-' + cert.statut.toLowerCase()">
+                      {{ statusLabel(cert.statut) }}
+                    </span>
+                  </td>
+                  <td>
+                    <div class="row-actions">
+                      <button
+                        type="button"
+                        class="btn-icon-action"
+                        (click)="openDetails(cert)"
+                        title="Voir les détails"
+                      >
+                        <i class="fa fa-eye"></i>
+                        <span>Détails</span>
+                      </button>
+
+                      @if (cert.statut !== 'ARCHIVEE') {
+                        <a
+                          class="btn-icon-action"
+                          [routerLink]="['/espace-qualite/certifications', cert.idCertification, 'modifier']"
+                          title="Modifier"
+                        >
+                          <i class="fa fa-pen"></i>
+                          <span>Modifier</span>
+                        </a>
+
+                        @if (cert.statut === 'VALIDEE') {
+                          <button
+                            type="button"
+                            class="btn-icon-action btn-action-warn"
+                            [disabled]="actionLoadingId() === cert.idCertification"
+                            (click)="changeStatus(cert, 'EXPIREE')"
+                            title="Marquer comme expirée"
+                          >
+                            <i class="fa fa-clock"></i>
+                            <span>Expirer</span>
+                          </button>
+                        } @else {
+                          <button
+                            type="button"
+                            class="btn-icon-action btn-action-success"
+                            [disabled]="actionLoadingId() === cert.idCertification"
+                            (click)="changeStatus(cert, 'VALIDEE')"
+                            title="Revalider"
+                          >
+                            <i class="fa fa-check"></i>
+                            <span>Valider</span>
+                          </button>
+                        }
+
+                        <button
+                          type="button"
+                          class="btn-icon-action btn-action-danger"
+                          [disabled]="actionLoadingId() === cert.idCertification"
+                          (click)="archiveCertification(cert)"
+                          title="Archiver"
+                        >
+                          <i class="fa fa-archive"></i>
+                          <span>Archiver</span>
+                        </button>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <div class="empty-state">
+          <i class="fa fa-award"></i>
+          <h3>Aucune certification trouvée</h3>
+          <p>Ajustez vos filtres ou ajoutez une nouvelle certification agricole.</p>
+          <a routerLink="/espace-qualite/certifications/nouvelle" class="btn-q-accent">
+            <i class="fa fa-certificate"></i> Nouvelle certification
+          </a>
+        </div>
+      }
+    </section>
+
+  </div>
+</main>
+
+<!-- MODALE DÉTAILS CERTIFICATION -->
+@if (selectedCertification(); as cert) {
+  <div class="q-modal-backdrop" (click)="closeDetails()">
+    <div class="q-modal-dialog" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+      <div class="q-modal-header">
+        <div class="q-modal-title">
+          <i class="fa fa-award"></i>
+          <h3>Certification #{{ cert.idCertification }} — {{ cert.nomCertification }}</h3>
+        </div>
+        <button type="button" class="q-modal-close" (click)="closeDetails()" aria-label="Fermer">×</button>
+      </div>
+
+      <div class="q-modal-body">
+        @if (detailLoading()) {
+          <p class="detail-refreshing"><i class="fa fa-spinner fa-spin"></i> Synchronisation...</p>
+        }
+
+        <div class="detail-grid">
+          <div class="detail-item">
+            <span class="detail-label">Statut</span>
+            <span class="status-badge" [class]="'status-' + cert.statut.toLowerCase()">
+              {{ statusLabel(cert.statut) }}
+            </span>
+          </div>
+
+          <div class="detail-item">
+            <span class="detail-label">Numéro de certification</span>
+            <span class="detail-value">{{ cert.numeroCertification }}</span>
+          </div>
+
+          <div class="detail-item">
+            <span class="detail-label">Date de délivrance</span>
+            <span class="detail-value">{{ cert.dateDelivrance | date:'dd/MM/yyyy' }}</span>
+          </div>
+
+          <div class="detail-item">
+            <span class="detail-label">Date d'expiration</span>
+            <span class="detail-value">{{ cert.dateExpiration | date:'dd/MM/yyyy' }}</span>
+          </div>
+
+          <div class="detail-item">
+            <span class="detail-label">Identifiant récolte (UUID)</span>
+            <span class="detail-value">{{ cert.recolteId }}</span>
+          </div>
+
+          <div class="detail-item">
+            <span class="detail-label">ID Responsable</span>
+            <span class="detail-value">#{{ cert.idResponsable }}</span>
+          </div>
+
+          <div class="detail-item full-width">
+            <span class="detail-label">Document certificat</span>
+            @if (isExternalUrl(cert.documentCertificat)) {
+              <a
+                [href]="cert.documentCertificat"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="doc-link"
+              >
+                <i class="fa fa-external-link-alt"></i> {{ cert.documentCertificat }}
+              </a>
+            } @else {
+              <span class="detail-value">{{ cert.documentCertificat || 'Non renseigné' }}</span>
+            }
+          </div>
+        </div>
+      </div>
+
+      <div class="q-modal-footer">
+        @if (cert.statut !== 'ARCHIVEE') {
+          <a
+            class="btn-q-secondary"
+            [routerLink]="['/espace-qualite/certifications', cert.idCertification, 'modifier']"
+            (click)="closeDetails()"
+          >
+            <i class="fa fa-pen"></i> Modifier
+          </a>
+
+          @if (cert.statut === 'VALIDEE') {
+            <button
+              type="button"
+              class="btn-q-accent"
+              [disabled]="actionLoadingId() === cert.idCertification"
+              (click)="changeStatus(cert, 'EXPIREE')"
+            >
+              <i class="fa fa-clock"></i> Marquer expirée
+            </button>
+          } @else {
+            <button
+              type="button"
+              class="btn-q-primary"
+              [disabled]="actionLoadingId() === cert.idCertification"
+              (click)="changeStatus(cert, 'VALIDEE')"
+            >
+              <i class="fa fa-check"></i> Valider
+            </button>
+          }
+
+          <button
+            type="button"
+            class="btn-icon-action btn-action-danger"
+            [disabled]="actionLoadingId() === cert.idCertification"
+            (click)="archiveCertification(cert)"
+          >
+            <i class="fa fa-archive"></i> Archiver
+          </button>
+        }
+
+        <button type="button" class="btn-icon-action" (click)="closeDetails()">Fermer</button>
+      </div>
+    </div>
+  </div>
+}
