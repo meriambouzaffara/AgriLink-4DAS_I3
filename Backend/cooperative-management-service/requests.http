@@ -4,7 +4,7 @@
 ### =========================================================================
 
 ### 1. Creer un Besoin Client
-POST http://localhost:8085/api/besoins
+POST http://localhost:8085/api/ms5/besoins
 Content-Type: application/json
 
 {
@@ -16,16 +16,16 @@ Content-Type: application/json
 }
 
 ### 2. Lister tous les besoins clients
-GET http://localhost:8085/api/besoins
+GET http://localhost:8085/api/ms5/besoins
 Accept: application/json
 
 ### 3. Consulter le besoin client cree (ID: 1)
-GET http://localhost:8085/api/besoins/1
+GET http://localhost:8085/api/ms5/besoins/1
 Accept: application/json
 
 ### -------------------------------------------------------------------------
 ### 4. Creer une Annonce de Collecte pour ce besoin (ID: 1)
-POST http://localhost:8085/api/annonces-collecte
+POST http://localhost:8085/api/ms5/annonces-collecte
 Content-Type: application/json
 
 {
@@ -37,16 +37,16 @@ Content-Type: application/json
 }
 
 ### 5. Lister toutes les annonces de collecte
-GET http://localhost:8085/api/annonces-collecte
+GET http://localhost:8085/api/ms5/annonces-collecte
 Accept: application/json
 
 ### 6. Consulter l'annonce creee (ID: 1)
-GET http://localhost:8085/api/annonces-collecte/1
+GET http://localhost:8085/api/ms5/annonces-collecte/1
 Accept: application/json
 
 ### -------------------------------------------------------------------------
 ### 7. Agriculteur A soumet une proposition (40 kg) sur l'annonce (ID: 1)
-POST http://localhost:8085/api/annonces-collecte/1/propositions
+POST http://localhost:8085/api/ms5/annonces-collecte/1/propositions
 Content-Type: application/json
 
 {
@@ -58,7 +58,7 @@ Content-Type: application/json
 }
 
 ### 8. Agriculteur B soumet une proposition (60 kg) sur l'annonce (ID: 1)
-POST http://localhost:8085/api/annonces-collecte/1/propositions
+POST http://localhost:8085/api/ms5/annonces-collecte/1/propositions
 Content-Type: application/json
 
 {
@@ -70,12 +70,12 @@ Content-Type: application/json
 }
 
 ### 9. Lister les propositions de l'annonce 1
-GET http://localhost:8085/api/propositions?annonceId=1
+GET http://localhost:8085/api/ms5/propositions?annonceId=1
 Accept: application/json
 
 ### -------------------------------------------------------------------------
 ### 10. Le Responsable valide la proposition 1 (Acceptee: 40 kg)
-PATCH http://localhost:8085/api/propositions/1/decision
+PATCH http://localhost:8085/api/ms5/propositions/1/decision
 Content-Type: application/json
 
 {
@@ -84,7 +84,7 @@ Content-Type: application/json
 }
 
 ### 11. Le Responsable valide la proposition 2 (Acceptee: 60 kg)
-PATCH http://localhost:8085/api/propositions/2/decision
+PATCH http://localhost:8085/api/ms5/propositions/2/decision
 Content-Type: application/json
 
 {
@@ -94,7 +94,7 @@ Content-Type: application/json
 
 ### -------------------------------------------------------------------------
 ### 12. Enregistrer la reception effective de la proposition 1 (40 kg recus)
-PATCH http://localhost:8085/api/propositions/1/reception
+PATCH http://localhost:8085/api/ms5/propositions/1/reception
 Content-Type: application/json
 
 {
@@ -103,7 +103,7 @@ Content-Type: application/json
 
 ### 13. Enregistrer la reception effective de la proposition 2 (60 kg recus)
 ### Regle metier : Le total recu atteint 100 kg -> Le statut du Besoin passe automatiquement a SATISFAIT !
-PATCH http://localhost:8085/api/propositions/2/reception
+PATCH http://localhost:8085/api/ms5/propositions/2/reception
 Content-Type: application/json
 
 {
@@ -111,5 +111,5 @@ Content-Type: application/json
 }
 
 ### 14. Verifier que le Besoin Client 1 est maintenant SATISFAIT
-GET http://localhost:8085/api/besoins/1
+GET http://localhost:8085/api/ms5/besoins/1
 Accept: application/json

@@ -7,100 +7,142 @@ import com.agrilink.cooperative.dto.PropositionRecolteResponse;
 import com.agrilink.cooperative.entity.StatutAnnonce;
 import com.agrilink.cooperative.service.AnnonceCollecteService;
 import com.agrilink.cooperative.service.PropositionRecolteService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+import java.net.URI;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/annonces-collecte")
+@RequestMapping("/api/ms5/annonces-collecte")
 @RequiredArgsConstructor
+@Tag(name = "Annonces Collecte", description = "Manage collection announcements")
 public class AnnonceCollecteController {
 
     private final AnnonceCollecteService annonceCollecteService;
     private final PropositionRecolteService propositionRecolteService;
 
-    /**
-     * POST /api/annonces-collecte
-     * Prendre en charge un besoin et publier une annonce de collecte.
-     */
     @PostMapping
+    @Operation(summary = "Create a collection announcement for a client need")
+    @ApiResponse(responseCode = "201", description = "Announcement created")
+    @ApiResponse(responseCode = "400", description = "Invalid input",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "404", description = "Client need not found",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "409", description = "Client need already has an announcement or invalid state",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     public ResponseEntity<AnnonceCollecteResponse> createAnnonce(@Valid @RequestBody AnnonceCollecteRequest request) {
-        AnnonceCollecteResponse response = annonceCollecteService.createAnnonce(request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+        AnnonceCollecteResponse created = annonceCollecteService.createAnnonce(request);
+        URI location = ServletUriComponentsBuilder.fromCurrentRequest()
+                .path("/{id}").buildAndExpand(created.getId()).toUri();
+        return ResponseEntity.created(location).body(created);
     }
 
-    /**
-     * GET /api/annonces-collecte
-     * Consulter les annonces de collecte (filtres optionnels par statut et responsableId).
-     */
     @GetMapping
-    public ResponseEntity<List<AnnonceCollecteResponse>> getAllAnnonces(
-            @RequestParam(required = false) StatutAnnonce statut,
-            @RequestParam(required = false) Long responsableId) {
-        return ResponseEntity.ok(annonceCollecteService.getAllAnnonces(statut, responsableId));
+    @Operation(summary = "List collection announcements", description = "Both filters are optional; newest announcements first.")
+    @ApiResponse(responseCode = "200", description = "List of collection announcements")
+    public List<AnnonceCollecteResponse> getAllAnnonces(
+            @Parameter(description = "Filter by status") @RequestParam(required = false) StatutAnnonce statut,
+            @Parameter(description = "Filter by cooperative manager id") @RequestParam(required = false) Long responsableId) {
+        return annonceCollecteService.getAllAnnonces(statut, responsableId);
     }
 
-    /**
-     * GET /api/annonces-collecte/{id}
-     * Consulter les details d'une annonce.
-     */
     @GetMapping("/{id}")
-    public ResponseEntity<AnnonceCollecteResponse> getAnnonceById(@PathVariable Long id) {
-        return ResponseEntity.ok(annonceCollecteService.getAnnonceById(id));
+    @Operation(summary = "Get a collection announcement by id")
+    @ApiResponse(responseCode = "200", description = "Announcement found")
+    @ApiResponse(responseCode = "404", description = "Announcement not found",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    public AnnonceCollecteResponse getAnnonceById(
+            @Parameter(description = "Announcement id", example = "1") @PathVariable Long id) {
+        return annonceCollecteService.getAnnonceById(id);
     }
 
-    /**
-     * PUT /api/annonces-collecte/{id}
-     * Modifier les informations d'une annonce.
-     */
+    @GetMapping("/{id}/propositions")
+    @Operation(summary = "List harvest propositions of an announcement")
+    @ApiResponse(responseCode = "200", description = "Propositions of the announcement")
+    @ApiResponse(responseCode = "404", description = "Announcement not found",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    public List<PropositionRecolteResponse> findPropositions(
+            @Parameter(description = "Announcement id", example = "1") @PathVariable Long id) {
+        annonceCollecteService.getAnnonceById(id);
+        return propositionRecolteService.getAllPropositions(id, null, null);
+    }
+
     @PutMapping("/{id}")
-    public ResponseEntity<AnnonceCollecteResponse> updateAnnonce(
-            @PathVariable Long id,
+    @Operation(summary = "Update a collection announcement")
+    @ApiResponse(responseCode = "200", description = "Announcement updated")
+    @ApiResponse(responseCode = "400", description = "Invalid input",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "404", description = "Announcement not found",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "409", description = "Announcement is closed or cancelled",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    public AnnonceCollecteResponse updateAnnonce(
+            @Parameter(description = "Announcement id", example = "1") @PathVariable Long id,
             @Valid @RequestBody AnnonceCollecteRequest request) {
-        return ResponseEntity.ok(annonceCollecteService.updateAnnonce(id, request));
+        return annonceCollecteService.updateAnnonce(id, request);
     }
 
-    /**
-     * PATCH /api/annonces-collecte/{id}/cloturer
-     * Cloturer une annonce.
-     */
     @PatchMapping("/{id}/cloturer")
-    public ResponseEntity<AnnonceCollecteResponse> cloturerAnnonce(@PathVariable Long id) {
-        return ResponseEntity.ok(annonceCollecteService.cloturerAnnonce(id));
+    @Operation(summary = "Close a collection announcement")
+    @ApiResponse(responseCode = "200", description = "Announcement closed")
+    @ApiResponse(responseCode = "404", description = "Announcement not found",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "409", description = "Cancelled announcement cannot be closed",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    public AnnonceCollecteResponse cloturerAnnonce(
+            @Parameter(description = "Announcement id", example = "1") @PathVariable Long id) {
+        return annonceCollecteService.cloturerAnnonce(id);
     }
 
-    /**
-     * PATCH /api/annonces-collecte/{id}/annuler
-     * Annuler une annonce.
-     */
     @PatchMapping("/{id}/annuler")
-    public ResponseEntity<AnnonceCollecteResponse> annulerAnnonce(@PathVariable Long id) {
-        return ResponseEntity.ok(annonceCollecteService.annulerAnnonce(id));
+    @Operation(summary = "Cancel a collection announcement")
+    @ApiResponse(responseCode = "200", description = "Announcement cancelled")
+    @ApiResponse(responseCode = "404", description = "Announcement not found",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    public AnnonceCollecteResponse annulerAnnonce(
+            @Parameter(description = "Announcement id", example = "1") @PathVariable Long id) {
+        return annonceCollecteService.annulerAnnonce(id);
     }
 
-    /**
-     * DELETE /api/annonces-collecte/{id}
-     * Supprimer une annonce.
-     */
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteAnnonce(@PathVariable Long id) {
+    @Operation(summary = "Delete a collection announcement", description = "Refused (409) if the announcement already has propositions.")
+    @ApiResponse(responseCode = "204", description = "Announcement deleted")
+    @ApiResponse(responseCode = "404", description = "Announcement not found",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "409", description = "Announcement still has propositions",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    public ResponseEntity<Void> deleteAnnonce(
+            @Parameter(description = "Announcement id", example = "1") @PathVariable Long id) {
         annonceCollecteService.deleteAnnonce(id);
         return ResponseEntity.noContent().build();
     }
 
-    /**
-     * POST /api/annonces-collecte/{id}/propositions
-     * Soumettre une proposition de recolte par un agriculteur pour une annonce donnee.
-     */
     @PostMapping("/{id}/propositions")
+    @Operation(summary = "Submit a harvest proposition for an announcement")
+    @ApiResponse(responseCode = "201", description = "Proposition created")
+    @ApiResponse(responseCode = "400", description = "Invalid input",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "404", description = "Announcement not found",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "409", description = "Announcement is not open",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     public ResponseEntity<PropositionRecolteResponse> submitProposition(
-            @PathVariable Long id,
+            @Parameter(description = "Announcement id", example = "1") @PathVariable Long id,
             @Valid @RequestBody PropositionRecolteRequest request) {
-        PropositionRecolteResponse response = propositionRecolteService.createProposition(id, request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+        PropositionRecolteResponse created = propositionRecolteService.createProposition(id, request);
+        URI location = ServletUriComponentsBuilder.fromCurrentContextPath()
+                .path("/api/ms5/propositions/{id}").buildAndExpand(created.getId()).toUri();
+        return ResponseEntity.created(location).body(created);
     }
 }

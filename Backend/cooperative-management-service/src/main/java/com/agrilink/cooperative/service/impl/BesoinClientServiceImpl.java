@@ -33,17 +33,9 @@ public class BesoinClientServiceImpl implements BesoinClientService {
     @Override
     @Transactional(readOnly = true)
     public List<BesoinClientResponse> getAllBesoins(Long clientId, Long productId, StatutBesoin statut) {
-        List<BesoinClient> result;
-        if (clientId != null) {
-            result = besoinClientRepository.findByClientId(clientId);
-        } else if (productId != null) {
-            result = besoinClientRepository.findByProductId(productId);
-        } else if (statut != null) {
-            result = besoinClientRepository.findByStatut(statut);
-        } else {
-            result = besoinClientRepository.findAll();
-        }
-        return result.stream().map(mapper::toResponse).toList();
+        return besoinClientRepository.search(clientId, productId, statut).stream()
+                .map(mapper::toResponse)
+                .toList();
     }
 
     @Override

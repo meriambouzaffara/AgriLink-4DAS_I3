@@ -16,7 +16,7 @@ import { catchError, of, tap } from 'rxjs';
 })
 export class CooperativeService {
   private http = inject(HttpClient);
-  private readonly baseUrl = 'http://localhost:8085/api';
+  private readonly baseUrl = 'http://localhost:9000/api/ms5';
 
   // Liste de toutes les coopératives disponibles sur le réseau
   allCooperatives = signal<CooperativeProfile[]>([
@@ -427,7 +427,7 @@ export class CooperativeService {
   }
 
   /**
-   * Tente de récupérer les données réelles du backend Spring Boot MS5
+   * Tente de récupérer les données réelles du backend Spring Boot MS5 via l'API Gateway
    */
   refreshFromBackend(): void {
     this.http.get<any[]>(`${this.baseUrl}/besoins`).pipe(
@@ -440,10 +440,10 @@ export class CooperativeService {
             clientNom: `Client Réf. ${b.clientId}`,
             productId: b.productId,
             productNom: `Produit Réf. ${b.productId}`,
-            quantiteDemandee: b.quantiteDemandee,
+            quantiteDemandee: Number(b.quantiteDemandee),
             dateSouhaitee: b.dateSouhaitee,
             description: b.description,
-            statut: b.statut,
+            statut: (b.statut === 'EN_ATTENTE' || b.statut === 'PRIS_EN_CHARGE' ? 'SOUMIS' : b.statut) as StatutBesoin,
             dateCreation: b.dateCreation
           })));
         }
@@ -458,13 +458,36 @@ export class CooperativeService {
             id: a.id,
             besoinId: a.besoinId,
             responsableId: a.responsableId,
-            quantiteObjectif: a.quantiteObjectif,
-            quantiteAcceptee: a.quantiteAcceptee || 0,
+            quantiteObjectif: Number(a.quantiteObjectif),
+            quantiteAcceptee: Number(a.quantiteAcceptee || 0),
             datePublication: a.datePublication,
             dateLimite: a.dateLimite,
             description: a.description,
             statut: a.statut,
-            propositionsCount: a.propositions ? a.propositions.length : 0
+            propositionsCount: a.nombrePropositions ?? (a.propositions ? a.propositions.length : 0)
+          })));
+        }
+      })
+    ).subscribe();
+
+    this.http.get<any[]>(`${this.baseUrl}/propositions`).pipe(
+      catchError(() => of(null)),
+      tap(backendProps => {
+        if (backendProps && Array.isArray(backendProps) && backendProps.length > 0) {
+          this.propositions.set(backendProps.map(p => ({
+            id: p.id,
+            annonceId: p.annonceId,
+            annonceTitre: `Annonce ${p.annonceId}`,
+            agriculteurId: p.agriculteurId,
+            agriculteurNom: `Agriculteur ${p.agriculteurId}`,
+            recolteId: p.recolteId,
+            quantiteProposee: Number(p.quantiteProposee),
+            quantiteAcceptee: p.quantiteAcceptee != null ? Number(p.quantiteAcceptee) : undefined,
+            quantiteRecue: p.quantiteRecue != null ? Number(p.quantiteRecue) : undefined,
+            dateProposition: p.dateProposition,
+            dateReception: p.dateReception,
+            statut: p.statut,
+            commentaire: p.commentaire
           })));
         }
       })
@@ -510,7 +533,7 @@ export class CooperativeService {
           quantiteDemandee: saved.quantiteDemandee,
           dateSouhaitee: saved.dateSouhaitee,
           description: saved.description,
-          statut: saved.statut || 'SOUMIS',
+          statut: (saved.statut === 'EN_ATTENTE' ? 'SOUMIS' : (saved.statut || 'SOUMIS')) as StatutBesoin,
           dateCreation: new Date().toISOString().split('T')[0]
         };
         this.besoins.update(list => [newBesoin, ...list]);
@@ -642,19 +665,29 @@ export class CooperativeService {
     ).subscribe();
   }
 
-  traiterDecision(id: number, statut: 'ACCEPTEE' | 'REFUSEE', quantiteAcceptee?: number): void {
-    const payload = { statut, quantiteAcceptee: quantiteAcceptee || 0 };
+  traiterDecision(id: number, statut: 'ACCEPTEE' | 'ACCEPTEE_PARTIELLEMENT' | 'REFUSEE', quantiteAcceptee?: number): void {
+    const existing = this.propositions().find(p => p.id === id);
+    const resolvedQty = statut === 'REFUSEE'
+      ? 0
+      : (quantiteAcceptee && quantiteAcceptee > 0 ? quantiteAcceptee : (existing?.quantiteProposee || 0));
+    const resolvedStatut: StatutProposition =
+      statut === 'ACCEPTEE' && existing && resolvedQty < existing.quantiteProposee
+        ? 'ACCEPTEE_PARTIELLEMENT'
+        : statut;
+    const payload = { statut: resolvedStatut, quantiteAcceptee: resolvedQty };
 
     this.http.patch<any>(`${this.baseUrl}/propositions/${id}/decision`, payload).pipe(
-      catchError(() => of({ id, statut, quantiteAcceptee })),
-      tap(() => {
+      catchError(() => of({ id, statut: resolvedStatut, quantiteAcceptee: resolvedQty })),
+      tap(saved => {
         this.propositions.update(list =>
           list.map(p => {
             if (p.id === id) {
+              const nextStatut = (saved?.statut || resolvedStatut) as StatutProposition;
+              const nextQty = saved?.quantiteAcceptee != null ? Number(saved.quantiteAcceptee) : resolvedQty;
               return {
                 ...p,
-                statut: statut as StatutProposition,
-                quantiteAcceptee: statut === 'ACCEPTEE' ? (quantiteAcceptee || p.quantiteProposee) : 0
+                statut: nextStatut,
+                quantiteAcceptee: nextQty
               };
             }
             return p;
@@ -670,15 +703,19 @@ export class CooperativeService {
 
     this.http.patch<any>(`${this.baseUrl}/propositions/${id}/reception`, payload).pipe(
       catchError(() => of({ id, quantiteRecue })),
-      tap(() => {
+      tap(saved => {
         this.propositions.update(list =>
           list.map(p => {
             if (p.id === id) {
+              const fallbackStatut: StatutProposition =
+                p.quantiteAcceptee != null && quantiteRecue < p.quantiteAcceptee
+                  ? 'RECUE_PARTIELLEMENT'
+                  : 'RECUE';
               return {
                 ...p,
-                statut: 'RECUE' as StatutProposition,
-                quantiteRecue,
-                dateReception: new Date().toISOString()
+                statut: (saved?.statut || fallbackStatut) as StatutProposition,
+                quantiteRecue: saved?.quantiteRecue != null ? Number(saved.quantiteRecue) : quantiteRecue,
+                dateReception: saved?.dateReception || new Date().toISOString()
               };
             }
             return p;
@@ -694,7 +731,12 @@ export class CooperativeService {
     if (!prop) return;
 
     const totalAcceptee = this.propositions()
-      .filter(p => p.annonceId === prop.annonceId && (p.statut === 'ACCEPTEE' || p.statut === 'RECUE'))
+      .filter(p => p.annonceId === prop.annonceId && (
+        p.statut === 'ACCEPTEE' ||
+        p.statut === 'ACCEPTEE_PARTIELLEMENT' ||
+        p.statut === 'RECUE' ||
+        p.statut === 'RECUE_PARTIELLEMENT'
+      ))
       .reduce((sum, p) => sum + (p.quantiteAcceptee || 0), 0);
 
     this.annonces.update(list =>
