@@ -71,15 +71,15 @@ class CooperativeManagementServiceApplicationTests {
         when(besoinClientService.createBesoin(any())).thenReturn(response);
         when(besoinClientService.getBesoinById(1L)).thenReturn(response);
 
-        mvc.perform(post("/api/besoins").contentType(MediaType.APPLICATION_JSON).content("""
+        mvc.perform(post("/api/ms5/besoins").contentType(MediaType.APPLICATION_JSON).content("""
                         {"clientId":101,"productId":202,"quantiteDemandee":100.0,"dateSouhaitee":"%s","description":"Besoin"}
                         """.formatted(futureDate(10))))
                 .andExpect(status().isCreated())
-                .andExpect(header().string("Location", "http://localhost/api/besoins/1"))
+                .andExpect(header().string("Location", "http://localhost/api/ms5/besoins/1"))
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.statut").value("EN_ATTENTE"));
 
-        mvc.perform(get("/api/besoins/1"))
+        mvc.perform(get("/api/ms5/besoins/1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.clientId").value(101));
     }
@@ -110,44 +110,44 @@ class CooperativeManagementServiceApplicationTests {
         when(propositionRecolteService.getAllPropositions(1L, null, null)).thenReturn(List.of(proposition));
         doNothing().when(annonceCollecteService).deleteAnnonce(1L);
 
-        mvc.perform(post("/api/annonces-collecte/1/propositions").contentType(MediaType.APPLICATION_JSON).content("""
+        mvc.perform(post("/api/ms5/annonces-collecte/1/propositions").contentType(MediaType.APPLICATION_JSON).content("""
                         {"agriculteurId":12,"recolteId":301,"quantiteProposee":40.0,"commentaire":"Bonne qualite"}
                         """))
                 .andExpect(status().isCreated())
-                .andExpect(header().string("Location", "http://localhost/api/propositions/10"))
+                .andExpect(header().string("Location", "http://localhost/api/ms5/propositions/10"))
                 .andExpect(jsonPath("$.statut").value("EN_ATTENTE"));
 
-        mvc.perform(get("/api/annonces-collecte/1/propositions"))
+        mvc.perform(get("/api/ms5/annonces-collecte/1/propositions"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1));
 
-        mvc.perform(delete("/api/annonces-collecte/1"))
+        mvc.perform(delete("/api/ms5/annonces-collecte/1"))
                 .andExpect(status().isNoContent());
     }
 
     @Test
     void validationNotFoundAndConflictReturnProblemDetail() throws Exception {
-        mvc.perform(post("/api/besoins").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/ms5/besoins").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"clientId\":1}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.title").value("Validation failed"))
                 .andExpect(jsonPath("$.errors.productId").exists())
                 .andExpect(jsonPath("$.errors.quantiteDemandee").exists());
 
-        mvc.perform(post("/api/besoins").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/ms5/besoins").contentType(MediaType.APPLICATION_JSON)
                         .content("{invalid"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.title").value("Malformed request"));
 
         when(besoinClientService.getBesoinById(999L))
                 .thenThrow(new ResourceNotFoundException("Besoin client", 999L));
-        mvc.perform(get("/api/besoins/999"))
+        mvc.perform(get("/api/ms5/besoins/999"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.title").value("Resource not found"));
 
         when(annonceCollecteService.createAnnonce(any()))
                 .thenThrow(new BusinessException("Ce besoin client est déjà pris en charge."));
-        mvc.perform(post("/api/annonces-collecte").contentType(MediaType.APPLICATION_JSON).content("""
+        mvc.perform(post("/api/ms5/annonces-collecte").contentType(MediaType.APPLICATION_JSON).content("""
                         {"besoinId":1,"responsableId":10,"quantiteObjectif":50,"dateLimite":"%s"}
                         """.formatted(futureDate(5))))
                 .andExpect(status().isConflict())

@@ -24,7 +24,7 @@ import java.net.URI;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/annonces-collecte")
+@RequestMapping("/api/ms5/annonces-collecte")
 @RequiredArgsConstructor
 @Tag(name = "Annonces Collecte", description = "Manage collection announcements")
 public class AnnonceCollecteController {
@@ -142,7 +142,7 @@ public class AnnonceCollecteController {
             @Valid @RequestBody PropositionRecolteRequest request) {
         PropositionRecolteResponse created = propositionRecolteService.createProposition(id, request);
         URI location = ServletUriComponentsBuilder.fromCurrentContextPath()
-                .path("/api/propositions/{id}").buildAndExpand(created.getId()).toUri();
+                .path("/api/ms5/propositions/{id}").buildAndExpand(created.getId()).toUri();
         return ResponseEntity.created(location).body(created);
     }
 }

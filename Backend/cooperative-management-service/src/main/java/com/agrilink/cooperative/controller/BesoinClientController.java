@@ -21,7 +21,7 @@ import java.net.URI;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/besoins")
+@RequestMapping("/api/ms5/besoins")
 @RequiredArgsConstructor
 @Tag(name = "Besoins Clients", description = "Manage client agricultural needs")
 public class BesoinClientController {

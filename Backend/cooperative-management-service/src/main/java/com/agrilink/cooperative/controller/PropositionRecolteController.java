@@ -23,7 +23,7 @@ import java.net.URI;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/propositions")
+@RequestMapping("/api/ms5/propositions")
 @RequiredArgsConstructor
 @Tag(name = "Propositions Recolte", description = "Manage farmer harvest propositions")
 public class PropositionRecolteController {
@@ -44,7 +44,7 @@ public class PropositionRecolteController {
             @Valid @RequestBody PropositionRecolteRequest request) {
         PropositionRecolteResponse created = propositionRecolteService.createProposition(annonceId, request);
         URI location = ServletUriComponentsBuilder.fromCurrentContextPath()
-                .path("/api/propositions/{id}").buildAndExpand(created.getId()).toUri();
+                .path("/api/ms5/propositions/{id}").buildAndExpand(created.getId()).toUri();
         return ResponseEntity.created(location).body(created);
     }
 
