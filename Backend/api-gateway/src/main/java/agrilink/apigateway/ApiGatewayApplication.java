@@ -23,6 +23,8 @@ public class ApiGatewayApplication {
                         .uri("http://localhost:8082"))
                 .route("Customer-relations-service", r -> r.path("/api/ms7/**")
                         .uri("http://localhost:3007"))
+                .route("delivery-service", r -> r.path("/api/ms4/**")
+                        .uri("http://localhost:8084"))
                 .build();
     }
 

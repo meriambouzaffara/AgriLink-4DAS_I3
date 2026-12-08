@@ -24,7 +24,7 @@ import java.util.UUID;
  * Contrôleur REST exposant les opérations de gestion et de suivi des livraisons (MS4).
  */
 @RestController
-@RequestMapping("/api/deliveries")
+@RequestMapping("/api/ms4/deliveries")
 public class DeliveryController {
 
     private final DeliveryService deliveryService;

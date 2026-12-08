@@ -72,7 +72,7 @@ class DeliveryControllerTest {
 
         when(deliveryService.createDelivery(any(CreateDeliveryRequest.class))).thenReturn(response);
 
-        mockMvc.perform(post("/api/deliveries")
+        mockMvc.perform(post("/api/ms4/deliveries")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
@@ -89,7 +89,7 @@ class DeliveryControllerTest {
                 .expectedDeliveryDate(LocalDateTime.now().minusDays(1))
                 .build();
 
-        mockMvc.perform(post("/api/deliveries")
+        mockMvc.perform(post("/api/ms4/deliveries")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(invalidRequest)))
                 .andExpect(status().isBadRequest())
@@ -111,7 +111,7 @@ class DeliveryControllerTest {
         when(deliveryService.createDelivery(any(CreateDeliveryRequest.class)))
                 .thenThrow(new DuplicateDeliveryException("Livraison déjà existante"));
 
-        mockMvc.perform(post("/api/deliveries")
+        mockMvc.perform(post("/api/ms4/deliveries")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isConflict())
@@ -128,7 +128,7 @@ class DeliveryControllerTest {
 
         when(deliveryService.getDeliveryById(deliveryId)).thenReturn(response);
 
-        mockMvc.perform(get("/api/deliveries/{id}", deliveryId))
+        mockMvc.perform(get("/api/ms4/deliveries/{id}", deliveryId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(deliveryId.toString()));
 
@@ -136,11 +136,11 @@ class DeliveryControllerTest {
         when(deliveryService.getDeliveryById(missingId))
                 .thenThrow(new DeliveryNotFoundException("Livraison introuvable"));
 
-        mockMvc.perform(get("/api/deliveries/{id}", missingId))
+        mockMvc.perform(get("/api/ms4/deliveries/{id}", missingId))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404));
 
-        mockMvc.perform(get("/api/deliveries/not-a-uuid"))
+        mockMvc.perform(get("/api/ms4/deliveries/not-a-uuid"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400));
     }
@@ -157,7 +157,7 @@ class DeliveryControllerTest {
 
         when(deliveryService.getDeliveryByOrderId(orderId)).thenReturn(response);
 
-        mockMvc.perform(get("/api/deliveries/order/{orderId}", orderId))
+        mockMvc.perform(get("/api/ms4/deliveries/order/{orderId}", orderId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.orderId").value(orderId.toString()));
     }
@@ -179,7 +179,7 @@ class DeliveryControllerTest {
         when(deliveryService.assignTransporter(eq(deliveryId), any(AssignTransporterRequest.class)))
                 .thenReturn(response);
 
-        mockMvc.perform(patch("/api/deliveries/{id}/assign", deliveryId)
+        mockMvc.perform(patch("/api/ms4/deliveries/{id}/assign", deliveryId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
@@ -190,7 +190,7 @@ class DeliveryControllerTest {
         when(deliveryService.assignTransporter(eq(assignedId), any(AssignTransporterRequest.class)))
                 .thenThrow(new InvalidDeliveryOperationException("Déjà affectée"));
 
-        mockMvc.perform(patch("/api/deliveries/{id}/assign", assignedId)
+        mockMvc.perform(patch("/api/ms4/deliveries/{id}/assign", assignedId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isConflict())
@@ -212,7 +212,7 @@ class DeliveryControllerTest {
         when(deliveryService.updateDeliveryStatus(eq(deliveryId), any(UpdateDeliveryStatusRequest.class)))
                 .thenReturn(response);
 
-        mockMvc.perform(patch("/api/deliveries/{id}/status", deliveryId)
+        mockMvc.perform(patch("/api/ms4/deliveries/{id}/status", deliveryId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(validRequest)))
                 .andExpect(status().isOk())
@@ -224,7 +224,7 @@ class DeliveryControllerTest {
         when(deliveryService.updateDeliveryStatus(eq(deliveryId), any(UpdateDeliveryStatusRequest.class)))
                 .thenThrow(new InvalidDeliveryStatusException("Transition refusée"));
 
-        mockMvc.perform(patch("/api/deliveries/{id}/status", deliveryId)
+        mockMvc.perform(patch("/api/ms4/deliveries/{id}/status", deliveryId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(invalidTransition)))
                 .andExpect(status().isBadRequest())
@@ -245,7 +245,7 @@ class DeliveryControllerTest {
 
         when(deliveryService.getDeliveryTracking(deliveryId)).thenReturn(events);
 
-        mockMvc.perform(get("/api/deliveries/{id}/tracking", deliveryId))
+        mockMvc.perform(get("/api/ms4/deliveries/{id}/tracking", deliveryId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].status").value("PENDING"));
     }
