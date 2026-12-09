@@ -26,9 +26,14 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.NOT_FOUND, ex.getMessage(), req);
     }
 
-    @ExceptionHandler({ProfileAlreadyExistsException.class, DataIntegrityViolationException.class})
+    @ExceptionHandler({
+            ProfileAlreadyExistsException.class,
+            ActiveDeliveriesConflictException.class,
+            DataIntegrityViolationException.class
+    })
     ResponseEntity<ErrorResponse> conflict(Exception ex, HttpServletRequest req) {
-        String msg = (ex instanceof ProfileAlreadyExistsException)
+        String msg = (ex instanceof ProfileAlreadyExistsException
+                || ex instanceof ActiveDeliveriesConflictException)
                 ? ex.getMessage() : "Conflit avec une donnee existante";
         return build(HttpStatus.CONFLICT, msg, req);
     }
@@ -69,6 +74,20 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_GATEWAY,
                 "Erreur de synchronisation avec le service d'authentification. "
                         + "Veuillez reessayer ou contacter l'administrateur.", req);
+    }
+
+    /**
+     * Echec de communication avec MS4 (delivery-service) : retourne 503 Service Unavailable.
+     * Le message interne n'est pas expose pour eviter de divulguer des details d'infrastructure.
+     */
+    @ExceptionHandler(DeliveryServiceUnavailableException.class)
+    ResponseEntity<ErrorResponse> deliveryServiceUnavailable(
+            DeliveryServiceUnavailableException ex, HttpServletRequest req) {
+        log.error("Erreur de communication avec MS4 sur {} {} : {}",
+                req.getMethod(), req.getRequestURI(), ex.getMessage(), ex);
+        return build(HttpStatus.SERVICE_UNAVAILABLE,
+                "Impossible de verifier les livraisons actives du transporteur : "
+                        + "le service de livraison est temporairement indisponible.", req);
     }
 
     /**
