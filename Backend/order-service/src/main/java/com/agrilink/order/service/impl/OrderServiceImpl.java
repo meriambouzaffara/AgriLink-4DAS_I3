@@ -13,6 +13,8 @@ import com.agrilink.order.exception.BusinessException;
 import com.agrilink.order.exception.InvalidOrderException;
 import com.agrilink.order.exception.ResourceNotFoundException;
 import com.agrilink.order.mapper.OrderMapper;
+import com.agrilink.order.messaging.OrderConfirmedEvent;
+import com.agrilink.order.messaging.OrderConfirmedPublisher;
 import com.agrilink.order.repository.OrderRepository;
 import com.agrilink.order.service.OrderService;
 import org.springframework.stereotype.Service;
@@ -35,11 +37,14 @@ public class OrderServiceImpl implements OrderService {
     private final OrderRepository orders;
     private final ProductClient products;
     private final OrderMapper mapper;
+    private final OrderConfirmedPublisher events;
 
-    public OrderServiceImpl(OrderRepository orders, ProductClient products, OrderMapper mapper) {
+    public OrderServiceImpl(OrderRepository orders, ProductClient products, OrderMapper mapper,
+                            OrderConfirmedPublisher events) {
         this.orders = orders;
         this.products = products;
         this.mapper = mapper;
+        this.events = events;
     }
 
     @Override
@@ -123,7 +128,10 @@ public class OrderServiceImpl implements OrderService {
         onRollback(() -> products.releaseStock(orderId));
         try {
             order.setStatut(OrderStatus.CONFIRMED);
-            return mapper.toResponse(orders.saveAndFlush(order));
+            Order saved = orders.saveAndFlush(order);
+            OrderResponse response = mapper.toResponse(saved);
+            events.scheduleAfterCommit(OrderConfirmedEvent.from(saved));
+            return response;
         } catch (RuntimeException failure) {
             order.setStatut(OrderStatus.PENDING);
             products.releaseStock(orderId);

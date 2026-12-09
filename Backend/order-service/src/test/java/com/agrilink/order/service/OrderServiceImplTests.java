@@ -12,6 +12,8 @@ import com.agrilink.order.exception.BusinessException;
 import com.agrilink.order.exception.InvalidOrderException;
 import com.agrilink.order.exception.ResourceNotFoundException;
 import com.agrilink.order.mapper.OrderMapper;
+import com.agrilink.order.messaging.OrderConfirmedEvent;
+import com.agrilink.order.messaging.OrderConfirmedPublisher;
 import com.agrilink.order.repository.OrderRepository;
 import com.agrilink.order.service.impl.OrderServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
@@ -28,6 +30,7 @@ import static org.mockito.Mockito.*;
 class OrderServiceImplTests {
     private OrderRepository repository;
     private MockProductClient products;
+    private OrderConfirmedPublisher events;
     private OrderServiceImpl service;
     private Order saved;
 
@@ -35,7 +38,8 @@ class OrderServiceImplTests {
     void setup() {
         repository = mock(OrderRepository.class);
         products = new MockProductClient();
-        service = new OrderServiceImpl(repository, products, new OrderMapper());
+        events = mock(OrderConfirmedPublisher.class);
+        service = new OrderServiceImpl(repository, products, new OrderMapper(), events);
         when(repository.saveAndFlush(any(Order.class))).thenAnswer(invocation -> {
             Order order = invocation.getArgument(0);
             if (order.getId() == null) order.setId(1L);
@@ -95,7 +99,7 @@ class OrderServiceImplTests {
         ProductClient expensive = mock(ProductClient.class);
         when(expensive.getProduct(101L)).thenReturn(new ProductInfo(101L, "Test", new BigDecimal("999999999999.999"), new BigDecimal("10")));
         when(expensive.isAvailable(101L, new BigDecimal("2"))).thenReturn(true);
-        var pricedService = new OrderServiceImpl(repository, expensive, new OrderMapper());
+        var pricedService = new OrderServiceImpl(repository, expensive, new OrderMapper(), events);
         assertThrows(InvalidOrderException.class, () -> pricedService.createOrder(7L, request(101L, "2")));
         verify(repository, never()).saveAndFlush(any());
     }
@@ -106,6 +110,7 @@ class OrderServiceImplTests {
         assertEquals(OrderStatus.CONFIRMED, service.confirmOrder(1L, 7L).statut());
         assertEquals(OrderStatus.CONFIRMED, service.confirmOrder(1L, 7L).statut());
         assertEquals(new BigDecimal("90.000"), products.getProduct(101L).availableQuantity());
+        verify(events, times(1)).scheduleAfterCommit(any(OrderConfirmedEvent.class));
         service.cancelOrder(1L, 7L);
         assertThrows(BusinessException.class, () -> service.confirmOrder(1L, 7L));
     }
@@ -116,6 +121,7 @@ class OrderServiceImplTests {
         products.reserveStock(99L, List.of(new com.agrilink.order.client.StockItem(101L, new BigDecimal("95"))));
         assertThrows(BusinessException.class, () -> service.confirmOrder(1L, 7L));
         assertEquals(OrderStatus.PENDING, saved.getStatut());
+        verifyNoInteractions(events);
     }
 
     @Test
@@ -135,7 +141,7 @@ class OrderServiceImplTests {
         service.createOrder(7L, request(101L, "10"));
         service.confirmOrder(1L, 7L);
         var restarted = new MockProductClient();
-        var newService = new OrderServiceImpl(repository, restarted, new OrderMapper());
+        var newService = new OrderServiceImpl(repository, restarted, new OrderMapper(), events);
         assertThrows(BusinessException.class, () -> newService.cancelOrder(1L, 7L));
         assertEquals(OrderStatus.CONFIRMED, saved.getStatut());
         assertEquals(new BigDecimal("100.000"), restarted.getProduct(101L).availableQuantity());
@@ -148,6 +154,7 @@ class OrderServiceImplTests {
         assertThrows(IllegalStateException.class, () -> service.confirmOrder(1L, 7L));
         assertEquals(OrderStatus.PENDING, saved.getStatut());
         assertEquals(new BigDecimal("100.000"), products.getProduct(101L).availableQuantity());
+        verifyNoInteractions(events);
     }
 
     @Test
