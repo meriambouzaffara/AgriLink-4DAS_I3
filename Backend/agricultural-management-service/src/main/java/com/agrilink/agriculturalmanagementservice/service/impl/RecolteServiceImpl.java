@@ -42,9 +42,6 @@ public class RecolteServiceImpl implements RecolteService {
         if (dto.produitId() == null) {
             throw new DonneesInvalidesException("L'identifiant du produit est obligatoire");
         }
-        if (dto.agriculteurId() == null) {
-            throw new DonneesInvalidesException("L'identifiant de l'agriculteur est obligatoire");
-        }
         if (dto.quantiteTotale() == null || dto.quantiteTotale() <= 0) {
             throw new DonneesInvalidesException("La quantité totale doit être strictement positive");
         }
@@ -58,13 +55,17 @@ public class RecolteServiceImpl implements RecolteService {
             throw new DonneesInvalidesException("La date de disponibilité doit être supérieure ou égale à la date de récolte");
         }
 
-        // Vérification de sécurité : l'agriculteur connecté ne peut déclarer une récolte que pour lui-même
-        securiteService.validerAccesAgriculteur(dto.agriculteurId());
+        // Récupération de l'identifiant de l'agriculteur connecté (via MS1 OpenFeign)
+        UUID agriculteurId = securiteService.obtenirAgriculteurConnecteId();
+        if (dto.agriculteurId() != null) {
+            securiteService.validerAccesAgriculteur(dto.agriculteurId());
+        }
 
         Produit produit = produitRepository.findById(dto.produitId())
                 .orElseThrow(() -> new RessourceIntrouvableException("Produit introuvable avec l'identifiant : " + dto.produitId()));
 
         Recolte recolte = recolteMapper.toEntity(dto, produit);
+        recolte.setAgriculteurId(agriculteurId);
         // Règles métier : à la création, quantité disponible = quantité totale et statut = DISPONIBLE
         recolte.setQuantiteDisponible(dto.quantiteTotale());
         recolte.setStatut(StatutRecolte.DISPONIBLE);
@@ -97,6 +98,13 @@ public class RecolteServiceImpl implements RecolteService {
                 .stream()
                 .map(recolteMapper::toDto)
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<RecolteReponseDTO> consulterMesRecoltes() {
+        UUID agriculteurId = securiteService.obtenirAgriculteurConnecteId();
+        return consulterRecoltesParAgriculteur(agriculteurId);
     }
 
     @Override

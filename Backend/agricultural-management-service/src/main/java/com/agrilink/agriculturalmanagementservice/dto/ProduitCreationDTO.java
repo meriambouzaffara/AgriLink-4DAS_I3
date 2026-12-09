@@ -20,7 +20,6 @@ public record ProduitCreationDTO(
         @NotNull(message = "La catégorie est obligatoire")
         Categorie categorie,
 
-        @NotNull(message = "L'identifiant de l'agriculteur est obligatoire")
         UUID creeParAgriculteurId
 
 ) {}

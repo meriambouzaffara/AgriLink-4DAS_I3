@@ -36,6 +36,12 @@ public class RecolteController {
         return ResponseEntity.ok(recolte);
     }
 
+    @GetMapping("/recoltes/me")
+    public ResponseEntity<List<RecolteReponseDTO>> consulterMesRecoltes() {
+        List<RecolteReponseDTO> recoltes = recolteService.consulterMesRecoltes();
+        return ResponseEntity.ok(recoltes);
+    }
+
     @GetMapping("/recoltes/agriculteur/{agriculteurId}")
     public ResponseEntity<List<RecolteReponseDTO>> consulterRecoltesParAgriculteur(@PathVariable UUID agriculteurId) {
         List<RecolteReponseDTO> recoltes = recolteService.consulterRecoltesParAgriculteur(agriculteurId);

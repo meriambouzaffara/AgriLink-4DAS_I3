@@ -19,6 +19,8 @@ public interface OffreService {
 
     List<OffreReponseDTO> consulterOffresParAgriculteur(UUID agriculteurId);
 
+    List<OffreReponseDTO> consulterMesOffres();
+
     OffreReponseDTO modifierOffre(UUID id, OffreCreationDTO dto);
 
     OffreReponseDTO publierOffre(UUID id);

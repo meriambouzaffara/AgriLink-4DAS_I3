@@ -10,7 +10,6 @@ public record RecolteCreationDTO(
         @NotNull(message = "Le produit est obligatoire")
         UUID produitId,
 
-        @NotNull(message = "L'identifiant de l'agriculteur est obligatoire")
         UUID agriculteurId,
 
         @NotNull(message = "La quantité totale est obligatoire")
