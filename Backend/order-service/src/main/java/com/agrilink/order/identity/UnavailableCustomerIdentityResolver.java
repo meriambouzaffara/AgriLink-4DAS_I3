@@ -6,7 +6,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 @Component
-@Profile("!dev-mock")
+@Profile("!dev-mock & !integration")
 public class UnavailableCustomerIdentityResolver implements CustomerIdentityResolver {
     @Override
     public Long currentCustomerId(HttpServletRequest request) {

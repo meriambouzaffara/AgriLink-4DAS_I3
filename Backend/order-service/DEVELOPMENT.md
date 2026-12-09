@@ -16,7 +16,13 @@ Requires the existing `agrilink_orders` MariaDB database on port 3306. Run these
 
 Use the standalone command separately from the integrated demonstration: MS1 already uses port 8083. The integrated port can be overridden with `MS3_INTEGRATION_PORT`; the standalone port with `MS3_PORT`; and the Eureka URL with `EUREKA_URL`. The Gateway loads the MS3 route from `gateway-ms3-local.yaml` in addition to its existing Java routes, without changing the team project.
 
-`integration-demo` enables only the in-memory fictional product client, so MS3 can demonstrate Eureka registration and Gateway forwarding. It does not enable the simulated customer header, development product endpoints, or development CORS. Customer order requests still return 401 because real MS1 authentication is pending. There is no real MS1, MS2 or MS4 business integration in this profile. Do not use it as a production profile.
+`integration-demo` enables only the in-memory fictional product client, so MS3 can demonstrate Eureka registration and Gateway forwarding. It does not enable the simulated customer header, development product endpoints, or development CORS. Do not use it as a production profile.
+
+### MS1 customer identity through OpenFeign
+
+In `integration`, MS3 uses `@FeignClient(name = "user-management-service")` with Eureka discovery to call `GET /api/ms1/users/me`. It forwards the caller's original `Authorization: Bearer <JWT>` header, requires MS1's `userRole=CLIENT`, `status=ACTIVE` and a positive Long `id`, then uses that ID for the existing order ownership checks. MS1 authentication failures return 401; an unavailable MS1 returns 503. `X-Customer-Id` never authenticates a request in this mode. Connect and read timeouts default to 3 and 5 seconds and can be overridden with `FEIGN_CONNECT_TIMEOUT` and `FEIGN_READ_TIMEOUT`.
+
+For a live demonstration, start the existing Eureka server, then MS1 (`mvn spring-boot:run` from `Backend/user-management-service`), MS3 with `integration,integration-demo`, and the Gateway with the local route file above. MS1 needs its separate H2 profile database, a reachable Keycloak issuer at `KEYCLOAK_ISSUER_URI` (default `http://localhost:8081/realms/agrilink`), and its configured Keycloak administration client settings. Use an existing authorized CLIENT JWT; do not put it in source or logs. Make read-only requests such as `GET http://localhost:9000/api/orders/customer/<MS1 profile id>` with that bearer header, then compare the profile returned by MS1's `/api/ms1/users/me`. Without a token, MS3 returns 401; without a reachable registered MS1, it returns 503. MS2 stock calls and MS4 events remain unimplemented.
 
 | ID | Fictional product | Unit price (TND) | Initial stock (kg) |
 |---|---|---:|---:|

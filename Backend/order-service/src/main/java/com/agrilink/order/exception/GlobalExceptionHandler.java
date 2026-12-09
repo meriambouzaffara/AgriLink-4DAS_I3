@@ -27,6 +27,12 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.UNAUTHORIZED, exception.getMessage(), request, Map.of());
     }
 
+    @ExceptionHandler(IdentityServiceUnavailableException.class)
+    public ResponseEntity<ErrorResponse> identityServiceUnavailable(IdentityServiceUnavailableException exception,
+                                                                    HttpServletRequest request) {
+        return error(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage(), request, Map.of());
+    }
+
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ErrorResponse> invalidPath(MethodArgumentTypeMismatchException exception, HttpServletRequest request) {
         return error(HttpStatus.BAD_REQUEST, "Invalid path parameter: " + exception.getName(), request, Map.of());

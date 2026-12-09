@@ -1,6 +1,15 @@
 server:
   port: ${MS3_INTEGRATION_PORT:8087}
 
+spring:
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connect-timeout: ${FEIGN_CONNECT_TIMEOUT:3000}
+            read-timeout: ${FEIGN_READ_TIMEOUT:5000}
+
 eureka:
   client:
     enabled: true
