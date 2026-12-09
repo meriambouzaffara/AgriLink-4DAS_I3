@@ -26,6 +26,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
+import org.mockito.ArgumentCaptor;
 
 class OrderServiceImplTests {
     private OrderRepository repository;
@@ -67,6 +68,34 @@ class OrderServiceImplTests {
         assertEquals(new BigDecimal("5.000"), response.lignes().get(0).prixUnitaire());
         assertSame(saved, saved.getLignes().get(0).getCommande());
         assertEquals(new BigDecimal("100.000"), products.getProduct(101L).availableQuantity());
+        assertNull(saved.getDeliveryAddress()); // Existing request contract remains valid.
+    }
+
+    @Test
+    void storesNormalizedAddressAndIncludesItInFirstConfirmationEvent() {
+        when(events.isEnabled()).thenReturn(true);
+        service.createOrder(7L, new OrderRequest(request(101L, "2").lignes(), "  Tunis, Tunisia  "));
+        assertEquals("Tunis, Tunisia", saved.getDeliveryAddress());
+        service.confirmOrder(1L, 7L);
+        service.confirmOrder(1L, 7L);
+        ArgumentCaptor<OrderConfirmedEvent> captured = ArgumentCaptor.forClass(OrderConfirmedEvent.class);
+        verify(events, times(1)).scheduleAfterCommit(captured.capture());
+        assertEquals("Tunis, Tunisia", captured.getValue().deliveryAddress());
+        assertEquals(7L, captured.getValue().customerId());
+    }
+
+    @Test
+    void invalidAddressAndLegacyAddresslessConfirmationAreRejectedBeforeStockReservation() {
+        assertThrows(InvalidOrderException.class, () -> service.createOrder(7L,
+                new OrderRequest(request(101L, "2").lignes(), "  ")));
+        assertThrows(InvalidOrderException.class, () -> service.createOrder(7L,
+                new OrderRequest(request(101L, "2").lignes(), "x".repeat(501))));
+        service.createOrder(7L, request(101L, "2"));
+        when(events.isEnabled()).thenReturn(true);
+        assertThrows(InvalidOrderException.class, () -> service.confirmOrder(1L, 7L));
+        assertEquals(OrderStatus.PENDING, saved.getStatut());
+        assertEquals(new BigDecimal("100.000"), products.getProduct(101L).availableQuantity());
+        verify(events, never()).scheduleAfterCommit(any());
     }
 
     @Test
@@ -121,7 +150,7 @@ class OrderServiceImplTests {
         products.reserveStock(99L, List.of(new com.agrilink.order.client.StockItem(101L, new BigDecimal("95"))));
         assertThrows(BusinessException.class, () -> service.confirmOrder(1L, 7L));
         assertEquals(OrderStatus.PENDING, saved.getStatut());
-        verifyNoInteractions(events);
+        verify(events, never()).scheduleAfterCommit(any());
     }
 
     @Test
@@ -154,7 +183,7 @@ class OrderServiceImplTests {
         assertThrows(IllegalStateException.class, () -> service.confirmOrder(1L, 7L));
         assertEquals(OrderStatus.PENDING, saved.getStatut());
         assertEquals(new BigDecimal("100.000"), products.getProduct(101L).availableQuantity());
-        verifyNoInteractions(events);
+        verify(events, never()).scheduleAfterCommit(any());
     }
 
     @Test

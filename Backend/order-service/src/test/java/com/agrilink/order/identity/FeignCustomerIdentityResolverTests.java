@@ -7,10 +7,19 @@ import com.agrilink.order.exception.IdentityServiceUnavailableException;
 import com.agrilink.order.exception.ResourceNotFoundException;
 import com.agrilink.order.exception.UnauthorizedException;
 import com.agrilink.order.service.OrderService;
+import com.agrilink.order.dto.OrderRequest;
+import com.agrilink.order.dto.OrderResponse;
+import com.agrilink.order.dto.OrderItemRequest;
 import feign.FeignException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
+import org.mockito.ArgumentCaptor;
+
+import java.math.BigDecimal;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -38,6 +47,35 @@ class FeignCustomerIdentityResolverTests {
 
         assertEquals(12L, resolver.currentCustomerId(request));
         verify(users).getConnectedUser(TOKEN);
+    }
+
+    @Test
+    void exposesAuthenticatedMs1AddressForOrderCreationFallback() {
+        request.addHeader("Authorization", TOKEN);
+        when(users.getConnectedUser(TOKEN)).thenReturn(new UserMS1ResponseDTO(12L, "CLIENT", "ACTIVE", "Tunis, Tunisia"));
+        assertEquals(new CustomerIdentity(12L, "Tunis, Tunisia"), resolver.currentCustomer(request));
+        verify(users, times(1)).getConnectedUser(TOKEN);
+    }
+
+    @Test
+    void orderCreationUsesMs1AddressWhenRequestOmitsIt() {
+        request.addHeader("Authorization", TOKEN);
+        request.setRequestURI("/api/orders");
+        when(users.getConnectedUser(TOKEN)).thenReturn(new UserMS1ResponseDTO(12L, "CLIENT", "ACTIVE", "Tunis, Tunisia"));
+        OrderService orders = mock(OrderService.class);
+        when(orders.createOrder(eq(12L), any())).thenReturn(new OrderResponse(125L, 12L, null,
+                BigDecimal.ZERO, null, List.of()));
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+        try {
+            new OrderController(orders, resolver).create(new OrderRequest(List.of(
+                    new OrderItemRequest(101L, BigDecimal.ONE))), request);
+        } finally {
+            RequestContextHolder.resetRequestAttributes();
+        }
+        ArgumentCaptor<OrderRequest> captured = ArgumentCaptor.forClass(OrderRequest.class);
+        verify(orders).createOrder(eq(12L), captured.capture());
+        assertEquals("Tunis, Tunisia", captured.getValue().deliveryAddress());
+        verify(users, times(1)).getConnectedUser(TOKEN);
     }
 
     @Test

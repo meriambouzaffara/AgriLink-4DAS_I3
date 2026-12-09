@@ -25,6 +25,11 @@ public class FeignCustomerIdentityResolver implements CustomerIdentityResolver {
 
     @Override
     public Long currentCustomerId(HttpServletRequest request) {
+        return currentCustomer(request).id();
+    }
+
+    @Override
+    public CustomerIdentity currentCustomer(HttpServletRequest request) {
         String authorization = request.getHeader(HttpHeaders.AUTHORIZATION);
         if (authorization == null || !BEARER.matcher(authorization).matches()) {
             throw new UnauthorizedException("A valid Bearer authorization header is required");
@@ -44,6 +49,6 @@ public class FeignCustomerIdentityResolver implements CustomerIdentityResolver {
                 || !"CLIENT".equals(profile.userRole()) || !"ACTIVE".equals(profile.status())) {
             throw new UnauthorizedException("An active customer profile is required");
         }
-        return profile.id();
+        return new CustomerIdentity(profile.id(), profile.address());
     }
 }

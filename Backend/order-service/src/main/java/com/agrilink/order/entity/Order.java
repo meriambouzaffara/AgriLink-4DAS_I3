@@ -7,6 +7,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 @Entity
 @Table(name = "commande")
@@ -22,6 +23,12 @@ public class Order {
 
     @Column(nullable = false)
     private Long clientId;
+
+    @Column(length = 500)
+    private String deliveryAddress;
+
+    @Column
+    private UUID deliveryId;
 
     @Column(nullable = false)
     private LocalDateTime dateCommande = LocalDateTime.now();

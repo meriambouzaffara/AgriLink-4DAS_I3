@@ -10,7 +10,6 @@ import org.springframework.amqp.core.BindingBuilder;
 import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.core.TopicExchange;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.amqp.rabbit.annotation.EnableRabbit;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -18,7 +17,6 @@ import org.springframework.context.annotation.Profile;
 
 /** Explicitly opt-in synthetic event; no customer order or database row is changed. */
 @Configuration
-@EnableRabbit
 @Profile("rabbitmq & rabbitmq-demo")
 public class OrderMessagingDemoConfig {
     private static final Logger log = LoggerFactory.getLogger(OrderMessagingDemoConfig.class);
@@ -30,7 +28,7 @@ public class OrderMessagingDemoConfig {
 
     @Bean
     Binding orderConfirmedDemoBinding(@Qualifier("orderConfirmedDemoQueue") Queue orderConfirmedDemoQueue,
-                                      TopicExchange orderExchange) {
+                                      @Qualifier("orderExchange") TopicExchange orderExchange) {
         return BindingBuilder.bind(orderConfirmedDemoQueue).to(orderExchange)
                 .with(OrderMessagingConfig.DEMO_ROUTING_KEY);
     }

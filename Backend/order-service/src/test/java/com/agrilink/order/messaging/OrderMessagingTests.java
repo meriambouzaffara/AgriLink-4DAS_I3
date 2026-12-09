@@ -9,11 +9,15 @@ import org.springframework.amqp.core.Binding;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageProperties;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.amqp.core.MessagePostProcessor;
 import org.springframework.amqp.support.converter.MessageConverter;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.math.BigDecimal;
+import java.time.ZoneOffset;
+import java.nio.charset.StandardCharsets;
+import org.mockito.ArgumentCaptor;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -29,6 +33,7 @@ class OrderMessagingTests {
         Order order = new Order();
         order.setId(42L);
         order.setClientId(12L);
+        order.setDeliveryAddress("Tunis, Tunisia");
         order.setStatut(OrderStatus.CONFIRMED);
         order.setMontantTotal(new BigDecimal("10.000"));
         OrderItem item = new OrderItem();
@@ -42,6 +47,8 @@ class OrderMessagingTests {
         assertEquals(OrderConfirmedEvent.TYPE, event.eventType());
         assertEquals(42L, event.orderId());
         assertEquals(12L, event.customerId());
+        assertEquals("Tunis, Tunisia", event.deliveryAddress());
+        assertEquals(ZoneOffset.UTC, event.confirmedAt().getOffset());
         assertEquals(new BigDecimal("10.000"), event.totalAmount());
         assertEquals(101L, event.lines().get(0).productId());
         assertFalse(event.syntheticDemo());
@@ -49,6 +56,10 @@ class OrderMessagingTests {
         MessageConverter converter = new OrderMessagingConfig().orderEventMessageConverter();
         Message message = converter.toMessage(event, new MessageProperties());
         assertEquals("application/json", message.getMessageProperties().getContentType());
+        String json = new String(message.getBody(), StandardCharsets.UTF_8);
+        assertTrue(json.contains("\"deliveryAddress\":\"Tunis, Tunisia\""));
+        assertTrue(json.contains("\"orderId\":42"));
+        assertTrue(json.contains("\"confirmedAt\":"));
         OrderConfirmedEvent decoded = assertInstanceOf(OrderConfirmedEvent.class, converter.fromMessage(message));
         assertEquals(event, decoded);
     }
@@ -62,6 +73,13 @@ class OrderMessagingTests {
         assertEquals(OrderMessagingConfig.QUEUE, binding.getDestination());
         assertEquals(OrderMessagingConfig.EXCHANGE, binding.getExchange());
         assertEquals(OrderMessagingConfig.ROUTING_KEY, binding.getRoutingKey());
+        assertEquals("agrilink.ms4.order-confirmed.queue", OrderMessagingConfig.QUEUE);
+        assertTrue(config.deliveryExchange().isDurable());
+        assertTrue(config.deliveryStatusQueue().isDurable());
+        Binding incoming = config.deliveryStatusBinding(config.deliveryStatusQueue(), config.deliveryExchange());
+        assertEquals("agrilink.ms4.delivery.exchange", incoming.getExchange());
+        assertEquals("agrilink.ms3.delivery-status.queue", incoming.getDestination());
+        assertEquals("delivery.status.changed", incoming.getRoutingKey());
     }
 
     @Test
@@ -75,7 +93,8 @@ class OrderMessagingTests {
         verifyNoInteractions(rabbit);
         TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
 
-        verify(rabbit).convertAndSend(OrderMessagingConfig.EXCHANGE, OrderMessagingConfig.ROUTING_KEY, event);
+        verify(rabbit).convertAndSend(eq(OrderMessagingConfig.EXCHANGE), eq(OrderMessagingConfig.ROUTING_KEY),
+                eq(event), any(MessagePostProcessor.class));
     }
 
     @Test
@@ -96,13 +115,15 @@ class OrderMessagingTests {
         OrderConfirmedPublisher publisher = new OrderConfirmedPublisher(rabbit, true);
         OrderConfirmedEvent event = OrderConfirmedEvent.demoSample();
         doThrow(new IllegalStateException("broker unavailable"))
-                .when(rabbit).convertAndSend(OrderMessagingConfig.EXCHANGE, OrderMessagingConfig.ROUTING_KEY, event);
+                .when(rabbit).convertAndSend(eq(OrderMessagingConfig.EXCHANGE), eq(OrderMessagingConfig.ROUTING_KEY),
+                        eq(event), any(MessagePostProcessor.class));
         beginTransaction();
         publisher.scheduleAfterCommit(event);
 
         assertDoesNotThrow(() -> TransactionSynchronizationManager.getSynchronizations()
                 .forEach(TransactionSynchronization::afterCommit));
-        verify(rabbit).convertAndSend(OrderMessagingConfig.EXCHANGE, OrderMessagingConfig.ROUTING_KEY, event);
+        verify(rabbit).convertAndSend(eq(OrderMessagingConfig.EXCHANGE), eq(OrderMessagingConfig.ROUTING_KEY),
+                eq(event), any(MessagePostProcessor.class));
     }
 
     @Test
@@ -119,7 +140,13 @@ class OrderMessagingTests {
         OrderConfirmedEvent demo = OrderConfirmedEvent.demoSample();
         assertThrows(IllegalStateException.class, () -> publisher.scheduleAfterCommit(demo));
         publisher.publishSyntheticDemo(demo);
-        verify(rabbit).convertAndSend(OrderMessagingConfig.EXCHANGE, OrderMessagingConfig.DEMO_ROUTING_KEY, demo);
+        ArgumentCaptor<MessagePostProcessor> processor = ArgumentCaptor.forClass(MessagePostProcessor.class);
+        verify(rabbit).convertAndSend(eq(OrderMessagingConfig.EXCHANGE), eq(OrderMessagingConfig.DEMO_ROUTING_KEY),
+                eq(demo), processor.capture());
+        Message converted = new OrderMessagingConfig().orderEventMessageConverter()
+                .toMessage(demo, new MessageProperties());
+        processor.getValue().postProcessMessage(converted);
+        assertFalse(converted.getMessageProperties().getHeaders().containsKey("__TypeId__"));
         assertTrue(demo.syntheticDemo());
     }
 

@@ -42,6 +42,10 @@ public class OrderConfirmedPublisher {
         });
     }
 
+    public boolean isEnabled() {
+        return enabled;
+    }
+
     /** Only the explicitly enabled demonstration runner calls this without an order transaction. */
     public void publishSyntheticDemo(OrderConfirmedEvent event) {
         if (!enabled || !event.syntheticDemo()) {
@@ -51,7 +55,12 @@ public class OrderConfirmedPublisher {
     }
 
     private void send(OrderConfirmedEvent event, String routingKey) {
-        rabbitTemplate.convertAndSend(OrderMessagingConfig.EXCHANGE, routingKey, event);
+        rabbitTemplate.convertAndSend(OrderMessagingConfig.EXCHANGE, routingKey, event, message -> {
+            message.getMessageProperties().getHeaders().remove("__TypeId__");
+            message.getMessageProperties().getHeaders().remove("__ContentTypeId__");
+            message.getMessageProperties().getHeaders().remove("__KeyTypeId__");
+            return message;
+        });
         log.info("Order event handed to RabbitMQ: eventId={}, orderId={}, routingKey={}, syntheticDemo={}",
                 event.eventId(), event.orderId(), routingKey, event.syntheticDemo());
     }

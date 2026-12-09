@@ -15,6 +15,7 @@ public record OrderConfirmedEvent(
         String eventType,
         Long orderId,
         Long customerId,
+        String deliveryAddress,
         BigDecimal totalAmount,
         OffsetDateTime confirmedAt,
         List<OrderLine> lines,
@@ -33,11 +34,13 @@ public record OrderConfirmedEvent(
                 .map(item -> new OrderLine(item.getProduitId(), item.getQuantite(), item.getPrixUnitaire()))
                 .toList();
         return new OrderConfirmedEvent(UUID.randomUUID(), TYPE, order.getId(), order.getClientId(),
+                order.getDeliveryAddress(),
                 order.getMontantTotal(), OffsetDateTime.now(ZoneOffset.UTC), lines, false);
     }
 
     public static OrderConfirmedEvent demoSample() {
         return new OrderConfirmedEvent(UUID.randomUUID(), TYPE, 9_000_000_001L, 9_000_000_002L,
+                "Fictional demo address, Tunis",
                 new BigDecimal("5.000"), OffsetDateTime.now(ZoneOffset.UTC),
                 List.of(new OrderLine(101L, BigDecimal.ONE, new BigDecimal("5.000"))), true);
     }

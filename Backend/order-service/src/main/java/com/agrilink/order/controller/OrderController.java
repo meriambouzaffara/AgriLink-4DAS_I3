@@ -4,6 +4,7 @@ import com.agrilink.order.dto.OrderRequest;
 import com.agrilink.order.dto.OrderResponse;
 import com.agrilink.order.exception.ResourceNotFoundException;
 import com.agrilink.order.identity.CustomerIdentityResolver;
+import com.agrilink.order.identity.CustomerIdentity;
 import com.agrilink.order.service.OrderService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -32,7 +33,9 @@ public class OrderController {
 
     @PostMapping
     public ResponseEntity<OrderResponse> create(@Valid @RequestBody OrderRequest request, HttpServletRequest httpRequest) {
-        OrderResponse response = orders.createOrder(identity.currentCustomerId(httpRequest), request);
+        CustomerIdentity customer = identity.currentCustomer(httpRequest);
+        String address = request.deliveryAddress() == null ? customer.address() : request.deliveryAddress();
+        OrderResponse response = orders.createOrder(customer.id(), new OrderRequest(request.lignes(), address));
         return ResponseEntity.created(ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}").buildAndExpand(response.id()).toUri()).body(response);
     }

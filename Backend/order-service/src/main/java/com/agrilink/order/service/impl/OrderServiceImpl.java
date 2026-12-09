@@ -78,6 +78,7 @@ public class OrderServiceImpl implements OrderService {
 
         Order order = new Order();
         order.setClientId(customerId);
+        order.setDeliveryAddress(normalizeAddress(request.deliveryAddress()));
         order.setDateCommande(LocalDateTime.now());
         order.setStatut(OrderStatus.PENDING);
         BigDecimal total = BigDecimal.ZERO.setScale(SCALE);
@@ -123,6 +124,8 @@ public class OrderServiceImpl implements OrderService {
         if (order.getStatut() == OrderStatus.CONFIRMED) return mapper.toResponse(order);
         if (order.getStatut() != OrderStatus.PENDING)
             throw new BusinessException("Only a pending order can be confirmed");
+        if (events.isEnabled() && (order.getDeliveryAddress() == null || order.getDeliveryAddress().isBlank()))
+            throw new InvalidOrderException("Delivery address is required for RabbitMQ confirmation");
         List<StockItem> items = stockItems(order);
         products.reserveStock(orderId, items);
         onRollback(() -> products.releaseStock(orderId));
@@ -214,6 +217,14 @@ public class OrderServiceImpl implements OrderService {
 
     private void requireId(Long id, String name) {
         if (id == null || id <= 0) throw new InvalidOrderException(name + " must be positive");
+    }
+
+    private String normalizeAddress(String address) {
+        if (address == null) return null;
+        String normalized = address.trim();
+        if (normalized.isEmpty() || normalized.length() > 500 || normalized.chars().anyMatch(Character::isISOControl))
+            throw new InvalidOrderException("Delivery address must contain 1 to 500 printable characters");
+        return normalized;
     }
 
     private BigDecimal checkedQuantity(BigDecimal quantity) {
