@@ -66,4 +66,4 @@ Example creation response (IDs and timestamp vary):
 
 Delivery simulation accepts `{"statut":"IN_PREPARATION"}`, then `SHIPPED`, then `DELIVERED`, only after confirmation. It is an open local demonstration endpoint under `dev-mock`; do not expose this profile outside a trusted local environment.
 
-Development CORS allows `http://localhost:5173` by default, with GET, POST, PATCH, OPTIONS and `Content-Type`, `X-Customer-Id` headers. Credentials are disabled. Override the comma-separated `agrilink.dev.allowed-origins` property to list other trusted local origins. No production CORS policy is configured.
+Development CORS allows `http://localhost:5173` and `http://localhost:4200` by default, with GET, POST, PATCH, OPTIONS and `Content-Type`, `X-Customer-Id` headers. Credentials are disabled. Override the comma-separated `agrilink.dev.allowed-origins` property to list other trusted local origins. No production CORS policy is configured.
