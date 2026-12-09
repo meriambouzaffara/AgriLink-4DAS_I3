@@ -39,6 +39,12 @@ public class OffreController {
         return ResponseEntity.ok(offre);
     }
 
+    @GetMapping("/me")
+    public ResponseEntity<List<OffreReponseDTO>> consulterMesOffres() {
+        List<OffreReponseDTO> offres = offreService.consulterMesOffres();
+        return ResponseEntity.ok(offres);
+    }
+
     @GetMapping("/agriculteur/{agriculteurId}")
     public ResponseEntity<List<OffreReponseDTO>> consulterOffresParAgriculteur(@PathVariable UUID agriculteurId) {
         List<OffreReponseDTO> offres = offreService.consulterOffresParAgriculteur(agriculteurId);

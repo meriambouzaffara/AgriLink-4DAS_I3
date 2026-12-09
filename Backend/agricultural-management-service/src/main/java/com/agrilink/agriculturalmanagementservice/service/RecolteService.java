@@ -17,6 +17,8 @@ public interface RecolteService {
 
     List<RecolteReponseDTO> consulterRecoltesParAgriculteur(UUID agriculteurId);
 
+    List<RecolteReponseDTO> consulterMesRecoltes();
+
     List<RecolteReponseDTO> consulterRecoltesParProduit(UUID produitId);
 
     RecolteReponseDTO modifierRecolte(UUID id, RecolteCreationDTO dto);

@@ -52,9 +52,6 @@ public class OffreServiceImpl implements OffreService {
         if (dto.produitId() == null) {
             throw new DonneesInvalidesException("L'identifiant du produit est obligatoire");
         }
-        if (dto.agriculteurId() == null) {
-            throw new DonneesInvalidesException("L'identifiant de l'agriculteur est obligatoire");
-        }
         if (dto.prix() == null || dto.prix() <= 0) {
             throw new DonneesInvalidesException("Le prix de l'offre doit être strictement positif");
         }
@@ -65,14 +62,17 @@ public class OffreServiceImpl implements OffreService {
             throw new DonneesInvalidesException("La date de disponibilité est obligatoire");
         }
 
-        // Vérification de sécurité : l'agriculteur connecté ne peut créer une offre que pour lui-même
-        securiteService.validerAccesAgriculteur(dto.agriculteurId());
+        // Récupération de l'identifiant de l'agriculteur connecté ( MS1 OpenFeign)
+        UUID agriculteurId = securiteService.obtenirAgriculteurConnecteId();
+        if (dto.agriculteurId() != null) {
+            securiteService.validerAccesAgriculteur(dto.agriculteurId());
+        }
 
         Produit produit = produitRepository.findById(dto.produitId())
                 .orElseThrow(() -> new RessourceIntrouvableException("Produit introuvable avec l'identifiant : " + dto.produitId()));
 
         // Règle métier : la quantité de l'offre ne doit pas dépasser la quantité disponible de récolte pour ce produit et cet agriculteur
-        Double totalDisponible = recolteRepository.sommeQuantiteDisponibleParProduitEtAgriculteur(dto.produitId(), dto.agriculteurId());
+        Double totalDisponible = recolteRepository.sommeQuantiteDisponibleParProduitEtAgriculteur(dto.produitId(), agriculteurId);
         double quantiteRecolteDisponible = totalDisponible != null ? totalDisponible : 0.0;
         if (dto.quantite() > quantiteRecolteDisponible) {
             throw new DonneesInvalidesException(
@@ -82,6 +82,7 @@ public class OffreServiceImpl implements OffreService {
         }
 
         Offre offre = offreMapper.toEntity(dto, produit);
+        offre.setAgriculteurId(agriculteurId);
         offre.setStatut(StatutOffre.BROUILLON);
 
         Offre enregistree = offreRepository.save(offre);
@@ -112,6 +113,13 @@ public class OffreServiceImpl implements OffreService {
                 .stream()
                 .map(offreMapper::toDto)
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<OffreReponseDTO> consulterMesOffres() {
+        UUID agriculteurId = securiteService.obtenirAgriculteurConnecteId();
+        return consulterOffresParAgriculteur(agriculteurId);
     }
 
     @Override
