@@ -1,7 +1,22 @@
 # MS3 local stock simulation
 
 Start locally with `mvn spring-boot:run -Dspring-boot.run.profiles=dev-mock`.
-Without `dev-mock`, no `ProductClient` bean is configured; startup intentionally fails until an MS2 integration is supplied. No MS2 HTTP contract has been confirmed.
+Without `dev-mock` or the explicit `integration-demo` profile, no `ProductClient` bean is configured; startup intentionally fails until an MS2 integration is supplied. No MS2 HTTP contract has been confirmed.
+
+## Infrastructure demonstration
+
+Requires the existing `agrilink_orders` MariaDB database on port 3306. Run these commands from the indicated directories:
+
+| Directory | Command | Port |
+|---|---|---:|
+| `Backend/order-service` | `mvn spring-boot:run -Dspring-boot.run.profiles=dev-mock` | 8083 |
+| `Backend/Eureka` | `mvn spring-boot:run` | 8761 |
+| `Backend/order-service` | `mvn spring-boot:run -Dspring-boot.run.profiles=integration,integration-demo` | 8087 |
+| `Backend/api-gateway` | `mvn spring-boot:run -Dspring-boot.run.arguments=--spring.config.additional-location=file:../order-service/gateway-ms3-local.yaml` | 9000 |
+
+Use the standalone command separately from the integrated demonstration: MS1 already uses port 8083. The integrated port can be overridden with `MS3_INTEGRATION_PORT`; the standalone port with `MS3_PORT`; and the Eureka URL with `EUREKA_URL`. The Gateway loads the MS3 route from `gateway-ms3-local.yaml` in addition to its existing Java routes, without changing the team project.
+
+`integration-demo` enables only the in-memory fictional product client, so MS3 can demonstrate Eureka registration and Gateway forwarding. It does not enable the simulated customer header, development product endpoints, or development CORS. Customer order requests still return 401 because real MS1 authentication is pending. There is no real MS1, MS2 or MS4 business integration in this profile. Do not use it as a production profile.
 
 | ID | Fictional product | Unit price (TND) | Initial stock (kg) |
 |---|---|---:|---:|

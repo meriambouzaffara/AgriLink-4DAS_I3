@@ -11,9 +11,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Fictional local fixtures. Stock and reservation records reset on every restart. */
+/** Fictional local fixtures for standalone and infrastructure demonstrations only. */
 @Component
-@Profile("dev-mock")
+@Profile({"dev-mock", "integration-demo"})
 public class MockProductClient implements ProductClient {
     private final Map<Long, ProductInfo> catalog = new LinkedHashMap<>();
     private final Map<Long, BigDecimal> stock = new HashMap<>();

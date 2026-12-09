@@ -1,5 +1,9 @@
 server:
-  port: 8083
+  port: ${MS3_PORT:8083}
+
+eureka:
+  client:
+    enabled: false
 
 spring:
   application:
