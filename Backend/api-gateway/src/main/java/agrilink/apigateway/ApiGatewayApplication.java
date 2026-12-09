@@ -36,6 +36,8 @@ public class ApiGatewayApplication {
                         .uri("http://localhost:8086"))
                 .route("cooperative-management-service", r -> r.path("/api/ms5/**")
                         .uri("http://localhost:8085"))
+                .route("delivery-service", r -> r.path("/api/ms4/**")
+                        .uri("http://localhost:8084"))
                 .build();
     }
 
