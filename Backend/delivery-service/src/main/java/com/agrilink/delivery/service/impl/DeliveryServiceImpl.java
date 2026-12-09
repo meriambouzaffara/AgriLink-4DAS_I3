@@ -40,6 +40,11 @@ public class DeliveryServiceImpl implements DeliveryService {
             DeliveryStatus.FAILED,
             DeliveryStatus.CANCELLED
     );
+    private static final Set<DeliveryStatus> ACTIVE_DELIVERY_STATUSES = EnumSet.of(
+            DeliveryStatus.ASSIGNED,
+            DeliveryStatus.PICKED_UP,
+            DeliveryStatus.IN_TRANSIT
+    );
 
     private final DeliveryRepository deliveryRepository;
     private final TrackingEventRepository trackingEventRepository;
@@ -189,6 +194,16 @@ public class DeliveryServiceImpl implements DeliveryService {
 
         List<TrackingEvent> events = trackingEventRepository.findByDelivery_IdOrderByEventDateAsc(deliveryId);
         return deliveryMapper.toTrackingEventResponseList(events);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public long countActiveDeliveriesByTransporter(UUID transporterId) {
+        if (transporterId == null) {
+            throw new InvalidDeliveryOperationException("L'identifiant du transporteur est obligatoire");
+        }
+
+        return deliveryRepository.countByTransporterIdAndStatusIn(transporterId, ACTIVE_DELIVERY_STATUSES);
     }
 
     private Delivery findDeliveryOrThrow(UUID deliveryId) {

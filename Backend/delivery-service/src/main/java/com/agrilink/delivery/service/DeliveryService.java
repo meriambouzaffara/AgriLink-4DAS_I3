@@ -25,4 +25,6 @@ public interface DeliveryService {
     DeliveryResponse updateDeliveryStatus(UUID deliveryId, UpdateDeliveryStatusRequest request);
 
     List<TrackingEventResponse> getDeliveryTracking(UUID deliveryId);
+
+    long countActiveDeliveriesByTransporter(UUID transporterId);
 }
