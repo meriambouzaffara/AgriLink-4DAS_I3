@@ -8,6 +8,7 @@ import com.agrilink.delivery.dto.response.TrackingEventResponse;
 import com.agrilink.delivery.entity.Delivery;
 import com.agrilink.delivery.entity.TrackingEvent;
 import com.agrilink.delivery.enums.DeliveryStatus;
+import com.agrilink.delivery.event.DeliveryStatusChangedDomainEvent;
 import com.agrilink.delivery.exception.DeliveryNotFoundException;
 import com.agrilink.delivery.exception.DuplicateDeliveryException;
 import com.agrilink.delivery.exception.InvalidDeliveryOperationException;
@@ -16,9 +17,12 @@ import com.agrilink.delivery.mapper.DeliveryMapper;
 import com.agrilink.delivery.repository.DeliveryRepository;
 import com.agrilink.delivery.repository.TrackingEventRepository;
 import com.agrilink.delivery.service.DeliveryService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.EnumMap;
 import java.util.EnumSet;
@@ -44,14 +48,25 @@ public class DeliveryServiceImpl implements DeliveryService {
     private final DeliveryRepository deliveryRepository;
     private final TrackingEventRepository trackingEventRepository;
     private final DeliveryMapper deliveryMapper;
+    private final ApplicationEventPublisher applicationEventPublisher;
 
     public DeliveryServiceImpl(
             DeliveryRepository deliveryRepository,
             TrackingEventRepository trackingEventRepository,
             DeliveryMapper deliveryMapper) {
+        this(deliveryRepository, trackingEventRepository, deliveryMapper, null);
+    }
+
+    @Autowired
+    public DeliveryServiceImpl(
+            DeliveryRepository deliveryRepository,
+            TrackingEventRepository trackingEventRepository,
+            DeliveryMapper deliveryMapper,
+            ApplicationEventPublisher applicationEventPublisher) {
         this.deliveryRepository = deliveryRepository;
         this.trackingEventRepository = trackingEventRepository;
         this.deliveryMapper = deliveryMapper;
+        this.applicationEventPublisher = applicationEventPublisher;
     }
 
     @Override
@@ -84,6 +99,7 @@ public class DeliveryServiceImpl implements DeliveryService {
         delivery.addTrackingEvent(initialEvent);
 
         Delivery savedDelivery = deliveryRepository.save(delivery);
+        publishStatusChangedEvent(savedDelivery);
         return deliveryMapper.toDeliveryResponse(savedDelivery);
     }
 
@@ -133,6 +149,7 @@ public class DeliveryServiceImpl implements DeliveryService {
         delivery.addTrackingEvent(assignedEvent);
 
         Delivery updatedDelivery = deliveryRepository.save(delivery);
+        publishStatusChangedEvent(updatedDelivery);
         return deliveryMapper.toDeliveryResponse(updatedDelivery);
     }
 
@@ -177,6 +194,7 @@ public class DeliveryServiceImpl implements DeliveryService {
         delivery.addTrackingEvent(statusEvent);
 
         Delivery updatedDelivery = deliveryRepository.save(delivery);
+        publishStatusChangedEvent(updatedDelivery);
         return deliveryMapper.toDeliveryResponse(updatedDelivery);
     }
 
@@ -196,6 +214,17 @@ public class DeliveryServiceImpl implements DeliveryService {
                 .orElseThrow(() -> new DeliveryNotFoundException(
                         "Livraison introuvable avec l'identifiant : " + deliveryId
                 ));
+    }
+
+    private void publishStatusChangedEvent(Delivery delivery) {
+        if (applicationEventPublisher != null && delivery != null) {
+            applicationEventPublisher.publishEvent(new DeliveryStatusChangedDomainEvent(
+                    delivery.getId(),
+                    delivery.getOrderId(),
+                    delivery.getStatus(),
+                    Instant.now()
+            ));
+        }
     }
 
     private void validateCreateRequest(CreateDeliveryRequest request) {
