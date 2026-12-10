@@ -11,6 +11,7 @@ import com.agrilink.agriculturalmanagementservice.mapper.RecolteMapper;
 import com.agrilink.agriculturalmanagementservice.repository.ProduitRepository;
 import com.agrilink.agriculturalmanagementservice.repository.RecolteRepository;
 import com.agrilink.agriculturalmanagementservice.securite.SecuriteService;
+import com.agrilink.agriculturalmanagementservice.producer.RecolteOutboxService;
 import com.agrilink.agriculturalmanagementservice.service.RecolteService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,15 +27,18 @@ public class RecolteServiceImpl implements RecolteService {
     private final ProduitRepository produitRepository;
     private final RecolteMapper recolteMapper;
     private final SecuriteService securiteService;
+    private final RecolteOutboxService recolteOutboxService;
 
     public RecolteServiceImpl(RecolteRepository recolteRepository,
                               ProduitRepository produitRepository,
                               RecolteMapper recolteMapper,
-                              SecuriteService securiteService) {
+                              SecuriteService securiteService,
+                              RecolteOutboxService recolteOutboxService) {
         this.recolteRepository = recolteRepository;
         this.produitRepository = produitRepository;
         this.recolteMapper = recolteMapper;
         this.securiteService = securiteService;
+        this.recolteOutboxService = recolteOutboxService;
     }
 
     @Override
@@ -71,6 +75,7 @@ public class RecolteServiceImpl implements RecolteService {
         recolte.setStatut(StatutRecolte.DISPONIBLE);
 
         Recolte enregistree = recolteRepository.save(recolte);
+        recolteOutboxService.enregistrerEvenementRecolteDeclared(enregistree);
         return recolteMapper.toDto(enregistree);
     }
 
