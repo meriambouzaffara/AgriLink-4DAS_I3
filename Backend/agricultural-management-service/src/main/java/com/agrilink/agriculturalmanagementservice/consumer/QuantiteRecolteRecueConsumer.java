@@ -16,7 +16,7 @@ public class QuantiteRecolteRecueConsumer {
     private final ObjectMapper objectMapper;
     private final RecolteService recolteService;
 
-    @RabbitListener(queues = RabbitMQConfig.QUEUE)
+    @RabbitListener(queues = QuantiteRecolteRecueRabbitConfig.QUEUE)
     public void recevoir(String message) {
         try {
             QuantiteRecolteRecueEvent event = objectMapper.readValue(message, QuantiteRecolteRecueEvent.class);
