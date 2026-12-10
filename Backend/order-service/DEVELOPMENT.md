@@ -1,5 +1,13 @@
 # MS3 local stock simulation
 
+## Swagger / OpenAPI
+
+MS3 utilise `org.springdoc:springdoc-openapi-starter-webmvc-ui:3.0.3`, série compatible avec Spring Boot 4.0.x et Spring MVC. Après démarrage, ouvrir `http://localhost:8083/swagger-ui/index.html` sous `dev-mock`, ou `http://localhost:8087/swagger-ui/index.html` sous `integration,integration-demo`. Le JSON OpenAPI est disponible sur les mêmes hôtes et ports à `/v3/api-docs`. Le port peut être changé avec `MS3_PORT` ou `MS3_INTEGRATION_PORT`.
+
+Les cinq endpoints `/api/orders` sont documentés sous **Commandes** et **Cycle de vie**. En intégration, **Authorize → bearerAuth** utilise un JWT de client actif, vérifié par MS1 ; une requête sans jeton retourne 401. En `dev-mock` seul, **Authorize → devCustomerId** renseigne `X-Customer-Id` (par exemple `12`) pour une simulation d'identité. Ce schéma n'est pas disponible lorsque `integration` est actif et ne constitue pas une authentification de production. Les opérations `/api/dev/products` et `/api/dev/orders/{id}/status` n'apparaissent que lorsque `dev-mock` est actif. Ne pas combiner `dev-mock` et `integration` pour une exécution intégrée.
+
+Pour vérifier sans modifier les données, ouvrir **GET /api/orders/customer/{id}** dans Swagger, saisir l'ID correspondant au jeton ou au client simulé, puis exécuter. Un tableau vide est une réponse 200 valide. POST et PATCH modifient des commandes et ne doivent être utilisés que pour un scénario de démonstration dédié. Le champ `deliveryAddress` est facultatif à la création ; il est enregistré comme instantané de livraison mais n'apparaît pas dans `OrderResponse`.
+
 Start locally with `mvn spring-boot:run -Dspring-boot.run.profiles=dev-mock`.
 Without `dev-mock` or the explicit `integration-demo` profile, no `ProductClient` bean is configured; startup intentionally fails until an MS2 integration is supplied. No MS2 HTTP contract has been confirmed.
 

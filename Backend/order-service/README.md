@@ -15,6 +15,12 @@ MS3 gère la création, la confirmation, l'annulation et le suivi des commandes 
 
 API : `POST /api/orders`, `GET /api/orders/{id}`, `GET /api/orders/customer/{id}`, `PATCH /api/orders/{id}/confirm` et `PATCH /api/orders/{id}/cancel`.
 
+## Swagger / OpenAPI
+
+La documentation interactive est disponible sur `http://localhost:8083/swagger-ui/index.html` en mode autonome `dev-mock` et sur `http://localhost:8087/swagger-ui/index.html` en mode intégré. Les spécifications JSON correspondantes sont `http://localhost:8083/v3/api-docs` et `http://localhost:8087/v3/api-docs`. Springdoc OpenAPI **3.0.3** documente les cinq opérations métier, leurs corps, réponses, erreurs et statuts.
+
+En mode intégré, cliquer sur **Authorize** et saisir le JWT d'un client `CLIENT` actif dans le schéma `bearerAuth` ; MS3 transmet le Bearer à MS1 pour vérifier l'identité. En mode autonome `dev-mock`, utiliser `devCustomerId` avec l'identifiant numérique du client (par exemple `12`) ; l'en-tête `X-Customer-Id` est une simulation locale. Les routes `/api/dev/**` sont visibles seulement avec `dev-mock` et absentes en intégration. Pour une vérification sans mutation, utiliser `GET /api/orders/customer/{id}` avec l'identifiant du client authentifié. Ne pas lancer POST ou PATCH sur des commandes existantes pendant une simple inspection.
+
 ## Architecture et technologies
 
 Java 17, Spring Boot 4.0.10, Spring Cloud 2025.1.5, Spring Data JPA, OpenFeign, Eureka Client, Spring AMQP/RabbitMQ et MariaDB. MS3 sépare contrôleurs REST, DTO, logique métier, entités, dépôts, résolution d'identité et messagerie.
