@@ -39,6 +39,7 @@ public class RecolteMapper {
                 entity.getAgriculteurId(),
                 entity.getQuantiteTotale(),
                 entity.getQuantiteDisponible(),
+                entity.getQuantiteRecue(),
                 entity.getDateRecolte(),
                 entity.getDateDisponibilite(),
                 entity.getDescription(),

@@ -1,101 +1,140 @@
-# MS5 – Cooperative Management
+# MS5 — Gestion coopérative et communication avec MS2
 
-Microservice responsable de la gestion des besoins clients et de l’organisation des collectes par les coopératives agricoles.
+## Présentation
 
-## Description
+MS5 gère les besoins des clients, les annonces de collecte et les propositions de récolte. Il possède ses propres données métier. Pour vérifier les produits et les récoltes, et pour réserver une quantité, il communique avec MS2 (gestion agricole).
 
-MS5 assure la gestion des besoins exprimés par les clients et l’organisation des collectes par les responsables de coopératives. Il permet :
+Deux échanges complémentaires relient MS5 et MS2 :
 
-- À un **client** de déclarer un besoin
-- À un **responsable de coopérative** de prendre en charge ce besoin en publiant une annonce de collecte
-- Aux **agriculteurs** de proposer des quantités issues de leurs récoltes
+- **OpenFeign**, pour les vérifications et la réservation qui doivent être confirmées immédiatement;
+- **RabbitMQ**, pour transmettre à MS2 la quantité réellement reçue, sans attendre que MS2 traite la mise à jour.
 
-**MS5 est autonome** (base MySQL propre + API REST). Il s’appuie sur :
-- **MS1** pour la gestion des utilisateurs
-- **MS2** pour les produits et les récoltes
+Les services concernés sont :
 
-## Fonctionnalités
+| Composant | Nom d’application | Port local | Rôle |
+|---|---|---:|---|
+| Eureka | `Eureka` | 8761 | Registre des microservices |
+| MS2 | `agricultural-management-service` | 8082 | Produits et récoltes |
+| MS5 | `cooperative-management-service` | 8085 | Besoins, annonces et propositions |
+| API Gateway | `api-gateway` | 9000 | Point d’accès HTTP aux API |
+| RabbitMQ Management | — | 15672 | Interface de suivi du broker |
 
-### 1. Gestion des besoins clients (Commerçant)
-- Créer un besoin (produit, quantité demandée, date souhaitée)
-- Consulter ses besoins
-- Suivre le statut du besoin (`EN_ATTENTE`, `PRIS_EN_CHARGE`, `EN_COLLECTE`, `SATISFAIT`, `ANNULE`)
+## Rôle d’Eureka et de l’API Gateway
 
-### 2. Gestion des annonces de collecte (Responsable)
-- Prendre en charge un besoin et publier une annonce
-- Consulter les annonces ouvertes et suivre la quantité acceptée
-- Clôturer ou annuler une annonce
+MS2 et MS5 s’enregistrent auprès d’Eureka. Ils y publient leur nom de service et leur disponibilité. Eureka permet à MS5 de retrouver MS2 par son nom d’application, sans inscrire son adresse réseau dans le client Feign.
 
-### 3. Gestion des propositions de récolte (Agriculteur / Responsable)
-- Proposer une quantité issue d’une récolte existante
-- Accepter, accepter partiellement ou refuser une proposition
-- Enregistrer la quantité réellement reçue au dépôt
+Le client OpenFeign de MS5 utilise le nom `agricultural-management-service`. Il s’agit d’un appel **interne entre microservices** : il passe par la découverte Eureka, et non par l’API Gateway.
 
-> **Règle métier importante** : Le besoin n’est satisfait que lorsque la quantité **réellement reçue** couvre la quantité demandée (et non la simple somme des quantités acceptées).
+L’API Gateway est le point d’entrée utilisé par les clients HTTP, notamment Postman :
 
-## Architecture
+- `/api/ms5/**` est acheminé vers MS5, sur le port local 8085;
+- `/api/ms2/**` est acheminé vers MS2, sur le port local 8082.
 
-### Entités principales
+Dans la configuration actuelle, ces routes de Gateway sont déclarées explicitement dans `ApiGatewayApplication` avec les adresses locales. Eureka est bien activé pour l’application Gateway, mais ces deux routes ne sont pas des routes dynamiques `lb://` résolues par Eureka. Ainsi, **Feign utilise Eureka pour MS5 → MS2, tandis que le Gateway achemine les requêtes HTTP selon ses routes configurées**.
 
-| Entité                 | Description |
-|-----------------------|-----------|
-| `BesoinClient`        | Besoin d’un client en un produit agricole |
-| `AnnonceCollecte`     | Annonce publiée pour collecter une quantité |
-| `PropositionRecolte`  | Quantité proposée par un agriculteur |
+Dans `application.properties`, MS5 déclare son nom d’application, son port, l’adresse d’Eureka, les délais OpenFeign et la connexion RabbitMQ. MS2 déclare également son nom, son port, Eureka et RabbitMQ. La configuration du Gateway contient son port et son enregistrement auprès d’Eureka; ses destinations MS2/MS5 sont définies dans `ApiGatewayApplication`.
 
-### Statuts
+## Communication synchrone — MS5 → MS2 avec OpenFeign
 
-**StatutBesoin**  
-`SOUMIS` · `EN_COLLECTE` · `SATISFAIT` · `ANNULE`
+Un appel synchrone signifie que MS5 attend la réponse de MS2 avant de poursuivre l’opération métier. Cette communication est utilisée lorsqu’une réponse de MS2 est nécessaire pour décider si l’action demandée est valide.
 
-**StatutAnnonce**  
-`OUVERTE` · `OBJECTIF_ATTEINT` · `CLOTUREE` · `ANNULEE`
+Le client Feign de MS5 expose les appels suivants :
 
-**StatutProposition**  
-`EN_ATTENTE` · `ACCEPTEE` · `ACCEPTEE_PARTIELLEMENT` · `REFUSEE` · `RECUE` · `RECUE_PARTIELLEMENT`
+| Situation métier dans MS5 | Appel à MS2 | Vérification ou action |
+|---|---|---|
+| Création d’un besoin | `GET /api/ms2/products/{id}` | Confirmer que le produit existe |
+| Création d’une proposition | `GET /api/ms2/recoltes/{id}` | Vérifier l’existence et la disponibilité de la récolte, sa quantité disponible et sa correspondance avec le produit demandé |
+| Acceptation d’une proposition | `POST /api/ms2/recoltes/{id}/reserver` | Demander la réservation de la quantité acceptée |
 
-## Stack technique
+Lorsqu’une proposition est acceptée, le déroulement est le suivant :
 
-- **Java 21 / 23**
-- **Spring Boot 3.3.0**
-- **Spring Data JPA / Hibernate**
-- **MySQL (`cooperative_db`)**
-- **Lombok**
-- **Jakarta Validation**
+1. MS5 demande à MS2 de réserver la quantité acceptée.
+2. MS2 vérifie la disponibilité, enregistre la réservation et répond à MS5.
+3. MS5 marque la proposition comme acceptée uniquement si MS2 confirme la réservation.
 
-## API REST
+La réponse de MS2 confirme la réservation de la quantité; la décision métier d’accepter la proposition reste prise et enregistrée par MS5. Si MS2 ne confirme pas, MS5 ne doit pas enregistrer l’acceptation.
 
-### Gestion des besoins
+Les appels Feign ont un délai maximal de connexion configuré à **3 secondes** et un délai de lecture de **5 secondes**. En cas d’indisponibilité ou de délai dépassé, l’opération dépendante de MS2 échoue; les indisponibilités Feign concernées sont renvoyées comme une erreur **503 Service Unavailable**. Aucun résultat de vérification fictif ne remplace la réponse de MS2.
 
-| Méthode | Endpoint                 | Description                     | Codes HTTP      |
-|---------|--------------------------|---------------------------------|-----------------|
-| POST    | `/api/besoins`           | Créer un besoin                 | 201 / 400       |
-| GET     | `/api/besoins`           | Lister les besoins              | 200             |
-| GET     | `/api/besoins/{id}`      | Consulter un besoin             | 200 / 404       |
-| PUT     | `/api/besoins/{id}`      | Modifier un besoin              | 200 / 400       |
-| PATCH   | `/api/besoins/{id}/annuler` | Annuler un besoin            | 200 / 409       |
-| DELETE  | `/api/besoins/{id}`      | Supprimer un besoin             | 204 / 404       |
+## Communication asynchrone — MS5 → RabbitMQ → MS2
 
-### Gestion des annonces de collecte
+La communication asynchrone concerne une autre étape du cycle métier : **la réception réelle de la récolte au dépôt**. Elle ne sert pas à accepter la proposition ni à réserver la quantité.
 
-| Méthode | Endpoint                                    | Description                          | Codes HTTP      |
-|---------|---------------------------------------------|--------------------------------------|-----------------|
-| POST    | `/api/annonces-collecte`                    | Prendre en charge un besoin          | 201 / 409       |
-| GET     | `/api/annonces-collecte`                    | Rechercher les annonces              | 200             |
-| GET     | `/api/annonces-collecte/{id}`               | Détail d’une annonce                 | 200 / 404       |
-| PUT     | `/api/annonces-collecte/{id}`               | Modifier une annonce                 | 200 / 400       |
-| PATCH   | `/api/annonces-collecte/{id}/cloturer`      | Clôturer une annonce                 | 200 / 409       |
-| PATCH   | `/api/annonces-collecte/{id}/annuler`       | Annuler une annonce                  | 200 / 409       |
-| DELETE  | `/api/annonces-collecte/{id}`               | Supprimer une annonce                | 204 / 404       |
+Quand MS5 enregistre une réception, il publie un événement nommé `QuantiteRecolteRecue` dans la file durable :
 
-### Gestion des propositions
+`quantiteRecolteRecueQueue`
 
-| Méthode | Endpoint                                           | Description                                | Codes HTTP      |
-|---------|----------------------------------------------------|--------------------------------------------|-----------------|
-| POST    | `/api/annonces-collecte/{id}/propositions`         | Soumettre une proposition                  | 201 / 400       |
-| POST    | `/api/propositions/annonce/{annonceId}`            | Soumettre une proposition                  | 201 / 400       |
-| GET     | `/api/propositions`                                | Lister les propositions (filtres)          | 200             |
-| GET     | `/api/propositions/{id}`                           | Consulter une proposition                  | 200 / 404       |
-| PATCH   | `/api/propositions/{id}/decision`                  | Accepter / Refuser / Acceptation partielle | 200 / 409       |
-| PATCH   | `/api/propositions/{id}/reception`                 | Enregistrer la quantité reçue au dépôt     | 200 / 400       |
-| DELETE  | `/api/propositions/{id}`                           | Supprimer une proposition                  | 204 / 404       |
+Le message JSON contient les informations nécessaires à MS2 :
+
+```json
+{
+  "recolteId": "UUID de la récolte",
+  "quantiteRecue": 10
+}
+```
+
+MS2 possède un consumer RabbitMQ qui écoute cette file. À la réception du message, il identifie la récolte et ajoute la quantité reçue à son champ `quantiteRecue`.
+
+Le déroulement est donc :
+
+1. MS5 enregistre la quantité réellement reçue sur la proposition.
+2. Le producteur de MS5 publie l’événement dans RabbitMQ.
+3. Le consumer de MS2 reçoit l’événement et met à jour la récolte.
+
+MS5 n’attend pas une réponse métier de MS2 pour cette mise à jour. Lorsque MS2 consomme le message immédiatement, la file peut rester vide; lorsqu’il est arrêté, le message peut apparaître comme message prêt (`Ready`) dans RabbitMQ jusqu’à la reprise du consumer.
+
+## Différence entre réservation et réception
+
+La **réservation** est synchrone : elle réduit la quantité disponible dans MS2 avant que MS5 confirme l’acceptation. MS5 doit obtenir la confirmation de MS2.
+
+La **réception réelle** est asynchrone : elle est déclarée dans MS5 après la livraison, puis transmise à MS2 par RabbitMQ pour actualiser `quantiteRecue`.
+
+Ces opérations correspondent à des moments différents du processus et ne doivent pas être confondues.
+
+## Configuration et limites actuelles de RabbitMQ
+
+MS5 et MS2 déclarent la même file durable `quantiteRecolteRecueQueue`. Le producteur de MS5 convertit l’événement en JSON et l’envoie directement à cette file. Le consumer de MS2 désérialise le message puis appelle le service de gestion des récoltes.
+
+Chaque événement contient désormais un `evenementId` UUID unique enregistré dans une table de déduplication côté MS2 avant la mise à jour définitive de la récolte. Un même événement rejoué est ignoré.
+
+Cette version ne comprend toujours pas de table Outbox, de mécanisme de Retry applicatif ni de Dead Letter Queue dédiée. En conséquence :
+
+- il n’y a pas encore de garantie de republication par MS5 si RabbitMQ est indisponible;
+- la file durable ne remplace pas un mécanisme Outbox ou une stratégie de retry transactionnel.
+
+## Composants principaux
+
+| Composant | Responsabilité |
+|---|---|
+| `openfeign/AgriculturalManagementClient.java` (MS5) | Décrit les appels REST synchrones de MS5 vers MS2 |
+| `producer/CooperativeEventProducer.java` (MS5) | Crée le message JSON et le publie dans la file RabbitMQ |
+| `dto/event/QuantiteRecolteRecueEvent.java` (MS5 et MS2) | Définit les données échangées : identifiant unique de l'événement, UUID de récolte et quantité reçue |
+| `consumer/QuantiteRecolteRecueConsumer.java` (MS2) | Lit le message RabbitMQ et demande la mise à jour de la récolte |
+| `ApiGatewayApplication.java` (Gateway) | Déclare les routes HTTP vers MS2 et MS5 |
+
+Dans cette version locale, l’endpoint de réservation MS2 n’utilise pas de clé interne partagée. Cette configuration simplifiée est destinée aux tests locaux et ne doit pas être exposée à un réseau non fiable.
+
+## Accès aux API concernées
+
+Les requêtes destinées à MS5 sont disponibles sous `/api/ms5/` via le Gateway (`localhost:9000`). Les principaux endpoints du flux sont :
+
+| Action | Méthode et chemin |
+|---|---|
+| Créer un besoin | `POST /api/ms5/besoins` |
+| Créer une annonce | `POST /api/ms5/annonces-collecte` |
+| Créer une proposition | `POST /api/ms5/annonces-collecte/{id}/propositions` |
+| Décider et, en cas d’acceptation, demander la réservation MS2 | `PATCH /api/ms5/propositions/{id}/decision` |
+| Enregistrer une réception et publier l’événement RabbitMQ | `PATCH /api/ms5/propositions/{id}/reception` |
+| Consulter une récolte dans MS2 | `GET /api/ms2/recoltes/{UUID}` |
+
+Les identifiants `productId` et `recolteId` transmis de MS5 à MS2 sont des UUID provenant de MS2. L’endpoint de consultation d’une récolte permet notamment de voir la quantité disponible et `quantiteRecue` après traitement de l’événement.
+
+## Périmètre actuel concernant MS1
+
+La communication synchrone MS5 → MS1 n’est **pas encore implémentée**. MS5 ne vérifie donc pas auprès de MS1 l’existence, le statut ou le rôle d’un client, d’un responsable ou d’un agriculteur. Les identifiants correspondants enregistrés par MS5 ne constituent pas une preuve d’existence d’un compte.
+
+L’API Gateway possède déjà une route `/api/ms1/**` vers le service utilisateur local, mais cette route ne signifie pas que MS5 appelle MS1. Une évolution ultérieure pourra ajouter un client OpenFeign pour MS1 et effectuer les vérifications de compte nécessaires avant les opérations métier concernées.
+
+## Résumé
+
+MS5 orchestre les opérations coopératives. Il consulte MS2 par OpenFeign lorsque la validation ou la réservation doit être confirmée immédiatement. Après la réception effective d’une quantité, il publie un événement dans RabbitMQ; MS2 le consomme ensuite pour mettre à jour les données de récolte. Eureka sert à la découverte de MS2 par Feign, tandis que l’API Gateway expose les routes HTTP de MS5 et MS2 aux clients.

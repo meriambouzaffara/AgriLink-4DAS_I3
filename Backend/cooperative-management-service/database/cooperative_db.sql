@@ -10,14 +10,13 @@ USE cooperative_db;
 CREATE TABLE IF NOT EXISTS besoins_clients (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     client_id BIGINT NOT NULL,
-    product_id BIGINT NOT NULL,
+    product_id CHAR(36) NOT NULL,
     quantite_demandee DECIMAL(12, 2) NOT NULL,
     date_souhaitee DATE NOT NULL,
     description VARCHAR(1000),
     statut VARCHAR(30) NOT NULL DEFAULT 'EN_ATTENTE',
     date_creation DATETIME NOT NULL
 ) ENGINE=InnoDB;
-
 -- 2. Table des annonces de collecte
 CREATE TABLE IF NOT EXISTS annonces_collectes (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -37,7 +36,7 @@ CREATE TABLE IF NOT EXISTS propositions_recoltes (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     annonce_id BIGINT NOT NULL,
     agriculteur_id BIGINT NOT NULL,
-    recolte_id BIGINT NOT NULL,
+    recolte_id CHAR(36) NOT NULL,
     quantite_proposee DECIMAL(12, 2) NOT NULL,
     quantite_acceptee DECIMAL(12, 2) NULL,
     quantite_recue DECIMAL(12, 2) NULL,

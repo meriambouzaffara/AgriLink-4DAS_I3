@@ -4,6 +4,8 @@ import com.agrilink.agriculturalmanagementservice.entity.Recolte;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
@@ -21,6 +23,10 @@ public interface RecolteRepository extends JpaRepository<Recolte, UUID> {
     @Override
     @EntityGraph(attributePaths = {"produit"})
     Optional<Recolte> findById(UUID id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from Recolte r join fetch r.produit where r.id = :id")
+    Optional<Recolte> findByIdForUpdate(@Param("id") UUID id);
 
     @EntityGraph(attributePaths = {"produit"})
     List<Recolte> findByAgriculteurId(UUID agriculteurId);

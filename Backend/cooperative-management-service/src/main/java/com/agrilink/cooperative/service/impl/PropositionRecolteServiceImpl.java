@@ -4,10 +4,13 @@ import com.agrilink.cooperative.dto.PropositionRecolteRequest;
 import com.agrilink.cooperative.dto.PropositionRecolteResponse;
 import com.agrilink.cooperative.dto.ReceptionRecolteRequest;
 import com.agrilink.cooperative.dto.TraiterPropositionRequest;
+import com.agrilink.cooperative.dto.external.ReservationQuantiteRequest;
 import com.agrilink.cooperative.entity.*;
 import com.agrilink.cooperative.exception.BusinessException;
 import com.agrilink.cooperative.exception.ResourceNotFoundException;
 import com.agrilink.cooperative.mapper.PropositionRecolteMapper;
+import com.agrilink.cooperative.openfeign.AgriculturalManagementClient;
+import com.agrilink.cooperative.producer.CooperativeEventProducer;
 import com.agrilink.cooperative.repository.AnnonceCollecteRepository;
 import com.agrilink.cooperative.repository.BesoinClientRepository;
 import com.agrilink.cooperative.repository.PropositionRecolteRepository;
@@ -29,6 +32,8 @@ public class PropositionRecolteServiceImpl implements PropositionRecolteService 
     private final AnnonceCollecteRepository annonceCollecteRepository;
     private final BesoinClientRepository besoinClientRepository;
     private final PropositionRecolteMapper mapper;
+    private final AgriculturalManagementClient agriculturalManagementClient;
+    private final CooperativeEventProducer cooperativeEventProducer;
 
     @Override
     public PropositionRecolteResponse createProposition(Long annonceId, PropositionRecolteRequest request) {
@@ -41,6 +46,22 @@ public class PropositionRecolteServiceImpl implements PropositionRecolteService 
 
         if (annonce.getStatut() != StatutAnnonce.OUVERTE) {
             throw new BusinessException("Impossible de soumettre une proposition sur une annonce non ouverte (Statut: " + annonce.getStatut() + ").");
+        }
+
+        // Verification synchrone MS2 : recolte existante et quantite disponible.
+        var recolte = agriculturalManagementClient.getRecolteById(request.getRecolteId());
+        if (recolte.statut() != null
+                && !"DISPONIBLE".equalsIgnoreCase(recolte.statut())
+                && !"PARTIELLEMENT_DISPONIBLE".equalsIgnoreCase(recolte.statut())) {
+            throw new BusinessException("La recolte n'est pas disponible.");
+        }
+        if (recolte.quantiteDisponible() == null
+                || BigDecimal.valueOf(recolte.quantiteDisponible()).compareTo(request.getQuantiteProposee()) < 0) {
+            throw new BusinessException("Quantite disponible insuffisante sur la recolte.");
+        }
+        if (annonce.getBesoin() != null
+                && !annonce.getBesoin().getProductId().equals(recolte.produitId())) {
+            throw new BusinessException("La recolte ne correspond pas au produit demande dans l'annonce.");
         }
 
         PropositionRecolte proposition = mapper.toEntity(request, annonce);
@@ -83,6 +104,15 @@ public class PropositionRecolteServiceImpl implements PropositionRecolteService 
             if (qteAcceptee.compareTo(proposition.getQuantiteProposee()) > 0) {
                 throw new BusinessException("La quantité acceptée ne peut pas dépasser la quantité proposée (" + proposition.getQuantiteProposee() + ").");
             }
+            // Reservation synchrone obligatoire aupres de MS2 avant toute acceptation (sinon 503 et rollback)
+            var reservation = agriculturalManagementClient.reserverQuantite(
+                    proposition.getRecolteId(),
+                    new ReservationQuantiteRequest(qteAcceptee, proposition.getId(), proposition.getAnnonceId()));
+            if (reservation == null || !reservation.reservee()) {
+                throw new BusinessException(reservation != null && reservation.message() != null
+                        ? reservation.message()
+                        : "La reservation sur MS2 a ete refusee.");
+            }
             proposition.setQuantiteAcceptee(qteAcceptee);
             proposition.setStatut(nouveauStatut);
         } else if (nouveauStatut == StatutProposition.REFUSEE) {
@@ -108,16 +138,31 @@ public class PropositionRecolteServiceImpl implements PropositionRecolteService 
         if (proposition.getStatut() != StatutProposition.ACCEPTEE && proposition.getStatut() != StatutProposition.ACCEPTEE_PARTIELLEMENT) {
             throw new BusinessException("Seules les propositions acceptées peuvent faire l'objet d'une réception au dépôt.");
         }
+        if (proposition.getStatut() == StatutProposition.RECUE) {
+            throw new BusinessException("Une réception complète a déjà été enregistrée pour cette proposition.");
+        }
 
         BigDecimal qteRecue = request.getQuantiteRecue();
         if (qteRecue == null || qteRecue.compareTo(BigDecimal.ZERO) <= 0) {
             throw new BusinessException("La quantité reçue doit être supérieure à zéro.");
         }
+        if (qteRecue.compareTo(proposition.getQuantiteAcceptee()) > 0) {
+            throw new BusinessException("La quantité reçue ne peut pas dépasser la quantité acceptée.");
+        }
 
-        proposition.setQuantiteRecue(qteRecue);
+        BigDecimal dejaRecue = proposition.getQuantiteRecue() != null
+                ? proposition.getQuantiteRecue()
+                : BigDecimal.ZERO;
+        BigDecimal quantiteRecueDelta = qteRecue;
+        BigDecimal nouvelleQuantiteRecue = dejaRecue.add(qteRecue);
+        if (nouvelleQuantiteRecue.compareTo(proposition.getQuantiteAcceptee()) > 0) {
+            throw new BusinessException("Le cumul des quantités reçues dépasse la quantité acceptée.");
+        }
+
+        proposition.setQuantiteRecue(nouvelleQuantiteRecue);
         proposition.setDateReception(LocalDateTime.now());
 
-        if (qteRecue.compareTo(proposition.getQuantiteAcceptee()) >= 0) {
+        if (nouvelleQuantiteRecue.compareTo(proposition.getQuantiteAcceptee()) >= 0) {
             proposition.setStatut(StatutProposition.RECUE);
         } else {
             proposition.setStatut(StatutProposition.RECUE_PARTIELLEMENT);
@@ -145,6 +190,10 @@ public class PropositionRecolteServiceImpl implements PropositionRecolteService 
                 besoinClientRepository.save(besoin);
             }
         }
+
+        // Publication asynchrone de l'evenement QuantiteRecolteRecue dans RabbitMQ.
+        cooperativeEventProducer.publierQuantiteRecolteRecue(
+                saved.getRecolteId(), quantiteRecueDelta);
 
         return mapper.toResponse(saved);
     }

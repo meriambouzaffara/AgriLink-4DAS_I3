@@ -2,14 +2,22 @@ package com.agrilink.agriculturalmanagementservice.service.impl;
 
 import com.agrilink.agriculturalmanagementservice.dto.RecolteCreationDTO;
 import com.agrilink.agriculturalmanagementservice.dto.RecolteReponseDTO;
+import com.agrilink.agriculturalmanagementservice.dto.ReservationQuantiteRequest;
+import com.agrilink.agriculturalmanagementservice.dto.ReservationQuantiteResponse;
+import com.agrilink.agriculturalmanagementservice.dto.event.QuantiteRecolteRecueEvent;
 import com.agrilink.agriculturalmanagementservice.entity.Produit;
 import com.agrilink.agriculturalmanagementservice.entity.Recolte;
+import com.agrilink.agriculturalmanagementservice.entity.ReservationRecolte;
+import com.agrilink.agriculturalmanagementservice.entity.ReceptionRecolteEvent;
 import com.agrilink.agriculturalmanagementservice.enums.StatutRecolte;
 import com.agrilink.agriculturalmanagementservice.exception.DonneesInvalidesException;
+import com.agrilink.agriculturalmanagementservice.exception.ConflitMetierException;
 import com.agrilink.agriculturalmanagementservice.exception.RessourceIntrouvableException;
 import com.agrilink.agriculturalmanagementservice.mapper.RecolteMapper;
 import com.agrilink.agriculturalmanagementservice.repository.ProduitRepository;
 import com.agrilink.agriculturalmanagementservice.repository.RecolteRepository;
+import com.agrilink.agriculturalmanagementservice.repository.ReservationRecolteRepository;
+import com.agrilink.agriculturalmanagementservice.repository.ReceptionRecolteEventRepository;
 import com.agrilink.agriculturalmanagementservice.securite.SecuriteService;
 import com.agrilink.agriculturalmanagementservice.service.RecolteService;
 import org.springframework.stereotype.Service;
@@ -17,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.UUID;
+import java.math.BigDecimal;
 
 @Service
 @Transactional
@@ -26,15 +35,21 @@ public class RecolteServiceImpl implements RecolteService {
     private final ProduitRepository produitRepository;
     private final RecolteMapper recolteMapper;
     private final SecuriteService securiteService;
+    private final ReservationRecolteRepository reservationRepository;
+    private final ReceptionRecolteEventRepository receptionEventRepository;
 
     public RecolteServiceImpl(RecolteRepository recolteRepository,
                               ProduitRepository produitRepository,
                               RecolteMapper recolteMapper,
-                              SecuriteService securiteService) {
+                              SecuriteService securiteService,
+                              ReservationRecolteRepository reservationRepository,
+                              ReceptionRecolteEventRepository receptionEventRepository) {
         this.recolteRepository = recolteRepository;
         this.produitRepository = produitRepository;
         this.recolteMapper = recolteMapper;
         this.securiteService = securiteService;
+        this.reservationRepository = reservationRepository;
+        this.receptionEventRepository = receptionEventRepository;
     }
 
     @Override
@@ -167,5 +182,81 @@ public class RecolteServiceImpl implements RecolteService {
 
         Recolte misAJour = recolteRepository.save(recolte);
         return recolteMapper.toDto(misAJour);
+    }
+
+    @Override
+    public ReservationQuantiteResponse reserverQuantite(UUID id, ReservationQuantiteRequest request) {
+        if (request.quantite() == null || request.quantite().compareTo(BigDecimal.ZERO) <= 0
+                || request.propositionId() == null || request.annonceId() == null) {
+            throw new DonneesInvalidesException("La quantite et les identifiants de proposition et d'annonce sont obligatoires.");
+        }
+
+        Recolte recolte = recolteRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new RessourceIntrouvableException("Recolte introuvable avec l'identifiant : " + id));
+
+        ReservationRecolte reservation = reservationRepository.findById(request.propositionId()).orElse(null);
+        if (reservation != null && (!reservation.getRecolteId().equals(id)
+                || !reservation.getAnnonceId().equals(request.annonceId()))) {
+            throw new ConflitMetierException("Cette proposition est deja associee a une autre reservation.");
+        }
+
+        BigDecimal ancienneQuantite = reservation == null ? BigDecimal.ZERO : reservation.getQuantite();
+        BigDecimal variation = request.quantite().subtract(ancienneQuantite);
+        BigDecimal disponible = BigDecimal.valueOf(recolte.getQuantiteDisponible());
+
+        if (variation.signum() > 0) {
+            if (recolte.getStatut() != StatutRecolte.DISPONIBLE
+                    && recolte.getStatut() != StatutRecolte.PARTIELLEMENT_DISPONIBLE) {
+                throw new ConflitMetierException("La recolte n'est plus disponible.");
+            }
+            if (disponible.compareTo(variation) < 0) {
+                throw new ConflitMetierException("Quantite disponible insuffisante.");
+            }
+        }
+
+        BigDecimal nouveauDisponible = disponible.subtract(variation);
+        if (nouveauDisponible.signum() < 0) {
+            throw new ConflitMetierException("Quantite disponible insuffisante.");
+        }
+        recolte.setQuantiteDisponible(nouveauDisponible.doubleValue());
+        recolte.setStatut(nouveauDisponible.signum() == 0
+                ? StatutRecolte.INDISPONIBLE
+                : nouveauDisponible.compareTo(BigDecimal.valueOf(recolte.getQuantiteTotale())) < 0
+                ? StatutRecolte.PARTIELLEMENT_DISPONIBLE
+                : StatutRecolte.DISPONIBLE);
+
+        if (reservation == null) {
+            reservation = new ReservationRecolte(request.propositionId(), request.annonceId(), id, request.quantite());
+        } else {
+            reservation.setQuantite(request.quantite());
+        }
+        reservationRepository.save(reservation);
+        recolteRepository.save(recolte);
+
+        return new ReservationQuantiteResponse(true, id, recolte.getQuantiteDisponible(), "Quantite reservee.");
+    }
+
+    @Override
+    public void enregistrerQuantiteRecue(QuantiteRecolteRecueEvent event) {
+        if (event.evenementId() == null || event.recolteId() == null || event.quantiteRecue() == null
+                || event.quantiteRecue().signum() <= 0) {
+            throw new DonneesInvalidesException("Evenement de reception incomplet ou invalide.");
+        }
+        if (receptionEventRepository.existsById(event.evenementId())) {
+            return;
+        }
+        Recolte recolte = recolteRepository.findByIdForUpdate(event.recolteId())
+                .orElseThrow(() -> new RessourceIntrouvableException(
+                        "Recolte introuvable avec l'identifiant : " + event.recolteId()));
+        BigDecimal dejaRecue = BigDecimal.valueOf(recolte.getQuantiteRecue());
+        BigDecimal nouvelleQuantiteRecue = dejaRecue.add(event.quantiteRecue());
+        if (nouvelleQuantiteRecue.compareTo(BigDecimal.valueOf(recolte.getQuantiteTotale())) > 0) {
+            throw new ConflitMetierException("La quantite recue depasse la quantite totale de la recolte.");
+        }
+
+        recolte.setQuantiteRecue(nouvelleQuantiteRecue.doubleValue());
+        recolteRepository.save(recolte);
+        receptionEventRepository.save(new ReceptionRecolteEvent(
+                event.evenementId(), event.recolteId(), event.quantiteRecue()));
     }
 }
