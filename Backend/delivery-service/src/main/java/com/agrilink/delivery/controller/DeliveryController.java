@@ -67,4 +67,9 @@ public class DeliveryController {
     public ResponseEntity<List<TrackingEventResponse>> getDeliveryTracking(@PathVariable UUID id) {
         return ResponseEntity.ok(deliveryService.getDeliveryTracking(id));
     }
+
+    @GetMapping("/transporter/{transporterId}/active-count")
+    public ResponseEntity<Long> countActiveDeliveriesByTransporter(@PathVariable UUID transporterId) {
+        return ResponseEntity.ok(deliveryService.countActiveDeliveriesByTransporter(transporterId));
+    }
 }

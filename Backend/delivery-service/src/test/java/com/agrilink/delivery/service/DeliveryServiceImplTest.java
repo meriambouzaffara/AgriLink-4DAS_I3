@@ -25,6 +25,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -32,6 +33,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -299,6 +301,51 @@ class DeliveryServiceImplTest {
         when(deliveryRepository.existsById(unknownId)).thenReturn(false);
         assertThatThrownBy(() -> deliveryService.getDeliveryTracking(unknownId))
                 .isInstanceOf(DeliveryNotFoundException.class);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void countActiveDeliveriesByTransporter_shouldIncludeOnlyActiveStatusesAndExcludeTerminalOnes() {
+        when(deliveryRepository.countByTransporterIdAndStatusIn(eq(transporterId), any(Collection.class)))
+                .thenReturn(3L);
+
+        long count = deliveryService.countActiveDeliveriesByTransporter(transporterId);
+
+        assertThat(count).isEqualTo(3L);
+        ArgumentCaptor<Collection<DeliveryStatus>> statusesCaptor = ArgumentCaptor.forClass(Collection.class);
+        verify(deliveryRepository).countByTransporterIdAndStatusIn(eq(transporterId), statusesCaptor.capture());
+        assertThat(statusesCaptor.getValue())
+                .containsExactlyInAnyOrder(
+                        DeliveryStatus.ASSIGNED,
+                        DeliveryStatus.PICKED_UP,
+                        DeliveryStatus.IN_TRANSIT
+                )
+                .doesNotContain(
+                        DeliveryStatus.PENDING,
+                        DeliveryStatus.DELIVERED,
+                        DeliveryStatus.FAILED,
+                        DeliveryStatus.CANCELLED
+                );
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void countActiveDeliveriesByTransporter_shouldReturnZeroWhenNoActiveDeliveries() {
+        when(deliveryRepository.countByTransporterIdAndStatusIn(eq(transporterId), any(Collection.class)))
+                .thenReturn(0L);
+
+        long count = deliveryService.countActiveDeliveriesByTransporter(transporterId);
+
+        assertThat(count).isZero();
+    }
+
+    @Test
+    void countActiveDeliveriesByTransporter_shouldThrowWhenTransporterIdIsNull() {
+        assertThatThrownBy(() -> deliveryService.countActiveDeliveriesByTransporter(null))
+                .isInstanceOf(InvalidDeliveryOperationException.class)
+                .hasMessageContaining("transporteur");
+
+        verify(deliveryRepository, never()).countByTransporterIdAndStatusIn(any(), any());
     }
 
     private Delivery buildDelivery(DeliveryStatus status, UUID assignedTransporter) {

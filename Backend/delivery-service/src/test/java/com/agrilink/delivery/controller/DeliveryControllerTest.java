@@ -31,6 +31,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -248,5 +249,26 @@ class DeliveryControllerTest {
         mockMvc.perform(get("/api/ms4/deliveries/{id}/tracking", deliveryId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].status").value("PENDING"));
+    }
+
+    @Test
+    void countActiveDeliveriesByTransporter_shouldReturn200OrZeroOr400OnInvalidUuid() throws Exception {
+        UUID transporterId = UUID.randomUUID();
+        when(deliveryService.countActiveDeliveriesByTransporter(transporterId)).thenReturn(2L);
+
+        mockMvc.perform(get("/api/ms4/deliveries/transporter/{transporterId}/active-count", transporterId))
+                .andExpect(status().isOk())
+                .andExpect(content().string("2"));
+
+        UUID idleTransporterId = UUID.randomUUID();
+        when(deliveryService.countActiveDeliveriesByTransporter(idleTransporterId)).thenReturn(0L);
+
+        mockMvc.perform(get("/api/ms4/deliveries/transporter/{transporterId}/active-count", idleTransporterId))
+                .andExpect(status().isOk())
+                .andExpect(content().string("0"));
+
+        mockMvc.perform(get("/api/ms4/deliveries/transporter/not-a-uuid/active-count"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
     }
 }

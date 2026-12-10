@@ -42,6 +42,7 @@ class SwaggerOpenApiTest {
                 .andExpect(content().string(containsString("/api/ms4/deliveries/{id}/assign")))
                 .andExpect(content().string(containsString("/api/ms4/deliveries/{id}/status")))
                 .andExpect(content().string(containsString("/api/ms4/deliveries/{id}/tracking")))
+                .andExpect(content().string(containsString("/api/ms4/deliveries/transporter/{transporterId}/active-count")))
                 .andExpect(content().string(not(containsString("http://localhost:9000"))));
     }
 
