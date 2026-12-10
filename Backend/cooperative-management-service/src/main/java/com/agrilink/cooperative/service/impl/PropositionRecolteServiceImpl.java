@@ -135,11 +135,13 @@ public class PropositionRecolteServiceImpl implements PropositionRecolteService 
     public PropositionRecolteResponse enregistrerReception(Long id, ReceptionRecolteRequest request) {
         PropositionRecolte proposition = findById(id);
 
-        if (proposition.getStatut() != StatutProposition.ACCEPTEE && proposition.getStatut() != StatutProposition.ACCEPTEE_PARTIELLEMENT) {
-            throw new BusinessException("Seules les propositions acceptées peuvent faire l'objet d'une réception au dépôt.");
-        }
         if (proposition.getStatut() == StatutProposition.RECUE) {
             throw new BusinessException("Une réception complète a déjà été enregistrée pour cette proposition.");
+        }
+        if (proposition.getStatut() != StatutProposition.ACCEPTEE
+                && proposition.getStatut() != StatutProposition.ACCEPTEE_PARTIELLEMENT
+                && proposition.getStatut() != StatutProposition.RECUE_PARTIELLEMENT) {
+            throw new BusinessException("Seules les propositions acceptées peuvent faire l'objet d'une réception au dépôt.");
         }
 
         BigDecimal qteRecue = request.getQuantiteRecue();
