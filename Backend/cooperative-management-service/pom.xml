@@ -65,6 +65,12 @@
             <artifactId>spring-cloud-starter-openfeign</artifactId>
         </dependency>
 
+        <!-- LoadBalancer : résolution Eureka du nom agricultural-management-service -->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-loadbalancer</artifactId>
+        </dependency>
+
         <!-- Spring AMQP : communication asynchrone avec RabbitMQ -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
