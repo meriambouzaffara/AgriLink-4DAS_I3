@@ -1,0 +1,8 @@
+# Use this workspace to collaborate
+workspace:
+  id: 5c734fa0-c6a3-43ba-bed3-15dc87d313e4
+
+localResources:
+  collections:
+    - ../customer-relations-service/agrilink-ms7.postman_collection.json
+    - ../user-management-service/docs/postman/AgriLink_MS1_User_Management.postman_collection.json

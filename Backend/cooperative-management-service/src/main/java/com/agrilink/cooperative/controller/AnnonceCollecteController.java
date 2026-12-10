@@ -7,6 +7,12 @@ import com.agrilink.cooperative.dto.PropositionRecolteResponse;
 import com.agrilink.cooperative.entity.StatutAnnonce;
 import com.agrilink.cooperative.service.AnnonceCollecteService;
 import com.agrilink.cooperative.service.PropositionRecolteService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -19,12 +25,21 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/ms5/annonces-collecte")
 @RequiredArgsConstructor
+@Tag(name = "Annonces Collecte", description = "Manage collection announcements")
 public class AnnonceCollecteController {
 
     private final AnnonceCollecteService annonceCollecteService;
     private final PropositionRecolteService propositionRecolteService;
 
     @PostMapping
+    @Operation(summary = "Create a collection announcement for a client need")
+    @ApiResponse(responseCode = "201", description = "Announcement created")
+    @ApiResponse(responseCode = "400", description = "Invalid input",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "404", description = "Client need not found",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "409", description = "Client need already has an announcement or invalid state",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     public ResponseEntity<AnnonceCollecteResponse> createAnnonce(@Valid @RequestBody AnnonceCollecteRequest request) {
         AnnonceCollecteResponse created = annonceCollecteService.createAnnonce(request);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
@@ -79,8 +94,16 @@ public class AnnonceCollecteController {
     }
 
     @PostMapping("/{id}/propositions")
+    @Operation(summary = "Submit a harvest proposition for an announcement")
+    @ApiResponse(responseCode = "201", description = "Proposition created")
+    @ApiResponse(responseCode = "400", description = "Invalid input",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "404", description = "Announcement not found",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "409", description = "Announcement is not open",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     public ResponseEntity<PropositionRecolteResponse> submitProposition(
-            @PathVariable Long id,
+            @Parameter(description = "Announcement id", example = "1") @PathVariable Long id,
             @Valid @RequestBody PropositionRecolteRequest request) {
         PropositionRecolteResponse created = propositionRecolteService.createProposition(id, request);
         URI location = ServletUriComponentsBuilder.fromCurrentContextPath()

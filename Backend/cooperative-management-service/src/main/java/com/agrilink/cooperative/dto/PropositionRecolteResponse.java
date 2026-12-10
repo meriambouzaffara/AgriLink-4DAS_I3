@@ -1,6 +1,7 @@
 package com.agrilink.cooperative.dto;
 
 import com.agrilink.cooperative.entity.StatutProposition;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -14,8 +15,10 @@ import java.util.UUID;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@Schema(description = "Harvest proposition returned by the API")
 public class PropositionRecolteResponse {
 
+    @Schema(example = "1")
     private Long id;
 
     private Long annonceId;

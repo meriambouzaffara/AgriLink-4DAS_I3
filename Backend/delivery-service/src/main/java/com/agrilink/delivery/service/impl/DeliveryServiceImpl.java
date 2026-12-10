@@ -1,0 +1,280 @@
+package com.agrilink.delivery.service.impl;
+
+import com.agrilink.delivery.dto.request.AssignTransporterRequest;
+import com.agrilink.delivery.dto.request.CreateDeliveryRequest;
+import com.agrilink.delivery.dto.request.UpdateDeliveryStatusRequest;
+import com.agrilink.delivery.dto.response.DeliveryResponse;
+import com.agrilink.delivery.dto.response.TrackingEventResponse;
+import com.agrilink.delivery.entity.Delivery;
+import com.agrilink.delivery.entity.TrackingEvent;
+import com.agrilink.delivery.enums.DeliveryStatus;
+import com.agrilink.delivery.exception.DeliveryNotFoundException;
+import com.agrilink.delivery.exception.DuplicateDeliveryException;
+import com.agrilink.delivery.exception.InvalidDeliveryOperationException;
+import com.agrilink.delivery.exception.InvalidDeliveryStatusException;
+import com.agrilink.delivery.mapper.DeliveryMapper;
+import com.agrilink.delivery.repository.DeliveryRepository;
+import com.agrilink.delivery.repository.TrackingEventRepository;
+import com.agrilink.delivery.service.DeliveryService;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.EnumMap;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Implémentation de la logique métier du microservice MS4 - Delivery Management.
+ */
+@Service
+@Transactional
+public class DeliveryServiceImpl implements DeliveryService {
+
+    private static final Map<DeliveryStatus, Set<DeliveryStatus>> ALLOWED_TRANSITIONS = createAllowedTransitions();
+    private static final Set<DeliveryStatus> TERMINAL_STATUSES = EnumSet.of(
+            DeliveryStatus.DELIVERED,
+            DeliveryStatus.FAILED,
+            DeliveryStatus.CANCELLED
+    );
+    private static final Set<DeliveryStatus> ACTIVE_DELIVERY_STATUSES = EnumSet.of(
+            DeliveryStatus.ASSIGNED,
+            DeliveryStatus.PICKED_UP,
+            DeliveryStatus.IN_TRANSIT
+    );
+
+    private final DeliveryRepository deliveryRepository;
+    private final TrackingEventRepository trackingEventRepository;
+    private final DeliveryMapper deliveryMapper;
+
+    public DeliveryServiceImpl(
+            DeliveryRepository deliveryRepository,
+            TrackingEventRepository trackingEventRepository,
+            DeliveryMapper deliveryMapper) {
+        this.deliveryRepository = deliveryRepository;
+        this.trackingEventRepository = trackingEventRepository;
+        this.deliveryMapper = deliveryMapper;
+    }
+
+    @Override
+    public DeliveryResponse createDelivery(CreateDeliveryRequest request) {
+        validateCreateRequest(request);
+
+        if (deliveryRepository.existsByOrderId(request.getOrderId())) {
+            throw new DuplicateDeliveryException(
+                    "Une livraison existe déjà pour la commande : " + request.getOrderId()
+            );
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        Delivery delivery = Delivery.builder()
+                .orderId(request.getOrderId())
+                .clientId(request.getClientId())
+                .deliveryAddress(request.getDeliveryAddress().trim())
+                .expectedDeliveryDate(request.getExpectedDeliveryDate())
+                .status(DeliveryStatus.PENDING)
+                .createdAt(now)
+                .updatedAt(now)
+                .build();
+
+        TrackingEvent initialEvent = buildTrackingEvent(
+                DeliveryStatus.PENDING,
+                now,
+                "Livraison créée et en attente d'affectation d'un transporteur",
+                null
+        );
+        delivery.addTrackingEvent(initialEvent);
+
+        Delivery savedDelivery = deliveryRepository.save(delivery);
+        return deliveryMapper.toDeliveryResponse(savedDelivery);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public DeliveryResponse getDeliveryById(UUID deliveryId) {
+        Delivery delivery = findDeliveryOrThrow(deliveryId);
+        return deliveryMapper.toDeliveryResponse(delivery);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public DeliveryResponse getDeliveryByOrderId(UUID orderId) {
+        Delivery delivery = deliveryRepository.findByOrderId(orderId)
+                .orElseThrow(() -> new DeliveryNotFoundException(
+                        "Aucune livraison trouvée pour la commande : " + orderId
+                ));
+        return deliveryMapper.toDeliveryResponse(delivery);
+    }
+
+    @Override
+    public DeliveryResponse assignTransporter(UUID deliveryId, AssignTransporterRequest request) {
+        if (request == null || request.getTransporterId() == null) {
+            throw new InvalidDeliveryOperationException("L'identifiant du transporteur est obligatoire");
+        }
+
+        Delivery delivery = findDeliveryOrThrow(deliveryId);
+
+        if (delivery.getTransporterId() != null || delivery.getStatus() != DeliveryStatus.PENDING) {
+            throw new InvalidDeliveryOperationException(
+                    "Impossible d'affecter un transporteur : la livraison est actuellement au statut "
+                            + delivery.getStatus()
+            );
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        delivery.setTransporterId(request.getTransporterId());
+        delivery.setStatus(DeliveryStatus.ASSIGNED);
+        delivery.setUpdatedAt(now);
+
+        TrackingEvent assignedEvent = buildTrackingEvent(
+                DeliveryStatus.ASSIGNED,
+                now,
+                "Transporteur affecté à la livraison",
+                request.getTransporterId()
+        );
+        delivery.addTrackingEvent(assignedEvent);
+
+        Delivery updatedDelivery = deliveryRepository.save(delivery);
+        return deliveryMapper.toDeliveryResponse(updatedDelivery);
+    }
+
+    @Override
+    public DeliveryResponse updateDeliveryStatus(UUID deliveryId, UpdateDeliveryStatusRequest request) {
+        if (request == null || request.getStatus() == null) {
+            throw new InvalidDeliveryStatusException("Le statut cible est obligatoire");
+        }
+
+        Delivery delivery = findDeliveryOrThrow(deliveryId);
+        DeliveryStatus currentStatus = delivery.getStatus();
+        DeliveryStatus targetStatus = request.getStatus();
+
+        validateStatusTransition(currentStatus, targetStatus);
+
+        LocalDateTime now = LocalDateTime.now();
+        String failureReason = null;
+
+        if (targetStatus == DeliveryStatus.FAILED) {
+            if (request.getFailureReason() == null || request.getFailureReason().isBlank()) {
+                throw new InvalidDeliveryStatusException(
+                        "Une raison d'échec (failureReason) est obligatoire lorsque le statut est FAILED"
+                );
+            }
+            failureReason = request.getFailureReason().trim();
+            delivery.setFailureReason(failureReason);
+        }
+
+        if (targetStatus == DeliveryStatus.DELIVERED) {
+            delivery.setDeliveredAt(now);
+        }
+
+        delivery.setStatus(targetStatus);
+        delivery.setUpdatedAt(now);
+
+        TrackingEvent statusEvent = buildTrackingEvent(
+                targetStatus,
+                now,
+                buildStatusDescription(targetStatus, failureReason),
+                delivery.getTransporterId()
+        );
+        delivery.addTrackingEvent(statusEvent);
+
+        Delivery updatedDelivery = deliveryRepository.save(delivery);
+        return deliveryMapper.toDeliveryResponse(updatedDelivery);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<TrackingEventResponse> getDeliveryTracking(UUID deliveryId) {
+        if (!deliveryRepository.existsById(deliveryId)) {
+            throw new DeliveryNotFoundException("Livraison introuvable avec l'identifiant : " + deliveryId);
+        }
+
+        List<TrackingEvent> events = trackingEventRepository.findByDelivery_IdOrderByEventDateAsc(deliveryId);
+        return deliveryMapper.toTrackingEventResponseList(events);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public long countActiveDeliveriesByTransporter(UUID transporterId) {
+        if (transporterId == null) {
+            throw new InvalidDeliveryOperationException("L'identifiant du transporteur est obligatoire");
+        }
+
+        return deliveryRepository.countByTransporterIdAndStatusIn(transporterId, ACTIVE_DELIVERY_STATUSES);
+    }
+
+    private Delivery findDeliveryOrThrow(UUID deliveryId) {
+        return deliveryRepository.findById(deliveryId)
+                .orElseThrow(() -> new DeliveryNotFoundException(
+                        "Livraison introuvable avec l'identifiant : " + deliveryId
+                ));
+    }
+
+    private void validateCreateRequest(CreateDeliveryRequest request) {
+        if (request == null
+                || request.getOrderId() == null
+                || request.getClientId() == null
+                || request.getDeliveryAddress() == null
+                || request.getDeliveryAddress().isBlank()
+                || request.getExpectedDeliveryDate() == null) {
+            throw new InvalidDeliveryStatusException(
+                    "Les champs orderId, clientId, deliveryAddress et expectedDeliveryDate sont obligatoires"
+            );
+        }
+    }
+
+    private void validateStatusTransition(DeliveryStatus currentStatus, DeliveryStatus targetStatus) {
+        if (TERMINAL_STATUSES.contains(currentStatus)) {
+            throw new InvalidDeliveryStatusException(
+                    "Transition refusée : le statut actuel " + currentStatus + " est terminal"
+            );
+        }
+
+        Set<DeliveryStatus> allowedTargets = ALLOWED_TRANSITIONS.getOrDefault(currentStatus, EnumSet.noneOf(DeliveryStatus.class));
+        if (!allowedTargets.contains(targetStatus)) {
+            throw new InvalidDeliveryStatusException(
+                    String.format("Transition de statut non autorisée : %s -> %s", currentStatus, targetStatus)
+            );
+        }
+    }
+
+    private TrackingEvent buildTrackingEvent(
+            DeliveryStatus status,
+            LocalDateTime eventDate,
+            String description,
+            UUID updatedBy) {
+        return TrackingEvent.builder()
+                .status(status)
+                .eventDate(eventDate)
+                .description(description)
+                .updatedBy(updatedBy)
+                .build();
+    }
+
+    private String buildStatusDescription(DeliveryStatus status, String failureReason) {
+        return switch (status) {
+            case PENDING -> "Livraison créée et en attente d'affectation";
+            case ASSIGNED -> "Livraison affectée à un transporteur";
+            case PICKED_UP -> "Colis pris en charge par le transporteur";
+            case IN_TRANSIT -> "Livraison en cours d'acheminement";
+            case DELIVERED -> "Livraison effectuée avec succès";
+            case FAILED -> "Échec de la livraison : " + failureReason;
+            case CANCELLED -> "Livraison annulée";
+        };
+    }
+
+    private static Map<DeliveryStatus, Set<DeliveryStatus>> createAllowedTransitions() {
+        Map<DeliveryStatus, Set<DeliveryStatus>> transitions = new EnumMap<>(DeliveryStatus.class);
+        transitions.put(DeliveryStatus.PENDING, EnumSet.of(DeliveryStatus.ASSIGNED, DeliveryStatus.CANCELLED));
+        transitions.put(DeliveryStatus.ASSIGNED, EnumSet.of(DeliveryStatus.PICKED_UP, DeliveryStatus.CANCELLED));
+        transitions.put(DeliveryStatus.PICKED_UP, EnumSet.of(DeliveryStatus.IN_TRANSIT, DeliveryStatus.FAILED));
+        transitions.put(DeliveryStatus.IN_TRANSIT, EnumSet.of(DeliveryStatus.DELIVERED, DeliveryStatus.FAILED));
+        transitions.put(DeliveryStatus.DELIVERED, EnumSet.noneOf(DeliveryStatus.class));
+        transitions.put(DeliveryStatus.FAILED, EnumSet.noneOf(DeliveryStatus.class));
+        transitions.put(DeliveryStatus.CANCELLED, EnumSet.noneOf(DeliveryStatus.class));
+        return transitions;
+    }
+}
