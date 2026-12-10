@@ -1,0 +1,2197 @@
+﻿{
+    "info":  {
+                 "_postman_id":  "agrilink-ms1-ms2-ms4-integration-2026",
+                 "name":  "AgriLink - MS1, MS2 \u0026 MS4 Integration Tests",
+                 "description":  "Collection Postman pour tester les endpoints MS1 (User Management), les échanges MS1 \u003c-\u003e MS4 (Delivery Management via OpenFeign/Eureka), les endpoints MS2 avec les headers X-User-Id / X-User-Role, et le scénario de changement de statut agriculteur MS1 -\u003e RabbitMQ -\u003e MS2. Les variables préremplies correspondent aux identifiants déjà confirmés dans les tests locaux. Les tokens et identifiants non connus restent vides et doivent être renseignés.\n\nAttention : ne lancez pas toute la collection d\u0027un seul coup lors du premier test. Renseigner les identifiants Keycloak, exécuter les inscriptions si nécessaire, puis récupérer les tokens. Les requêtes 6.7/6.9 modifient réellement le statut de l\u0027agriculteur. Les vérifications MS2 après ces opérations doivent attendre la confirmation du consumer RabbitMQ.",
+                 "schema":  "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+             },
+    "auth":  {
+                 "type":  "noauth"
+             },
+    "item":  [
+                 {
+                     "name":  "0. Authentification Keycloak",
+                     "item":  [
+                                  {
+                                      "name":  "0.1 Obtenir un token ADMIN",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Token ADMIN obtenu : HTTP 200\u0027, function () {",
+                                                                                    "    pm.response.to.have.status(200);",
+                                                                                    "});",
+                                                                                    "const data = pm.response.json();",
+                                                                                    "pm.test(\u0027access_token présent\u0027, function () {",
+                                                                                    "    pm.expect(data.access_token).to.be.a(\u0027string\u0027).and.not.empty;",
+                                                                                    "});",
+                                                                                    "pm.environment.set(\u0027ADMIN_TOKEN\u0027, data.access_token);"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/x-www-form-urlencoded"
+                                                                     }
+                                                                 ],
+                                                      "body":  {
+                                                                   "mode":  "urlencoded",
+                                                                   "urlencoded":  [
+                                                                                      {
+                                                                                          "key":  "grant_type",
+                                                                                          "value":  "password",
+                                                                                          "type":  "text"
+                                                                                      },
+                                                                                      {
+                                                                                          "key":  "client_id",
+                                                                                          "value":  "{{keycloakClientId}}",
+                                                                                          "type":  "text"
+                                                                                      },
+                                                                                      {
+                                                                                          "key":  "username",
+                                                                                          "value":  "{{ADMIN_USERNAME}}",
+                                                                                          "type":  "text"
+                                                                                      },
+                                                                                      {
+                                                                                          "key":  "password",
+                                                                                          "value":  "{{ADMIN_PASSWORD}}",
+                                                                                          "type":  "text"
+                                                                                      }
+                                                                                  ]
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8081/realms/agrilink/protocol/openid-connect/token",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "realms",
+                                                                               "agrilink",
+                                                                               "protocol",
+                                                                               "openid-connect",
+                                                                               "token"
+                                                                           ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8081"
+                                                              }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "0.2 Obtenir un token CLIENT",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Token CLIENT obtenu : HTTP 200\u0027, function () {",
+                                                                                    "    pm.response.to.have.status(200);",
+                                                                                    "});",
+                                                                                    "const data = pm.response.json();",
+                                                                                    "pm.environment.set(\u0027CLIENT_TOKEN\u0027, data.access_token);"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/x-www-form-urlencoded"
+                                                                     }
+                                                                 ],
+                                                      "body":  {
+                                                                   "mode":  "urlencoded",
+                                                                   "urlencoded":  [
+                                                                                      {
+                                                                                          "key":  "grant_type",
+                                                                                          "value":  "password",
+                                                                                          "type":  "text"
+                                                                                      },
+                                                                                      {
+                                                                                          "key":  "client_id",
+                                                                                          "value":  "{{keycloakClientId}}",
+                                                                                          "type":  "text"
+                                                                                      },
+                                                                                      {
+                                                                                          "key":  "username",
+                                                                                          "value":  "{{CLIENT_USERNAME}}",
+                                                                                          "type":  "text"
+                                                                                      },
+                                                                                      {
+                                                                                          "key":  "password",
+                                                                                          "value":  "{{CLIENT_PASSWORD}}",
+                                                                                          "type":  "text"
+                                                                                      }
+                                                                                  ]
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8081/realms/agrilink/protocol/openid-connect/token",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "realms",
+                                                                               "agrilink",
+                                                                               "protocol",
+                                                                               "openid-connect",
+                                                                               "token"
+                                                                           ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8081"
+                                                              }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "0.3 Obtenir un token AGRICULTEUR",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Token AGRICULTEUR obtenu : HTTP 200\u0027, function () {",
+                                                                                    "    pm.response.to.have.status(200);",
+                                                                                    "});",
+                                                                                    "const data = pm.response.json();",
+                                                                                    "pm.environment.set(\u0027AGRI_TOKEN\u0027, data.access_token);"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/x-www-form-urlencoded"
+                                                                     }
+                                                                 ],
+                                                      "body":  {
+                                                                   "mode":  "urlencoded",
+                                                                   "urlencoded":  [
+                                                                                      {
+                                                                                          "key":  "grant_type",
+                                                                                          "value":  "password",
+                                                                                          "type":  "text"
+                                                                                      },
+                                                                                      {
+                                                                                          "key":  "client_id",
+                                                                                          "value":  "{{keycloakClientId}}",
+                                                                                          "type":  "text"
+                                                                                      },
+                                                                                      {
+                                                                                          "key":  "username",
+                                                                                          "value":  "{{AGRI_USERNAME}}",
+                                                                                          "type":  "text"
+                                                                                      },
+                                                                                      {
+                                                                                          "key":  "password",
+                                                                                          "value":  "{{AGRI_PASSWORD}}",
+                                                                                          "type":  "text"
+                                                                                      }
+                                                                                  ]
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8081/realms/agrilink/protocol/openid-connect/token",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "realms",
+                                                                               "agrilink",
+                                                                               "protocol",
+                                                                               "openid-connect",
+                                                                               "token"
+                                                                           ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8081"
+                                                              }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "0.4 Obtenir un token TRANSPORTEUR",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Token TRANSPORTEUR obtenu : HTTP 200\u0027, function () {",
+                                                                                    "    pm.response.to.have.status(200);",
+                                                                                    "});",
+                                                                                    "const data = pm.response.json();",
+                                                                                    "pm.test(\u0027access_token présent\u0027, function () {",
+                                                                                    "    pm.expect(data.access_token).to.be.a(\u0027string\u0027).and.not.empty;",
+                                                                                    "});",
+                                                                                    "pm.environment.set(\u0027TRANSPORTER_TOKEN\u0027, data.access_token);"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/x-www-form-urlencoded"
+                                                                     }
+                                                                 ],
+                                                      "body":  {
+                                                                   "mode":  "urlencoded",
+                                                                   "urlencoded":  [
+                                                                                      {
+                                                                                          "key":  "grant_type",
+                                                                                          "value":  "password",
+                                                                                          "type":  "text"
+                                                                                      },
+                                                                                      {
+                                                                                          "key":  "client_id",
+                                                                                          "value":  "{{keycloakClientId}}",
+                                                                                          "type":  "text"
+                                                                                      },
+                                                                                      {
+                                                                                          "key":  "username",
+                                                                                          "value":  "{{TRANSPORTER_USERNAME}}",
+                                                                                          "type":  "text"
+                                                                                      },
+                                                                                      {
+                                                                                          "key":  "password",
+                                                                                          "value":  "{{TRANSPORTER_PASSWORD}}",
+                                                                                          "type":  "text"
+                                                                                      }
+                                                                                  ]
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8081/realms/agrilink/protocol/openid-connect/token",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "realms",
+                                                                               "agrilink",
+                                                                               "protocol",
+                                                                               "openid-connect",
+                                                                               "token"
+                                                                           ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8081"
+                                                              }
+                                                  }
+                                  }
+                              ]
+                 },
+                 {
+                     "name":  "1. MS1 - Inscription publique (sans JWT)",
+                     "item":  [
+                                  {
+                                      "name":  "1.1 Inscription publique CLIENT (POST /register)",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Inscription CLIENT : HTTP 201\u0027, function () {",
+                                                                                    "    pm.response.to.have.status(201);",
+                                                                                    "});",
+                                                                                    "const data = pm.response.json();",
+                                                                                    "pm.test(\u0027Rôle CLIENT et statut ACTIVE\u0027, function () {",
+                                                                                    "    pm.expect(data.userRole).to.eql(\u0027CLIENT\u0027);",
+                                                                                    "    pm.expect(data.status).to.eql(\u0027ACTIVE\u0027);",
+                                                                                    "});",
+                                                                                    "pm.environment.set(\u0027clientH2Id\u0027, data.id);",
+                                                                                    "pm.environment.set(\u0027clientKeycloakId\u0027, data.keycloakId);"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"username\": \"{{CLIENT_USERNAME}}\",\n  \"email\": \"client.ms1.test01@agrilink.tn\",\n  \"password\": \"{{CLIENT_PASSWORD}}\",\n  \"firstName\": \"Salma\",\n  \"lastName\": \"Ben Ali\",\n  \"phone\": \"22111222\",\n  \"address\": \"Tunis\",\n  \"userRole\": \"CLIENT\"\n}"
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8083/api/ms1/users/register",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ms1",
+                                                                               "users",
+                                                                               "register"
+                                                                           ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8083"
+                                                              }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "1.2 Inscription publique AGRICULTEUR (POST /register)",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Inscription AGRICULTEUR : HTTP 201\u0027, function () {",
+                                                                                    "    pm.response.to.have.status(201);",
+                                                                                    "});",
+                                                                                    "const data = pm.response.json();",
+                                                                                    "pm.test(\u0027Rôle AGRICULTEUR et statut ACTIVE\u0027, function () {",
+                                                                                    "    pm.expect(data.userRole).to.eql(\u0027AGRICULTEUR\u0027);",
+                                                                                    "    pm.expect(data.status).to.eql(\u0027ACTIVE\u0027);",
+                                                                                    "});",
+                                                                                    "pm.environment.set(\u0027agriH2Id\u0027, data.id);",
+                                                                                    "pm.environment.set(\u0027agriKeycloakId\u0027, data.keycloakId);",
+                                                                                    "pm.environment.set(\u0027agriUuid\u0027, data.keycloakId);",
+                                                                                    "pm.environment.set(\u0027agriRole\u0027, \u0027AGRICULTEUR\u0027);"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"username\": \"{{AGRI_USERNAME}}\",\n  \"email\": \"agri.ms1.test01@agrilink.tn\",\n  \"password\": \"{{AGRI_PASSWORD}}\",\n  \"firstName\": \"Yosr\",\n  \"lastName\": \"Ben Ammar\",\n  \"phone\": \"22123456\",\n  \"address\": \"Nabeul\",\n  \"userRole\": \"AGRICULTEUR\"\n}"
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8083/api/ms1/users/register",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ms1",
+                                                                               "users",
+                                                                               "register"
+                                                                           ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8083"
+                                                              }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "1.3 Inscription publique TRANSPORTEUR (POST /register)",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Inscription TRANSPORTEUR : HTTP 201\u0027, function () {",
+                                                                                    "    pm.response.to.have.status(201);",
+                                                                                    "});",
+                                                                                    "const data = pm.response.json();",
+                                                                                    "pm.test(\u0027Rôle TRANSPORTEUR et statut ACTIVE\u0027, function () {",
+                                                                                    "    pm.expect(data.userRole).to.eql(\u0027TRANSPORTEUR\u0027);",
+                                                                                    "    pm.expect(data.status).to.eql(\u0027ACTIVE\u0027);",
+                                                                                    "});",
+                                                                                    "pm.environment.set(\u0027transporterH2Id\u0027, data.id);",
+                                                                                    "pm.environment.set(\u0027transporterKeycloakId\u0027, data.keycloakId);"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"username\": \"{{TRANSPORTER_USERNAME}}\",\n  \"email\": \"transport.ms1.test01@agrilink.tn\",\n  \"password\": \"{{TRANSPORTER_PASSWORD}}\",\n  \"firstName\": \"Ali\",\n  \"lastName\": \"Trabelsi\",\n  \"phone\": \"22999888\",\n  \"address\": \"Sousse\",\n  \"userRole\": \"TRANSPORTEUR\"\n}"
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8083/api/ms1/users/register",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ms1",
+                                                                               "users",
+                                                                               "register"
+                                                                           ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8083"
+                                                              }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "1.4 Refuser l\u0027auto-inscription ADMIN (403 attendu)",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Auto-inscription ADMIN refusée : HTTP 403\u0027, function () {",
+                                                                                    "    pm.response.to.have.status(403);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"username\": \"forbidden_admin_01\",\n  \"email\": \"forbidden.admin01@agrilink.tn\",\n  \"password\": \"ChangeMe123!\",\n  \"firstName\": \"Fake\",\n  \"lastName\": \"Admin\",\n  \"phone\": \"22000000\",\n  \"address\": \"Tunis\",\n  \"userRole\": \"ADMIN\"\n}"
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8083/api/ms1/users/register",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ms1",
+                                                                               "users",
+                                                                               "register"
+                                                                           ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8083"
+                                                              }
+                                                  }
+                                  }
+                              ]
+                 },
+                 {
+                     "name":  "2. MS1 - Profil de l\u0027utilisateur authentifié",
+                     "item":  [
+                                  {
+                                      "name":  "2.1 Créer mon profil pour un compte Keycloak existant (POST /users)",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Création ou conflit si profil déjà existant : 201 ou 409\u0027, function () {",
+                                                                                    "    pm.expect(pm.response.code).to.be.oneOf([201, 409]);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{CLIENT_TOKEN}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               },
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"firstName\": \"Salma\",\n  \"lastName\": \"Ben Ali\",\n  \"phone\": \"22111222\",\n  \"address\": \"Tunis\",\n  \"userRole\": \"CLIENT\"\n}"
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8083/api/ms1/users",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ms1",
+                                                                               "users"
+                                                                           ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8083"
+                                                              }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "2.2 Consulter mon profil (GET /me)",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Profil récupéré : HTTP 200\u0027, function () {",
+                                                                                    "    pm.response.to.have.status(200);",
+                                                                                    "});",
+                                                                                    "const data = pm.response.json();",
+                                                                                    "pm.test(\u0027Champs UserResponse présents\u0027, function () {",
+                                                                                    "    pm.expect(data).to.have.property(\u0027id\u0027);",
+                                                                                    "    pm.expect(data).to.have.property(\u0027keycloakId\u0027);",
+                                                                                    "    pm.expect(data).to.have.property(\u0027userRole\u0027);",
+                                                                                    "    pm.expect(data).to.have.property(\u0027status\u0027);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{CLIENT_TOKEN}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               },
+                                                      "method":  "GET",
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8083/api/ms1/users/me",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ms1",
+                                                                               "users",
+                                                                               "me"
+                                                                           ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8083"
+                                                              }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "2.3 Modifier mon profil (PUT /me)",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Profil mis à jour : HTTP 200\u0027, function () {",
+                                                                                    "    pm.response.to.have.status(200);",
+                                                                                    "});",
+                                                                                    "const data = pm.response.json();",
+                                                                                    "pm.test(\u0027Adresse mise à jour\u0027, function () {",
+                                                                                    "    pm.expect(data.address).to.eql(\u0027Ariana\u0027);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{CLIENT_TOKEN}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               },
+                                                      "method":  "PUT",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"firstName\": \"Salma\",\n  \"lastName\": \"Ben Ali\",\n  \"phone\": \"22333444\",\n  \"address\": \"Ariana\"\n}"
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8083/api/ms1/users/me",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ms1",
+                                                                               "users",
+                                                                               "me"
+                                                                           ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8083"
+                                                              }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "2.4 Accès à /me sans JWT (401 attendu)",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Accès sans JWT refusé : HTTP 401\u0027, function () {",
+                                                                                    "    pm.response.to.have.status(401);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8083/api/ms1/users/me",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ms1",
+                                                                               "users",
+                                                                               "me"
+                                                                           ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8083"
+                                                              }
+                                                  }
+                                  }
+                              ]
+                 },
+                 {
+                     "name":  "3. MS1 - Administration (ADMIN requis)",
+                     "item":  [
+                                  {
+                                      "name":  "3.1 Créer un responsable de coopérative (POST /admin/create)",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Responsable coopérative créé : HTTP 201\u0027, function () {",
+                                                                                    "    pm.response.to.have.status(201);",
+                                                                                    "});",
+                                                                                    "const data = pm.response.json();",
+                                                                                    "pm.environment.set(\u0027managedUserId\u0027, data.id);",
+                                                                                    "pm.environment.set(\u0027managedKeycloakId\u0027, data.keycloakId);"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{ADMIN_TOKEN}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               },
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"username\": \"resp_coop_test_01\",\n  \"email\": \"resp.coop.test01@agrilink.tn\",\n  \"password\": \"{{TEST_USER_PASSWORD}}\",\n  \"firstName\": \"Karim\",\n  \"lastName\": \"Mansouri\",\n  \"phone\": \"22555666\",\n  \"address\": \"Beja\",\n  \"userRole\": \"RESPONSABLE_COOPERATIVE\"\n}"
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8083/api/ms1/users/admin/create",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ms1",
+                                                                               "users",
+                                                                               "admin",
+                                                                               "create"
+                                                                           ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8083"
+                                                              }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "3.2 Créer un responsable qualité (POST /admin/create)",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Responsable qualité créé : HTTP 201\u0027, function () {",
+                                                                                    "    pm.response.to.have.status(201);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{ADMIN_TOKEN}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               },
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"username\": \"resp_qualite_test_01\",\n  \"email\": \"resp.qualite.test01@agrilink.tn\",\n  \"password\": \"{{TEST_USER_PASSWORD}}\",\n  \"firstName\": \"Nour\",\n  \"lastName\": \"Gharbi\",\n  \"phone\": \"22777888\",\n  \"address\": \"Sfax\",\n  \"userRole\": \"RESPONSABLE_QUALITE\"\n}"
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8083/api/ms1/users/admin/create",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ms1",
+                                                                               "users",
+                                                                               "admin",
+                                                                               "create"
+                                                                           ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8083"
+                                                              }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "3.3 Lister et rechercher les utilisateurs (GET /users)",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Liste paginée : HTTP 200\u0027, function () {",
+                                                                                    "    pm.response.to.have.status(200);",
+                                                                                    "});",
+                                                                                    "const data = pm.response.json();",
+                                                                                    "pm.test(\u0027Structure PageResponse valide\u0027, function () {",
+                                                                                    "    pm.expect(data).to.have.property(\u0027content\u0027);",
+                                                                                    "    pm.expect(data.content).to.be.an(\u0027array\u0027);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{ADMIN_TOKEN}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               },
+                                                      "method":  "GET",
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8083/api/ms1/users?page=0\u0026size=20\u0026name=\u0026role=",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ms1",
+                                                                               "users"
+                                                                           ],
+                                                                  "query":  [
+                                                                                {
+                                                                                    "key":  "page",
+                                                                                    "value":  "0"
+                                                                                },
+                                                                                {
+                                                                                    "key":  "size",
+                                                                                    "value":  "20"
+                                                                                },
+                                                                                {
+                                                                                    "key":  "name",
+                                                                                    "value":  ""
+                                                                                },
+                                                                                {
+                                                                                    "key":  "role",
+                                                                                    "value":  ""
+                                                                                }
+                                                                            ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8083"
+                                                              }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "3.4 Consulter les statistiques (GET /statistics)",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Statistiques : HTTP 200\u0027, function () {",
+                                                                                    "    pm.response.to.have.status(200);",
+                                                                                    "});",
+                                                                                    "const data = pm.response.json();",
+                                                                                    "pm.test(\u0027Contient totalUsers et byRole\u0027, function () {",
+                                                                                    "    pm.expect(data).to.have.property(\u0027totalUsers\u0027);",
+                                                                                    "    pm.expect(data).to.have.property(\u0027byRole\u0027);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{ADMIN_TOKEN}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               },
+                                                      "method":  "GET",
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8083/api/ms1/users/statistics",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ms1",
+                                                                               "users",
+                                                                               "statistics"
+                                                                           ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8083"
+                                                              }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "3.5 Consulter un utilisateur par ID H2 (GET /users/{id})",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Détail utilisateur : HTTP 200\u0027, function () {",
+                                                                                    "    pm.response.to.have.status(200);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{ADMIN_TOKEN}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               },
+                                                      "method":  "GET",
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8083/api/ms1/users/{{managedUserId}}",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ms1",
+                                                                               "users",
+                                                                               "{{managedUserId}}"
+                                                                           ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8083"
+                                                              }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "3.6 Désactiver un utilisateur (PATCH /{id}/deactivate)",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Désactivation : HTTP 200\u0027, function () {",
+                                                                                    "    pm.response.to.have.status(200);",
+                                                                                    "});",
+                                                                                    "pm.test(\u0027Statut INACTIVE\u0027, function () {",
+                                                                                    "    pm.expect(pm.response.json().status).to.eql(\u0027INACTIVE\u0027);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{ADMIN_TOKEN}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               },
+                                                      "method":  "PATCH",
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8083/api/ms1/users/{{managedUserId}}/deactivate",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ms1",
+                                                                               "users",
+                                                                               "{{managedUserId}}",
+                                                                               "deactivate"
+                                                                           ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8083"
+                                                              }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "3.7 Réactiver un utilisateur (PATCH /{id}/activate)",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Réactivation : HTTP 200\u0027, function () {",
+                                                                                    "    pm.response.to.have.status(200);",
+                                                                                    "});",
+                                                                                    "pm.test(\u0027Statut ACTIVE\u0027, function () {",
+                                                                                    "    pm.expect(pm.response.json().status).to.eql(\u0027ACTIVE\u0027);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{ADMIN_TOKEN}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               },
+                                                      "method":  "PATCH",
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8083/api/ms1/users/{{managedUserId}}/activate",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ms1",
+                                                                               "users",
+                                                                               "{{managedUserId}}",
+                                                                               "activate"
+                                                                           ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8083"
+                                                              }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "3.8 Un CLIENT ne peut pas lister les utilisateurs (403 attendu)",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Accès ADMIN refusé au CLIENT : HTTP 403\u0027, function () {",
+                                                                                    "    pm.response.to.have.status(403);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{CLIENT_TOKEN}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               },
+                                                      "method":  "GET",
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8083/api/ms1/users",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ms1",
+                                                                               "users"
+                                                                           ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8083"
+                                                              }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "3.9 Utilisateur inexistant (404 attendu)",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Utilisateur inexistant : HTTP 404\u0027, function () {",
+                                                                                    "    pm.response.to.have.status(404);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{ADMIN_TOKEN}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               },
+                                                      "method":  "GET",
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8083/api/ms1/users/999999999",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ms1",
+                                                                               "users",
+                                                                               "999999999"
+                                                                           ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8083"
+                                                              }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "3.10 Supprimer un utilisateur (DELETE /{id})",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Suppression réussie : HTTP 204\u0027, function () {",
+                                                                                    "    pm.response.to.have.status(204);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{ADMIN_TOKEN}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               },
+                                                      "method":  "DELETE",
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8083/api/ms1/users/{{managedUserId}}",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ms1",
+                                                                               "users",
+                                                                               "{{managedUserId}}"
+                                                                           ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8083"
+                                                              }
+                                                  }
+                                  }
+                              ]
+                 },
+                 {
+                     "name":  "4. MS1 - Communication interne (InternalUserController)",
+                     "item":  [
+                                  {
+                                      "name":  "4.1 Récupérer un résumé utilisateur par keycloakId (ADMIN)",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Résumé interne récupéré : HTTP 200\u0027, function () {",
+                                                                                    "    pm.response.to.have.status(200);",
+                                                                                    "});",
+                                                                                    "const data = pm.response.json();",
+                                                                                    "pm.test(\u0027Contient keycloakId, userRole et status\u0027, function () {",
+                                                                                    "    pm.expect(data).to.have.property(\u0027keycloakId\u0027);",
+                                                                                    "    pm.expect(data).to.have.property(\u0027userRole\u0027);",
+                                                                                    "    pm.expect(data).to.have.property(\u0027status\u0027);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{ADMIN_TOKEN}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               },
+                                                      "method":  "GET",
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8083/api/ms1/users/keycloak/{{agriUuid}}",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ms1",
+                                                                               "users",
+                                                                               "keycloak",
+                                                                               "{{agriUuid}}"
+                                                                           ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8083"
+                                                              }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "4.2 Refuser un CLIENT sur l\u0027endpoint interne (403 attendu)",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Accès interne refusé au CLIENT : HTTP 403\u0027, function () {",
+                                                                                    "    pm.response.to.have.status(403);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{CLIENT_TOKEN}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               },
+                                                      "method":  "GET",
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8083/api/ms1/users/keycloak/{{agriUuid}}",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ms1",
+                                                                               "users",
+                                                                               "keycloak",
+                                                                               "{{agriUuid}}"
+                                                                           ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8083"
+                                                              }
+                                                  }
+                                  }
+                              ]
+                 },
+                 {
+                     "name":  "5. Communication synchrone MS1 \u003c-\u003e MS4 (Delivery Management)",
+                     "item":  [
+                                  {
+                                      "name":  "5.1 MS4 - Créer une livraison",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Livraison créée dans MS4 : HTTP 201\u0027, function () {",
+                                                                                    "    pm.response.to.have.status(201);",
+                                                                                    "});",
+                                                                                    "const data = pm.response.json();",
+                                                                                    "pm.test(\u0027Statut initial PENDING\u0027, function () {",
+                                                                                    "    pm.expect(data.status).to.eql(\u0027PENDING\u0027);",
+                                                                                    "});",
+                                                                                    "pm.environment.set(\u0027deliveryId\u0027, data.id);"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"orderId\": \"{{$guid}}\",\n  \"clientId\": \"{{clientKeycloakId}}\",\n  \"deliveryAddress\": \"Route de la Marsa, Tunis\",\n  \"expectedDeliveryDate\": \"2027-01-15T10:00:00\"\n}"
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8084/api/ms4/deliveries",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ms4",
+                                                                               "deliveries"
+                                                                           ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8084"
+                                                              }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "5.2 MS4 - Affecter le transporteur (statut ASSIGNED)",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Transporteur affecté : HTTP 200\u0027, function () {",
+                                                                                    "    pm.response.to.have.status(200);",
+                                                                                    "});",
+                                                                                    "const data = pm.response.json();",
+                                                                                    "pm.test(\u0027Statut ASSIGNED et transporterId associé\u0027, function () {",
+                                                                                    "    pm.expect(data.status).to.eql(\u0027ASSIGNED\u0027);",
+                                                                                    "    pm.expect(data.transporterId).to.eql(pm.environment.get(\u0027transporterKeycloakId\u0027));",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "method":  "PATCH",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"transporterId\": \"{{transporterKeycloakId}}\"\n}"
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8084/api/ms4/deliveries/{{deliveryId}}/assign",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ms4",
+                                                                               "deliveries",
+                                                                               "{{deliveryId}}",
+                                                                               "assign"
+                                                                           ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8084"
+                                                              }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "5.3 MS4 - Compter les livraisons actives (\u003e 0 attendu)",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Endpoint active-count MS4 : HTTP 200\u0027, function () {",
+                                                                                    "    pm.response.to.have.status(200);",
+                                                                                    "});",
+                                                                                    "const count = Number(pm.response.text());",
+                                                                                    "pm.test(\u0027Au moins 1 livraison active\u0027, function () {",
+                                                                                    "    pm.expect(count).to.be.above(0);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8084/api/ms4/deliveries/transporter/{{transporterKeycloakId}}/active-count",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ms4",
+                                                                               "deliveries",
+                                                                               "transporter",
+                                                                               "{{transporterKeycloakId}}",
+                                                                               "active-count"
+                                                                           ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8084"
+                                                              }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "5.4 MS1 - Désactiver TRANSPORTEUR avec livraisons actives (409 si Feign actif)",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Statut HTTP 409 (refus livraison active) ou 503 (MS4 indisponible)\u0027, function () {",
+                                                                                    "    pm.expect(pm.response.code).to.be.oneOf([409, 503]);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{ADMIN_TOKEN}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               },
+                                                      "method":  "PATCH",
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8083/api/ms1/users/{{transporterH2Id}}/deactivate",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ms1",
+                                                                               "users",
+                                                                               "{{transporterH2Id}}",
+                                                                               "deactivate"
+                                                                           ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8083"
+                                                              },
+                                                      "description":  "Teste la vérification synchrone OpenFeign MS1 -\u003e MS4 (DeliveryClient). Retourne 409 Conflict si le transporteur a des livraisons actives, ou 503 Service Unavailable si MS4 est arrêté."
+                                                  }
+                                  },
+                                  {
+                                      "name":  "5.5 MS4 - Clôturer la livraison (CANCELLED)",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Livraison annulée : HTTP 200\u0027, function () {",
+                                                                                    "    pm.response.to.have.status(200);",
+                                                                                    "});",
+                                                                                    "pm.test(\u0027Statut CANCELLED\u0027, function () {",
+                                                                                    "    pm.expect(pm.response.json().status).to.eql(\u0027CANCELLED\u0027);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "method":  "PATCH",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"status\": \"CANCELLED\"\n}"
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8084/api/ms4/deliveries/{{deliveryId}}/status",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ms4",
+                                                                               "deliveries",
+                                                                               "{{deliveryId}}",
+                                                                               "status"
+                                                                           ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8084"
+                                                              }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "5.6 MS4 - Compter les livraisons actives (0 attendu)",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Endpoint active-count MS4 : HTTP 200\u0027, function () {",
+                                                                                    "    pm.response.to.have.status(200);",
+                                                                                    "});",
+                                                                                    "pm.test(\u00270 livraison active\u0027, function () {",
+                                                                                    "    pm.expect(Number(pm.response.text())).to.eql(0);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8084/api/ms4/deliveries/transporter/{{transporterKeycloakId}}/active-count",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ms4",
+                                                                               "deliveries",
+                                                                               "transporter",
+                                                                               "{{transporterKeycloakId}}",
+                                                                               "active-count"
+                                                                           ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8084"
+                                                              }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "5.7 MS1 - Désactiver TRANSPORTEUR sans livraison active (200 OK)",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Transporteur désactivé : HTTP 200\u0027, function () {",
+                                                                                    "    pm.response.to.have.status(200);",
+                                                                                    "});",
+                                                                                    "pm.test(\u0027Statut INACTIVE\u0027, function () {",
+                                                                                    "    pm.expect(pm.response.json().status).to.eql(\u0027INACTIVE\u0027);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{ADMIN_TOKEN}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               },
+                                                      "method":  "PATCH",
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8083/api/ms1/users/{{transporterH2Id}}/deactivate",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ms1",
+                                                                               "users",
+                                                                               "{{transporterH2Id}}",
+                                                                               "deactivate"
+                                                                           ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8083"
+                                                              }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "5.8 MS1 - Réactiver TRANSPORTEUR (200 OK)",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Transporteur réactivé : HTTP 200\u0027, function () {",
+                                                                                    "    pm.response.to.have.status(200);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{ADMIN_TOKEN}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               },
+                                                      "method":  "PATCH",
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8083/api/ms1/users/{{transporterH2Id}}/activate",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ms1",
+                                                                               "users",
+                                                                               "{{transporterH2Id}}",
+                                                                               "activate"
+                                                                           ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8083"
+                                                              }
+                                                  }
+                                  }
+                              ]
+                 },
+                 {
+                     "name":  "6. MS1 ↔ MS2 - Profil, opérations agricoles et statut via RabbitMQ",
+                     "item":  [
+                                  {
+                                      "name":  "6.0 MS1 - Réactiver le profil AGRICULTEUR connu (précondition)",
+                                      "request":  {
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{ADMIN_TOKEN}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               },
+                                                      "method":  "PATCH",
+                                                      "header":  [
+
+                                                                 ],
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8083/api/ms1/users/{{agriH2Id}}/activate",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ms1",
+                                                                               "users",
+                                                                               "{{agriH2Id}}",
+                                                                               "activate"
+                                                                           ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8083"
+                                                              },
+                                                      "description":  "À exécuter en premier. Le profil connu dans H2 MS1 est actuellement INACTIVE (agriH2Id=10). Cette requête le remet ACTIVE avant de tester MS2. Body: none."
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Réactivation préalable : HTTP 200\u0027, function () {",
+                                                                                    "    pm.response.to.have.status(200);",
+                                                                                    "});",
+                                                                                    "const data = pm.response.json();",
+                                                                                    "pm.test(\u0027Profil AGRICULTEUR ACTIVE\u0027, function () {",
+                                                                                    "    pm.expect(data.userRole).to.eql(\u0027AGRICULTEUR\u0027);",
+                                                                                    "    pm.expect(data.status).to.eql(\u0027ACTIVE\u0027);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "6.1 MS1 - Vérifier le profil connecté AGRICULTEUR (appelé par UserManagementClient)",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Profil agriculteur MS1 : HTTP 200\u0027, function () {",
+                                                                                    "    pm.response.to.have.status(200);",
+                                                                                    "});",
+                                                                                    "const data = pm.response.json();",
+                                                                                    "pm.test(\u0027Correspond au profil AGRICULTEUR attendu\u0027, function () {",
+                                                                                    "    pm.expect(data).to.have.property(\u0027id\u0027);",
+                                                                                    "    pm.expect(data.keycloakId).to.eql(pm.environment.get(\u0027agriUuid\u0027));",
+                                                                                    "    pm.expect(data.userRole).to.eql(\u0027AGRICULTEUR\u0027);",
+                                                                                    "    pm.expect(data.status).to.eql(\u0027ACTIVE\u0027);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{AGRI_TOKEN}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               },
+                                                      "method":  "GET",
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8083/api/ms1/users/me",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ms1",
+                                                                               "users",
+                                                                               "me"
+                                                                           ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8083"
+                                                              },
+                                                      "description":  "À exécuter après 6.0. Vérifie le profil authentifié dans MS1 avec AGRI_TOKEN. Le profil doit être ACTIVE avant de poursuivre."
+                                                  }
+                                  },
+                                  {
+                                      "name":  "6.2 MS2 - Créer un produit agricole (POST /api/ms2/products)",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Produit créé dans MS2 : HTTP 201\u0027, function () {",
+                                                                                    "    pm.response.to.have.status(201);",
+                                                                                    "});",
+                                                                                    "const data = pm.response.json();",
+                                                                                    "pm.environment.set(\u0027produitId\u0027, data.id);"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     },
+                                                                     {
+                                                                         "key":  "X-User-Id",
+                                                                         "value":  "{{agriUuid}}"
+                                                                     },
+                                                                     {
+                                                                         "key":  "X-User-Role",
+                                                                         "value":  "{{agriRole}}"
+                                                                     }
+                                                                 ],
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"designation\": \"Tomates Bio\",\n  \"description\": \"Tomates de saison cultivées à Nabeul\",\n  \"categorie\": \"LEGUME\",\n  \"creeParAgriculteurId\": \"{{agriUuid}}\"\n}"
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8082/api/ms2/products",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ms2",
+                                                                               "products"
+                                                                           ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8082"
+                                                              },
+                                                      "description":  "Test direct sur MS2 : Authorization = No Auth ; l\u0027identité passe par X-User-Id={{agriUuid}} et X-User-Role={{agriRole}}.",
+                                                      "auth":  {
+                                                                   "type":  "noauth"
+                                                               }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "6.3 MS2 - Déclarer une récolte (POST /api/ms2/recoltes)",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Récolte créée dans MS2 : HTTP 201\u0027, function () {",
+                                                                                    "    pm.response.to.have.status(201);",
+                                                                                    "});",
+                                                                                    "const data = pm.response.json();",
+                                                                                    "pm.environment.set(\u0027recolteId\u0027, data.id);"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     },
+                                                                     {
+                                                                         "key":  "X-User-Id",
+                                                                         "value":  "{{agriUuid}}"
+                                                                     },
+                                                                     {
+                                                                         "key":  "X-User-Role",
+                                                                         "value":  "{{agriRole}}"
+                                                                     }
+                                                                 ],
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"produitId\": \"{{produitId}}\",\n  \"agriculteurId\": \"{{agriUuid}}\",\n  \"quantiteTotale\": 500.0,\n  \"dateRecolte\": \"2027-01-08\",\n  \"dateDisponibilite\": \"2027-01-10\",\n  \"description\": \"Récolte de janvier\"\n}"
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8082/api/ms2/recoltes",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ms2",
+                                                                               "recoltes"
+                                                                           ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8082"
+                                                              },
+                                                      "description":  "Test direct sur MS2 : Authorization = No Auth ; l\u0027identité passe par X-User-Id={{agriUuid}} et X-User-Role={{agriRole}}. Utilise une date future pour éviter une éventuelle validation métier sur les dates passées.",
+                                                      "auth":  {
+                                                                   "type":  "noauth"
+                                                               }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "6.4 MS2 - Créer une offre (POST /api/ms2/offers)",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Offre créée (BROUILLON) : HTTP 201\u0027, function () {",
+                                                                                    "    pm.response.to.have.status(201);",
+                                                                                    "});",
+                                                                                    "const data = pm.response.json();",
+                                                                                    "pm.test(\u0027Statut BROUILLON\u0027, function () {",
+                                                                                    "    pm.expect(data.statut).to.eql(\u0027BROUILLON\u0027);",
+                                                                                    "});",
+                                                                                    "pm.environment.set(\u0027offreId\u0027, data.id);"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     },
+                                                                     {
+                                                                         "key":  "X-User-Id",
+                                                                         "value":  "{{agriUuid}}"
+                                                                     },
+                                                                     {
+                                                                         "key":  "X-User-Role",
+                                                                         "value":  "{{agriRole}}"
+                                                                     }
+                                                                 ],
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"produitId\": \"{{produitId}}\",\n  \"agriculteurId\": \"{{agriUuid}}\",\n  \"prix\": 3.5,\n  \"quantite\": 50.0,\n  \"dateDisponibilite\": \"2027-01-10\"\n}"
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8082/api/ms2/offers",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ms2",
+                                                                               "offers"
+                                                                           ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8082"
+                                                              },
+                                                      "description":  "Test direct sur MS2 : Authorization = No Auth ; l\u0027identité passe par X-User-Id={{agriUuid}} et X-User-Role={{agriRole}}.",
+                                                      "auth":  {
+                                                                   "type":  "noauth"
+                                                               }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "6.5 MS2 - Publier l\u0027offre (PATCH /api/ms2/offers/{id}/publish)",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Offre publiée : HTTP 200\u0027, function () {",
+                                                                                    "    pm.response.to.have.status(200);",
+                                                                                    "});",
+                                                                                    "pm.test(\u0027Statut PUBLIEE\u0027, function () {",
+                                                                                    "    pm.expect(pm.response.json().statut).to.eql(\u0027PUBLIEE\u0027);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "method":  "PATCH",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "X-User-Id",
+                                                                         "value":  "{{agriUuid}}"
+                                                                     },
+                                                                     {
+                                                                         "key":  "X-User-Role",
+                                                                         "value":  "{{agriRole}}"
+                                                                     }
+                                                                 ],
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8082/api/ms2/offers/{{offreId}}/publish",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ms2",
+                                                                               "offers",
+                                                                               "{{offreId}}",
+                                                                               "publish"
+                                                                           ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8082"
+                                                              },
+                                                      "description":  "Test direct sur MS2 : Authorization = No Auth ; l\u0027identité passe par X-User-Id={{agriUuid}} et X-User-Role={{agriRole}}.",
+                                                      "auth":  {
+                                                                   "type":  "noauth"
+                                                               }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "6.6 MS2 - Vérifier l\u0027offre sur la Marketplace (GET /api/ms2/marketplace/offers)",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Marketplace accessible : HTTP 200\u0027, function () {",
+                                                                                    "    pm.response.to.have.status(200);",
+                                                                                    "});",
+                                                                                    "const data = pm.response.json();",
+                                                                                    "pm.test(\u0027Offre publiée présente sur la Marketplace\u0027, function () {",
+                                                                                    "    pm.expect(data.content).to.be.an(\u0027array\u0027).that.is.not.empty;",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8082/api/ms2/marketplace/offers?agriculteurId={{agriUuid}}",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ms2",
+                                                                               "marketplace",
+                                                                               "offers"
+                                                                           ],
+                                                                  "query":  [
+                                                                                {
+                                                                                    "key":  "agriculteurId",
+                                                                                    "value":  "{{agriUuid}}"
+                                                                                }
+                                                                            ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8082"
+                                                              },
+                                                      "description":  "Test direct sur MS2 : Authorization = No Auth ; l\u0027identité passe par X-User-Id={{agriUuid}} et X-User-Role={{agriRole}}.",
+                                                      "auth":  {
+                                                                   "type":  "noauth"
+                                                               }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "6.7 MS1 - Désactiver l\u0027agriculteur (déclenche suspension MS2)",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Agriculteur désactivé : HTTP 200\u0027, function () {",
+                                                                                    "    pm.response.to.have.status(200);",
+                                                                                    "});",
+                                                                                    "pm.test(\u0027Statut INACTIVE\u0027, function () {",
+                                                                                    "    pm.expect(pm.response.json().status).to.eql(\u0027INACTIVE\u0027);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{ADMIN_TOKEN}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               },
+                                                      "method":  "PATCH",
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8083/api/ms1/users/{{agriH2Id}}/deactivate",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ms1",
+                                                                               "users",
+                                                                               "{{agriH2Id}}",
+                                                                               "deactivate"
+                                                                           ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8083"
+                                                              },
+                                                      "description":  "Désactive le profil H2 MS1 (agriH2Id). MS1 publie l\u0027événement de statut via RabbitMQ. Vérifier les logs MS1 et MS2 avant d\u0027exécuter 6.8."
+                                                  }
+                                  },
+                                  {
+                                      "name":  "6.8 MS2 - Vérifier que l\u0027offre est SUSPENDUE (GET /api/ms2/offers/{id})",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Offre consultée : HTTP 200\u0027, function () {",
+                                                                                    "    pm.response.to.have.status(200);",
+                                                                                    "});",
+                                                                                    "pm.test(\u0027Statut SUSPENDUE après désactivation\u0027, function () {",
+                                                                                    "    pm.expect(pm.response.json().statut).to.eql(\u0027SUSPENDUE\u0027);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8082/api/ms2/offers/{{offreId}}",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ms2",
+                                                                               "offers",
+                                                                               "{{offreId}}"
+                                                                           ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8082"
+                                                              },
+                                                      "description":  "Test direct sur MS2 : Authorization = No Auth ; l\u0027identité passe par X-User-Id={{agriUuid}} et X-User-Role={{agriRole}}. Important : après 6.7, attendre le log MS2 confirmant la consommation de AgriculteurStatusEvent avant d\u0027envoyer ce GET. La livraison RabbitMQ est asynchrone.",
+                                                      "auth":  {
+                                                                   "type":  "noauth"
+                                                               }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "6.9 MS1 - Réactiver l\u0027agriculteur (déclenche republication MS2)",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Agriculteur réactivé : HTTP 200\u0027, function () {",
+                                                                                    "    pm.response.to.have.status(200);",
+                                                                                    "});",
+                                                                                    "pm.test(\u0027Statut ACTIVE\u0027, function () {",
+                                                                                    "    pm.expect(pm.response.json().status).to.eql(\u0027ACTIVE\u0027);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{ADMIN_TOKEN}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               },
+                                                      "method":  "PATCH",
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8083/api/ms1/users/{{agriH2Id}}/activate",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ms1",
+                                                                               "users",
+                                                                               "{{agriH2Id}}",
+                                                                               "activate"
+                                                                           ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8083"
+                                                              },
+                                                      "description":  "Réactive le profil H2 MS1 (agriH2Id). MS1 publie l\u0027événement active=true via RabbitMQ. Vérifier les logs MS1 et MS2 avant d\u0027exécuter 6.10."
+                                                  }
+                                  },
+                                  {
+                                      "name":  "6.10 MS2 - Vérifier que l\u0027offre est republiée (PUBLIEE)",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Offre consultée : HTTP 200\u0027, function () {",
+                                                                                    "    pm.response.to.have.status(200);",
+                                                                                    "});",
+                                                                                    "pm.test(\u0027Statut PUBLIEE après réactivation\u0027, function () {",
+                                                                                    "    pm.expect(pm.response.json().statut).to.eql(\u0027PUBLIEE\u0027);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "url":  {
+                                                                  "raw":  "http://localhost:8082/api/ms2/offers/{{offreId}}",
+                                                                  "host":  [
+                                                                               "localhost"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ms2",
+                                                                               "offers",
+                                                                               "{{offreId}}"
+                                                                           ],
+                                                                  "protocol":  "http",
+                                                                  "port":  "8082"
+                                                              },
+                                                      "description":  "Test direct sur MS2 : Authorization = No Auth ; l\u0027identité passe par X-User-Id={{agriUuid}} et X-User-Role={{agriRole}}. Important : après 6.9, attendre le log MS2 confirmant la consommation de AgriculteurStatusEvent avant d\u0027envoyer ce GET. La republication est asynchrone.",
+                                                      "auth":  {
+                                                                   "type":  "noauth"
+                                                               }
+                                                  }
+                                  }
+                              ]
+                 }
+             ]
+}

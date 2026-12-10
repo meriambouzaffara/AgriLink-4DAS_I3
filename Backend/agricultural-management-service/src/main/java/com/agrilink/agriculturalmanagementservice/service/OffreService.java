@@ -34,4 +34,8 @@ public interface OffreService {
                                                     Pageable pageable);
 
     OffreReponseDTO consulterOffreMarketplaceParId(UUID id);
+
+    int suspendreOffresPublieesParAgriculteur(UUID agriculteurId);
+
+    int republierOffresSuspenduesParAgriculteur(UUID agriculteurId);
 }
