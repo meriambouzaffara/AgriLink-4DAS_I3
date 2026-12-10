@@ -1,0 +1,190 @@
+<app-quality-header
+  [pageTitle]="isEditMode() ? 'MODIFIER LA CERTIFICATION' : 'NOUVELLE CERTIFICATION'"
+  [currentPage]="isEditMode() ? 'Modifier certification #' + certificationId() : 'Nouvelle certification'"
+/>
+
+<main class="quality-page-body">
+  <div class="container">
+
+    <div class="quality-toolbar">
+      <div class="quality-toolbar-title">
+        <h2>
+          {{
+            isEditMode()
+              ? 'Modifier la certification #' + certificationId()
+              : 'Ajouter une certification agricole'
+          }}
+        </h2>
+        <p>Enregistrez le certificat officiel, sa période de validité et la récolte associée.</p>
+      </div>
+
+      <div class="quality-toolbar-actions">
+        <button type="button" class="btn-q-secondary" (click)="retour()">
+          <i class="fa fa-arrow-left"></i>
+          <span>Retour à la liste</span>
+        </button>
+      </div>
+    </div>
+
+    @if (initialLoading()) {
+      <div class="quality-card loading-state" role="status">
+        <i class="fa fa-spinner fa-spin"></i>
+        Chargement de la certification...
+      </div>
+    } @else {
+      @if (isEditMode() && !isEditable) {
+        <div class="q-alert q-alert-warning" role="alert">
+          <div class="q-alert-main">
+            <i class="fa fa-lock"></i>
+            <span>
+              Cette certification est au statut <strong>{{ statusLabel(currentStatut()) }}</strong> et ne peut plus être modifiée.
+            </span>
+          </div>
+        </div>
+      }
+
+      <form class="quality-card form-card" (ngSubmit)="submit()">
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="nomCertification">Nom de la certification *</label>
+            <input
+              id="nomCertification"
+              type="text"
+              name="nomCertification"
+              [(ngModel)]="nomCertification"
+              placeholder="Ex: Agriculture Biologique, GlobalG.A.P..."
+              [disabled]="!isEditable"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="numeroCertification">Numéro du certificat *</label>
+            <input
+              id="numeroCertification"
+              type="text"
+              name="numeroCertification"
+              [(ngModel)]="numeroCertification"
+              placeholder="Ex: CERT-BIO-2026-001"
+              [disabled]="!isEditable"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="dateDelivrance">Date de délivrance *</label>
+            <input
+              id="dateDelivrance"
+              type="date"
+              name="dateDelivrance"
+              [(ngModel)]="dateDelivrance"
+              [disabled]="!isEditable"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="dateExpiration">Date d'expiration *</label>
+            <input
+              id="dateExpiration"
+              type="date"
+              name="dateExpiration"
+              [(ngModel)]="dateExpiration"
+              [disabled]="!isEditable"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="recolteId">ID de la récolte (UUID) *</label>
+            <input
+              id="recolteId"
+              type="text"
+              name="recolteId"
+              [(ngModel)]="recolteId"
+              placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+              [disabled]="!isEditable"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="idResponsable">ID du responsable *</label>
+            <input
+              id="idResponsable"
+              type="number"
+              name="idResponsable"
+              [(ngModel)]="idResponsable"
+              min="1"
+              [disabled]="!isEditable"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="statut">Statut initial / actuel *</label>
+            <select
+              id="statut"
+              name="statut"
+              [(ngModel)]="statut"
+              [disabled]="!isEditable"
+              required
+            >
+              <option value="VALIDEE">Validée</option>
+              <option value="EXPIREE">Expirée</option>
+            </select>
+          </div>
+
+          <div class="form-group full-width">
+            <label for="documentCertificat">Document certificat (URL ou référence) *</label>
+            <input
+              id="documentCertificat"
+              type="text"
+              name="documentCertificat"
+              [(ngModel)]="documentCertificat"
+              placeholder="https://... ou référence du fichier certificat"
+              [disabled]="!isEditable"
+              required
+            />
+          </div>
+        </div>
+
+        @if (error()) {
+          <div class="q-alert q-alert-error form-alert" role="alert">
+            <div class="q-alert-main">
+              <i class="fa fa-exclamation-circle"></i>
+              <span>{{ error() }}</span>
+            </div>
+          </div>
+        }
+
+        @if (success()) {
+          <div class="q-alert q-alert-success form-alert" role="status">
+            <div class="q-alert-main">
+              <i class="fa fa-check-circle"></i>
+              <span>{{ success() }}</span>
+            </div>
+          </div>
+        }
+
+        <div class="form-actions">
+          <button type="button" class="btn-q-secondary" (click)="retour()">
+            Annuler
+          </button>
+
+          <button type="submit" class="btn-q-accent" [disabled]="loading() || !isEditable">
+            <i class="fa fa-check"></i>
+            <span>
+              {{
+                loading()
+                  ? (isEditMode() ? 'Enregistrement...' : 'Création...')
+                  : (isEditMode() ? 'Enregistrer les modifications' : 'Créer la certification')
+              }}
+            </span>
+          </button>
+        </div>
+      </form>
+    }
+
+  </div>
+</main>

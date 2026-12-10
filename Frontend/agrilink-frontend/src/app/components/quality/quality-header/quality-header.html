@@ -1,0 +1,81 @@
+<!-- ===== HERO BANNER MS6 ===== -->
+<section class="quality-hero">
+  <div class="quality-hero__overlay"></div>
+  <div class="container quality-hero__content">
+    <span class="quality-hero__subtitle">Traçabilité, Contrôles Sanitaires &amp; Labels Agricoles</span>
+    <h1 class="quality-hero__title">{{ pageTitle() }}</h1>
+    <div class="quality-hero__brush"></div>
+    <nav class="quality-hero__breadcrumb" aria-label="Fil d'Ariane">
+      <a routerLink="/">Accueil</a>
+      <span class="sep">→</span>
+      <a routerLink="/espace-qualite">Espace Qualité</a>
+      <span class="sep">→</span>
+      <span class="current">{{ currentPage() }}</span>
+    </nav>
+  </div>
+  <div class="grass-divider-wave"></div>
+</section>
+
+<!-- ===== NAVIGATION & ACTIONS MS6 ===== -->
+<div class="container quality-header-body">
+  <div class="quality-nav-bar">
+    <nav class="dashboard-tabs" aria-label="Navigation Qualité et Certification">
+      <a
+        routerLink="/espace-qualite"
+        routerLinkActive="active"
+        [routerLinkActiveOptions]="{ exact: true }"
+        class="tab-link"
+      >
+        <i class="fa fa-chart-pie"></i>
+        <span>Tableau de bord</span>
+      </a>
+
+      <a
+        routerLink="/espace-qualite/controles"
+        routerLinkActive="active"
+        class="tab-link"
+      >
+        <i class="fa fa-clipboard-check"></i>
+        <span>Contrôles qualité</span>
+        @if (controlsCount() !== null) {
+          <span class="tab-badge">{{ controlsCount() }}</span>
+        }
+      </a>
+
+      <a
+        routerLink="/espace-qualite/certifications"
+        routerLinkActive="active"
+        class="tab-link"
+      >
+        <i class="fa fa-award"></i>
+        <span>Certifications</span>
+        @if (certificationsCount() !== null) {
+          <span class="tab-badge">{{ certificationsCount() }}</span>
+        }
+      </a>
+
+      <a
+        routerLink="/espace-qualite/rapports"
+        routerLinkActive="active"
+        class="tab-link"
+      >
+        <i class="fa fa-file-pdf"></i>
+        <span>Rapports PDF</span>
+        @if (reportsCount() !== null) {
+          <span class="tab-badge">{{ reportsCount() }}</span>
+        }
+      </a>
+    </nav>
+
+    <div class="quality-quick-ctas">
+      <a routerLink="/espace-qualite/controles/nouveau" class="btn-header-primary">
+        <i class="fa fa-plus-circle"></i>
+        <span>Nouveau contrôle</span>
+      </a>
+      <a routerLink="/espace-qualite/certifications/nouvelle" class="btn-header-gold">
+        <i class="fa fa-certificate"></i>
+        <span>Nouvelle certification</span>
+      </a>
+    </div>
+  </div>
+</div>
