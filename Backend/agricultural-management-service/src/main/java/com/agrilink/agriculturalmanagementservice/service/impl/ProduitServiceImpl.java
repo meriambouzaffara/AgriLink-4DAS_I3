@@ -59,15 +59,13 @@ public class ProduitServiceImpl implements ProduitService {
         if (dto.categorie() == null) {
             throw new DonneesInvalidesException("La catégorie du produit est obligatoire");
         }
-
-        // Récupération de l'identifiant de l'agriculteur connecté (via MS1 OpenFeign)
-        UUID agriculteurId = securiteService.obtenirAgriculteurConnecteId();
-        if (dto.creeParAgriculteurId() != null) {
-            securiteService.validerAccesAgriculteur(dto.creeParAgriculteurId());
+        if (dto.creeParAgriculteurId() == null) {
+            throw new DonneesInvalidesException("L'identifiant de l'agriculteur créateur est obligatoire");
         }
 
+        securiteService.validerAccesAgriculteur(dto.creeParAgriculteurId());
+
         Produit produit = produitMapper.toEntity(dto);
-        produit.setCreeParAgriculteurId(agriculteurId);
 
         // Upload de l'image sur Cloudinary si fournie
         if (image != null && !image.isEmpty()) {

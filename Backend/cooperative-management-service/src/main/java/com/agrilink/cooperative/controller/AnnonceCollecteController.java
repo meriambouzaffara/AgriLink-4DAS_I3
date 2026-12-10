@@ -15,7 +15,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
@@ -49,81 +48,47 @@ public class AnnonceCollecteController {
     }
 
     @GetMapping
-    @Operation(summary = "List collection announcements", description = "Both filters are optional; newest announcements first.")
-    @ApiResponse(responseCode = "200", description = "List of collection announcements")
     public List<AnnonceCollecteResponse> getAllAnnonces(
-            @Parameter(description = "Filter by status") @RequestParam(required = false) StatutAnnonce statut,
-            @Parameter(description = "Filter by cooperative manager id") @RequestParam(required = false) Long responsableId) {
+            @RequestParam(required = false) StatutAnnonce statut,
+            @RequestParam(required = false) Long responsableId) {
         return annonceCollecteService.getAllAnnonces(statut, responsableId);
     }
 
     @GetMapping("/{id}")
-    @Operation(summary = "Get a collection announcement by id")
-    @ApiResponse(responseCode = "200", description = "Announcement found")
-    @ApiResponse(responseCode = "404", description = "Announcement not found",
-            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     public AnnonceCollecteResponse getAnnonceById(
-            @Parameter(description = "Announcement id", example = "1") @PathVariable Long id) {
+            @PathVariable Long id) {
         return annonceCollecteService.getAnnonceById(id);
     }
 
     @GetMapping("/{id}/propositions")
-    @Operation(summary = "List harvest propositions of an announcement")
-    @ApiResponse(responseCode = "200", description = "Propositions of the announcement")
-    @ApiResponse(responseCode = "404", description = "Announcement not found",
-            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     public List<PropositionRecolteResponse> findPropositions(
-            @Parameter(description = "Announcement id", example = "1") @PathVariable Long id) {
+            @PathVariable Long id) {
         annonceCollecteService.getAnnonceById(id);
         return propositionRecolteService.getAllPropositions(id, null, null);
     }
 
     @PutMapping("/{id}")
-    @Operation(summary = "Update a collection announcement")
-    @ApiResponse(responseCode = "200", description = "Announcement updated")
-    @ApiResponse(responseCode = "400", description = "Invalid input",
-            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
-    @ApiResponse(responseCode = "404", description = "Announcement not found",
-            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
-    @ApiResponse(responseCode = "409", description = "Announcement is closed or cancelled",
-            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     public AnnonceCollecteResponse updateAnnonce(
-            @Parameter(description = "Announcement id", example = "1") @PathVariable Long id,
+            @PathVariable Long id,
             @Valid @RequestBody AnnonceCollecteRequest request) {
         return annonceCollecteService.updateAnnonce(id, request);
     }
 
     @PatchMapping("/{id}/cloturer")
-    @Operation(summary = "Close a collection announcement")
-    @ApiResponse(responseCode = "200", description = "Announcement closed")
-    @ApiResponse(responseCode = "404", description = "Announcement not found",
-            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
-    @ApiResponse(responseCode = "409", description = "Cancelled announcement cannot be closed",
-            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     public AnnonceCollecteResponse cloturerAnnonce(
-            @Parameter(description = "Announcement id", example = "1") @PathVariable Long id) {
+            @PathVariable Long id) {
         return annonceCollecteService.cloturerAnnonce(id);
     }
 
     @PatchMapping("/{id}/annuler")
-    @Operation(summary = "Cancel a collection announcement")
-    @ApiResponse(responseCode = "200", description = "Announcement cancelled")
-    @ApiResponse(responseCode = "404", description = "Announcement not found",
-            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     public AnnonceCollecteResponse annulerAnnonce(
-            @Parameter(description = "Announcement id", example = "1") @PathVariable Long id) {
+            @PathVariable Long id) {
         return annonceCollecteService.annulerAnnonce(id);
     }
 
     @DeleteMapping("/{id}")
-    @Operation(summary = "Delete a collection announcement", description = "Refused (409) if the announcement already has propositions.")
-    @ApiResponse(responseCode = "204", description = "Announcement deleted")
-    @ApiResponse(responseCode = "404", description = "Announcement not found",
-            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
-    @ApiResponse(responseCode = "409", description = "Announcement still has propositions",
-            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     public ResponseEntity<Void> deleteAnnonce(
-            @Parameter(description = "Announcement id", example = "1") @PathVariable Long id) {
+            @PathVariable Long id) {
         annonceCollecteService.deleteAnnonce(id);
         return ResponseEntity.noContent().build();
     }

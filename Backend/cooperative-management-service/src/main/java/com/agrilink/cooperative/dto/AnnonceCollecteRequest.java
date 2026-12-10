@@ -38,7 +38,6 @@ public class AnnonceCollecteRequest {
     @FutureOrPresent(message = "La date limite ne peut pas etre passee")
     private LocalDate dateLimite;
 
-    @Schema(description = "Optional announcement description", example = "Appel a collecte aupres des producteurs")
     @Size(max = 1000, message = "La description ne doit pas depasser 1000 caracteres")
     private String description;
 }

@@ -10,6 +10,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
+import java.util.UUID;
 
 @Data
 @Builder
@@ -27,14 +28,13 @@ public class PropositionRecolteRequest {
 
     @Schema(description = "Harvest identifier", example = "301")
     @NotNull(message = "L'identifiant de la recolte est obligatoire")
-    private Long recolteId;
+    private UUID recolteId;
 
     @Schema(description = "Proposed harvest quantity", example = "40.00")
     @NotNull(message = "La quantite proposee est obligatoire")
     @DecimalMin(value = "0.01", message = "La quantite proposee doit etre superieure a 0")
     private BigDecimal quantiteProposee;
 
-    @Schema(description = "Optional farmer comment", example = "40 kg de bonne qualite")
     @Size(max = 1000, message = "Le commentaire ne doit pas depasser 1000 caracteres")
     private String commentaire;
 }

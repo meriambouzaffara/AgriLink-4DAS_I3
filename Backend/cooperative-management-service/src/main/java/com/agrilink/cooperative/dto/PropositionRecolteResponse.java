@@ -9,6 +9,7 @@ import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 @Data
 @Builder
@@ -20,30 +21,22 @@ public class PropositionRecolteResponse {
     @Schema(example = "1")
     private Long id;
 
-    @Schema(example = "1")
     private Long annonceId;
 
-    @Schema(example = "12")
     private Long agriculteurId;
 
-    @Schema(example = "301")
-    private Long recolteId;
+    private UUID recolteId;
 
-    @Schema(example = "40.00")
     private BigDecimal quantiteProposee;
 
-    @Schema(example = "40.00")
     private BigDecimal quantiteAcceptee;
 
-    @Schema(example = "40.00")
     private BigDecimal quantiteRecue;
 
     private LocalDateTime dateProposition;
     private LocalDateTime dateReception;
 
-    @Schema(example = "EN_ATTENTE")
     private StatutProposition statut;
 
-    @Schema(example = "40 kg de bonne qualite")
     private String commentaire;
 }

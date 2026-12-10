@@ -1,7 +1,6 @@
 
 package com.agrilink.usermanagementservice.service.imp;
 
-import com.agrilink.usermanagementservice.client.DeliveryClient;
 import com.agrilink.usermanagementservice.dto.request.AdminCreateUserRequest;
 import com.agrilink.usermanagementservice.dto.request.CreateProfileRequest;
 import com.agrilink.usermanagementservice.dto.request.PublicRegisterRequest;
@@ -15,8 +14,6 @@ import com.agrilink.usermanagementservice.entity.User;
 import com.agrilink.usermanagementservice.enumeration.UserRole;
 import com.agrilink.usermanagementservice.enumeration.UserStatus;
 
-import com.agrilink.usermanagementservice.exception.ActiveDeliveriesConflictException;
-import com.agrilink.usermanagementservice.exception.DeliveryServiceUnavailableException;
 import com.agrilink.usermanagementservice.exception.ForbiddenRoleException;
 import com.agrilink.usermanagementservice.exception.ProfileAlreadyExistsException;
 import com.agrilink.usermanagementservice.exception.UserNotFoundException;
@@ -26,7 +23,6 @@ import com.agrilink.usermanagementservice.mapper.UserMapper;
 import com.agrilink.usermanagementservice.repository.UserRepository;
 import com.agrilink.usermanagementservice.service.UserService;
 
-import feign.FeignException;
 import jakarta.persistence.criteria.Predicate;
 
 import org.slf4j.Logger;
@@ -46,7 +42,6 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 
 @Service
 @Transactional
@@ -71,17 +66,14 @@ public class UserServiceImpl implements UserService {
 
     private final UserRepository repository;
     private final KeycloakAdminService keycloakAdminService;
-    private final DeliveryClient deliveryClient;
 
     // Constructeur
     public UserServiceImpl(
             UserRepository repository,
-            KeycloakAdminService keycloakAdminService,
-            DeliveryClient deliveryClient
+            KeycloakAdminService keycloakAdminService
     ) {
         this.repository = repository;
         this.keycloakAdminService = keycloakAdminService;
-        this.deliveryClient = deliveryClient;
     }
 
     // ==========================================
@@ -518,16 +510,11 @@ public class UserServiceImpl implements UserService {
             );
         }
 
-        // 4. Si l'utilisateur est un TRANSPORTEUR, verifier via MS4 qu'il n'a pas de livraisons actives
-        if (user.getUserRole() == UserRole.TRANSPORTEUR) {
-            ensureNoActiveDeliveries(user.getKeycloakId());
-        }
-
-        // 5. Desactiver le compte dans Keycloak (en premier)
+        // 4. Desactiver le compte dans Keycloak (en premier)
         //    Si Keycloak echoue, H2 n'est pas modifie.
         keycloakAdminService.setUserEnabled(user.getKeycloakId(), false);
 
-        // 6. Mettre a jour le statut dans H2 apres le succes Keycloak
+        // 5. Mettre a jour le statut dans H2 apres le succes Keycloak
         try {
             user.deactivate();
             User saved = repository.saveAndFlush(user);
@@ -646,42 +633,8 @@ public class UserServiceImpl implements UserService {
     }
 
     // ==========================================
-    // METHODES PRIVEES
+    // METHODE PRIVEE
     // ==========================================
-
-    private void ensureNoActiveDeliveries(String keycloakId) {
-        UUID transporterId;
-        try {
-            transporterId = UUID.fromString(keycloakId);
-        } catch (IllegalArgumentException e) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Identifiant Keycloak du transporteur invalide : " + keycloakId,
-                    e
-            );
-        }
-
-        Long activeDeliveriesCount;
-        try {
-            activeDeliveriesCount = deliveryClient.countActiveDeliveriesByTransporter(transporterId);
-        } catch (FeignException e) {
-            log.warn("Echec de verification des livraisons actives dans MS4 pour transporterId={} (status={}) : {}",
-                    transporterId, e.status(), e.getMessage());
-            throw new DeliveryServiceUnavailableException(
-                    "Erreur de communication avec delivery-service pour le transporteur " + transporterId, e);
-        }
-
-        if (activeDeliveriesCount == null) {
-            throw new DeliveryServiceUnavailableException(
-                    "Reponse vide recue de delivery-service pour le transporteur " + transporterId);
-        }
-
-        if (activeDeliveriesCount > 0) {
-            throw new ActiveDeliveriesConflictException(
-                    "Impossible de desactiver le transporteur : il possede encore "
-                            + activeDeliveriesCount + " livraison(s) active(s).");
-        }
-    }
 
     private User findByKeycloakId(String keycloakId) {
 

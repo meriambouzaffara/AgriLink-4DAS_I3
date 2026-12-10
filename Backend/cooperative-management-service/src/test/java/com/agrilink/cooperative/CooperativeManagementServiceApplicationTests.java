@@ -12,6 +12,10 @@ import com.agrilink.cooperative.entity.StatutProposition;
 import com.agrilink.cooperative.exception.BusinessException;
 import com.agrilink.cooperative.exception.GlobalExceptionHandler;
 import com.agrilink.cooperative.exception.ResourceNotFoundException;
+import feign.Request;
+import feign.RetryableException;
+import feign.Request;
+import feign.codec.DecodeException;
 import com.agrilink.cooperative.service.AnnonceCollecteService;
 import com.agrilink.cooperative.service.BesoinClientService;
 import com.agrilink.cooperative.service.PropositionRecolteService;
@@ -26,6 +30,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doNothing;
@@ -40,6 +45,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 })
 @Import(GlobalExceptionHandler.class)
 class CooperativeManagementServiceApplicationTests {
+
+    private static final UUID PRODUCT_ID = UUID.fromString("018f3c2a-8f5b-7a13-8b12-9b1d8a7f0301");
+    private static final UUID HARVEST_ID = UUID.fromString("018f3c2a-8f5b-7a13-8b12-9b1d8a7f0302");
 
     @Autowired
     private MockMvc mvc;
@@ -62,7 +70,7 @@ class CooperativeManagementServiceApplicationTests {
         BesoinClientResponse response = BesoinClientResponse.builder()
                 .id(1L)
                 .clientId(101L)
-                .productId(202L)
+                .productId(PRODUCT_ID)
                 .quantiteDemandee(new BigDecimal("100.00"))
                 .dateSouhaitee(LocalDate.now().plusDays(10))
                 .statut(StatutBesoin.EN_ATTENTE)
@@ -72,8 +80,8 @@ class CooperativeManagementServiceApplicationTests {
         when(besoinClientService.getBesoinById(1L)).thenReturn(response);
 
         mvc.perform(post("/api/ms5/besoins").contentType(MediaType.APPLICATION_JSON).content("""
-                        {"clientId":101,"productId":202,"quantiteDemandee":100.0,"dateSouhaitee":"%s","description":"Besoin"}
-                        """.formatted(futureDate(10))))
+                        {"clientId":101,"productId":"%s","quantiteDemandee":100.0,"dateSouhaitee":"%s","description":"Besoin"}
+                        """.formatted(PRODUCT_ID, futureDate(10))))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", "http://localhost/api/ms5/besoins/1"))
                 .andExpect(jsonPath("$.id").value(1))
@@ -100,7 +108,7 @@ class CooperativeManagementServiceApplicationTests {
                 .id(10L)
                 .annonceId(1L)
                 .agriculteurId(12L)
-                .recolteId(301L)
+                .recolteId(HARVEST_ID)
                 .quantiteProposee(new BigDecimal("40.00"))
                 .statut(StatutProposition.EN_ATTENTE)
                 .build();
@@ -111,8 +119,8 @@ class CooperativeManagementServiceApplicationTests {
         doNothing().when(annonceCollecteService).deleteAnnonce(1L);
 
         mvc.perform(post("/api/ms5/annonces-collecte/1/propositions").contentType(MediaType.APPLICATION_JSON).content("""
-                        {"agriculteurId":12,"recolteId":301,"quantiteProposee":40.0,"commentaire":"Bonne qualite"}
-                        """))
+                        {"agriculteurId":12,"recolteId":"%s","quantiteProposee":40.0,"commentaire":"Bonne qualite"}
+                        """.formatted(HARVEST_ID)))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", "http://localhost/api/ms5/propositions/10"))
                 .andExpect(jsonPath("$.statut").value("EN_ATTENTE"));
@@ -152,5 +160,29 @@ class CooperativeManagementServiceApplicationTests {
                         """.formatted(futureDate(5))))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.title").value("Conflict"));
+
+        when(besoinClientService.createBesoin(any()))
+                .thenThrow(new RetryableException(
+                        503,
+                        "MS2 indisponible",
+                        Request.HttpMethod.GET,
+                        (java.util.Date) null,
+                        Request.create(Request.HttpMethod.GET, "/api/ms2/products/" + PRODUCT_ID,
+                                java.util.Map.of(), null, java.nio.charset.StandardCharsets.UTF_8, null)));
+        mvc.perform(post("/api/ms5/besoins").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"clientId":101,"productId":"%s","quantiteDemandee":100.0,"dateSouhaitee":"%s"}
+                        """.formatted(PRODUCT_ID, futureDate(10))))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.title").value("Service Unavailable"));
+
+        Request dummyReq = Request.create(Request.HttpMethod.GET, "/api/ms2/products/" + PRODUCT_ID,
+                java.util.Map.of(), null, java.nio.charset.StandardCharsets.UTF_8, null);
+        org.mockito.Mockito.doThrow(new DecodeException(502, "JSON invalide", dummyReq))
+                .when(besoinClientService).createBesoin(any());
+        mvc.perform(post("/api/ms5/besoins").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"clientId":101,"productId":"%s","quantiteDemandee":100.0,"dateSouhaitee":"%s"}
+                        """.formatted(PRODUCT_ID, futureDate(10))))
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.title").value("Bad Gateway"));
     }
 }

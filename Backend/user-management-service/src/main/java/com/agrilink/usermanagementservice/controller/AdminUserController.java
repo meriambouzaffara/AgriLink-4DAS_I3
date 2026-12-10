@@ -141,8 +141,6 @@ public class AdminUserController {
     @Operation(
             summary = "Desactiver un profil utilisateur",
             description = "Desactive le profil utilisateur dans H2 et le compte correspondant dans Keycloak. "
-                    + "Si l'utilisateur est un TRANSPORTEUR, verifie via MS4 (delivery-service) qu'il ne "
-                    + "possede aucune livraison active (ASSIGNED, PICKED_UP, IN_TRANSIT) avant la desactivation. "
                     + "Retourne une erreur 400 si le profil est deja inactif. "
                     + "L'ADMIN ne peut pas desactiver son propre compte. "
                     + "Necessite le role ADMIN.",
@@ -158,11 +156,7 @@ public class AdminUserController {
                     content = @Content(schema = @Schema(hidden = true))),
             @ApiResponse(responseCode = "404", description = "Utilisateur introuvable",
                     content = @Content(schema = @Schema(hidden = true))),
-            @ApiResponse(responseCode = "409", description = "Transporteur ayant des livraisons actives",
-                    content = @Content(schema = @Schema(hidden = true))),
             @ApiResponse(responseCode = "502", description = "Echec de synchronisation avec Keycloak",
-                    content = @Content(schema = @Schema(hidden = true))),
-            @ApiResponse(responseCode = "503", description = "Service de livraison (MS4) indisponible",
                     content = @Content(schema = @Schema(hidden = true)))
     })
     @PatchMapping("/{id}/deactivate")

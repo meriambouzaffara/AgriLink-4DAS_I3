@@ -6,6 +6,9 @@ import com.agrilink.agriculturalmanagementservice.enums.StatutRecolte;
 
 import java.util.List;
 import java.util.UUID;
+import com.agrilink.agriculturalmanagementservice.dto.ReservationQuantiteRequest;
+import com.agrilink.agriculturalmanagementservice.dto.ReservationQuantiteResponse;
+import com.agrilink.agriculturalmanagementservice.dto.event.QuantiteRecolteRecueEvent;
 
 public interface RecolteService {
 
@@ -17,11 +20,13 @@ public interface RecolteService {
 
     List<RecolteReponseDTO> consulterRecoltesParAgriculteur(UUID agriculteurId);
 
-    List<RecolteReponseDTO> consulterMesRecoltes();
-
     List<RecolteReponseDTO> consulterRecoltesParProduit(UUID produitId);
 
     RecolteReponseDTO modifierRecolte(UUID id, RecolteCreationDTO dto);
 
     RecolteReponseDTO modifierStatutRecolte(UUID id, StatutRecolte statut);
+
+    ReservationQuantiteResponse reserverQuantite(UUID id, ReservationQuantiteRequest request);
+
+    void enregistrerQuantiteRecue(QuantiteRecolteRecueEvent event);
 }

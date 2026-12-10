@@ -1,5 +1,8 @@
 package com.agrilink.cooperative.exception;
 
+import feign.FeignException;
+import feign.RetryableException;
+import feign.codec.DecodeException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -9,6 +12,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -20,6 +24,16 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ResourceNotFoundException.class)
     public ProblemDetail handleResourceNotFound(ResourceNotFoundException ex) {
         return problem(HttpStatus.NOT_FOUND, "Resource not found", ex.getMessage());
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ProblemDetail handleNoResourceFound(NoResourceFoundException ex) {
+        return problem(HttpStatus.NOT_FOUND, "Endpoint not found", ex.getMessage());
+    }
+
+    @ExceptionHandler(FeignException.NotFound.class)
+    public ProblemDetail handleFeignNotFound(FeignException.NotFound ex) {
+        return problem(HttpStatus.NOT_FOUND, "Remote resource not found", ex.getMessage());
     }
 
     @ExceptionHandler(DuplicateResourceException.class)
@@ -35,6 +49,20 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ProblemDetail handleIntegrity(DataIntegrityViolationException ex) {
         return problem(HttpStatus.CONFLICT, "Conflict", "The operation violates a database constraint");
+    }
+
+    @ExceptionHandler(DecodeException.class)
+    public ProblemDetail handleDecodeException(DecodeException ex) {
+        return problem(HttpStatus.BAD_GATEWAY, "Bad Gateway",
+                "Reponse JSON invalide ou illisible provenant d'un microservice distant.");
+    }
+
+    @ExceptionHandler({
+            RetryableException.class,
+            FeignException.ServiceUnavailable.class
+    })
+    public ProblemDetail handleServiceUnavailable(Exception ex) {
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, "Service Unavailable", ex.getMessage());
     }
 
     @ExceptionHandler({IllegalStateException.class, IllegalArgumentException.class})

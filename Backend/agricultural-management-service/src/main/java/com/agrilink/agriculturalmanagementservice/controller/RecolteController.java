@@ -3,6 +3,8 @@ package com.agrilink.agriculturalmanagementservice.controller;
 import com.agrilink.agriculturalmanagementservice.dto.RecolteCreationDTO;
 import com.agrilink.agriculturalmanagementservice.dto.RecolteReponseDTO;
 import com.agrilink.agriculturalmanagementservice.dto.RecolteStatutModificationDTO;
+import com.agrilink.agriculturalmanagementservice.dto.ReservationQuantiteRequest;
+import com.agrilink.agriculturalmanagementservice.dto.ReservationQuantiteResponse;
 import com.agrilink.agriculturalmanagementservice.enums.StatutRecolte;
 import com.agrilink.agriculturalmanagementservice.exception.DonneesInvalidesException;
 import com.agrilink.agriculturalmanagementservice.service.RecolteService;
@@ -34,12 +36,6 @@ public class RecolteController {
     public ResponseEntity<RecolteReponseDTO> consulterRecolteParId(@PathVariable UUID id) {
         RecolteReponseDTO recolte = recolteService.consulterRecolteParId(id);
         return ResponseEntity.ok(recolte);
-    }
-
-    @GetMapping("/recoltes/me")
-    public ResponseEntity<List<RecolteReponseDTO>> consulterMesRecoltes() {
-        List<RecolteReponseDTO> recoltes = recolteService.consulterMesRecoltes();
-        return ResponseEntity.ok(recoltes);
     }
 
     @GetMapping("/recoltes/agriculteur/{agriculteurId}")
@@ -103,5 +99,12 @@ public class RecolteController {
 
         RecolteReponseDTO recolteModifiee = recolteService.modifierStatutRecolte(id, statutFinal);
         return ResponseEntity.ok(recolteModifiee);
+    }
+
+    @PostMapping("/recoltes/{id}/reserver")
+    public ResponseEntity<ReservationQuantiteResponse> reserverQuantite(
+            @PathVariable UUID id,
+            @Valid @RequestBody ReservationQuantiteRequest request) {
+        return ResponseEntity.ok(recolteService.reserverQuantite(id, request));
     }
 }
