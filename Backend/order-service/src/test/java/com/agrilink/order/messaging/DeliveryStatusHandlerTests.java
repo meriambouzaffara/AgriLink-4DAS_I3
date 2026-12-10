@@ -24,8 +24,9 @@ class DeliveryStatusHandlerTests {
     void setUp() {
         order = new Order();
         order.setId(125L);
+        order.initializeExternalOrderId();
         order.setStatut(OrderStatus.CONFIRMED);
-        when(orders.findByIdForUpdate(125L)).thenReturn(Optional.of(order));
+        when(orders.findByExternalOrderIdForUpdate(order.getExternalOrderId())).thenReturn(Optional.of(order));
     }
 
     @Test
@@ -62,6 +63,14 @@ class DeliveryStatusHandlerTests {
     }
 
     @Test
+    void initialFailedEventBindsDeliveryWithoutChangingStatus() {
+        handler.apply(event("FAILED"));
+        assertEquals(DELIVERY_ID, order.getDeliveryId());
+        assertEquals(OrderStatus.CONFIRMED, order.getStatut());
+        verify(orders, times(1)).saveAndFlush(order);
+    }
+
+    @Test
     void pendingCancelledAndDeliveredOrdersAreTerminalForDeliveryUpdates() {
         for (OrderStatus state : new OrderStatus[]{OrderStatus.PENDING, OrderStatus.CANCELLED, OrderStatus.DELIVERED}) {
             order.setStatut(state);
@@ -76,7 +85,7 @@ class DeliveryStatusHandlerTests {
         order.setDeliveryId(UUID.randomUUID());
         handler.apply(event("DELIVERED"));
         assertEquals(OrderStatus.CONFIRMED, order.getStatut());
-        when(orders.findByIdForUpdate(125L)).thenReturn(Optional.empty());
+        when(orders.findByExternalOrderIdForUpdate(order.getExternalOrderId())).thenReturn(Optional.empty());
         handler.apply(event("DELIVERED"));
         verify(orders, never()).saveAndFlush(any());
     }
@@ -85,13 +94,13 @@ class DeliveryStatusHandlerTests {
     void malformedEventsAreDiscardedWithoutDatabaseAccess() {
         DeliveryStatusChangedEvent valid = event("ASSIGNED");
         handler.apply(null);
-        handler.apply(new DeliveryStatusChangedEvent(null, valid.eventType(), DELIVERY_ID, 125L, "ASSIGNED", valid.occurredAt()));
-        handler.apply(new DeliveryStatusChangedEvent(valid.eventId(), "WRONG", DELIVERY_ID, 125L, "ASSIGNED", valid.occurredAt()));
-        handler.apply(new DeliveryStatusChangedEvent(valid.eventId(), valid.eventType(), null, 125L, "ASSIGNED", valid.occurredAt()));
-        handler.apply(new DeliveryStatusChangedEvent(valid.eventId(), valid.eventType(), DELIVERY_ID, 0L, "ASSIGNED", valid.occurredAt()));
+        handler.apply(new DeliveryStatusChangedEvent(null, valid.eventType(), DELIVERY_ID, order.getExternalOrderId(), "ASSIGNED", valid.occurredAt()));
+        handler.apply(new DeliveryStatusChangedEvent(valid.eventId(), "WRONG", DELIVERY_ID, order.getExternalOrderId(), "ASSIGNED", valid.occurredAt()));
+        handler.apply(new DeliveryStatusChangedEvent(valid.eventId(), valid.eventType(), null, order.getExternalOrderId(), "ASSIGNED", valid.occurredAt()));
+        handler.apply(new DeliveryStatusChangedEvent(valid.eventId(), valid.eventType(), DELIVERY_ID, null, "ASSIGNED", valid.occurredAt()));
         handler.apply(event("UNKNOWN"));
-        handler.apply(new DeliveryStatusChangedEvent(valid.eventId(), valid.eventType(), DELIVERY_ID, 125L, "ASSIGNED", null));
-        handler.apply(new DeliveryStatusChangedEvent(valid.eventId(), valid.eventType(), DELIVERY_ID, 125L, "ASSIGNED",
+        handler.apply(new DeliveryStatusChangedEvent(valid.eventId(), valid.eventType(), DELIVERY_ID, order.getExternalOrderId(), "ASSIGNED", null));
+        handler.apply(new DeliveryStatusChangedEvent(valid.eventId(), valid.eventType(), DELIVERY_ID, order.getExternalOrderId(), "ASSIGNED",
                 OffsetDateTime.parse("2026-12-09T21:30:00+01:00")));
         verifyNoInteractions(orders);
     }
@@ -104,7 +113,7 @@ class DeliveryStatusHandlerTests {
         String json = new String(message.getBody(), java.nio.charset.StandardCharsets.UTF_8);
         assertTrue(json.contains("\"eventType\":\"DELIVERY_STATUS_CHANGED\""));
         assertTrue(json.contains("\"deliveryId\":\"550e8400-e29b-41d4-a716-446655440000\""));
-        assertTrue(json.contains("\"orderId\":125"));
+        assertTrue(json.contains("\"orderId\":\"" + order.getExternalOrderId() + "\""));
         assertTrue(json.contains("2026-12-09T20:30:00Z"));
         message.getMessageProperties().getHeaders().put("__TypeId__", "com.ms4.delivery.events.DeliveryStatusChanged");
         message.getMessageProperties().setInferredArgumentType(DeliveryStatusChangedEvent.class);
@@ -113,6 +122,6 @@ class DeliveryStatusHandlerTests {
 
     private DeliveryStatusChangedEvent event(String status) {
         return new DeliveryStatusChangedEvent(UUID.randomUUID(), DeliveryStatusChangedEvent.TYPE,
-                DELIVERY_ID, 125L, status, OffsetDateTime.of(2026, 12, 9, 20, 30, 0, 0, ZoneOffset.UTC));
+                DELIVERY_ID, order.getExternalOrderId(), status, OffsetDateTime.of(2026, 12, 9, 20, 30, 0, 0, ZoneOffset.UTC));
     }
 }

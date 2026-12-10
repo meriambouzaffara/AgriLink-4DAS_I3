@@ -24,6 +24,8 @@ public class OrderConfirmedPublisher {
 
     public void scheduleAfterCommit(OrderConfirmedEvent event) {
         if (!enabled) return;
+        if (event == null || event.syntheticDemo() || event.orderId() == null || event.customerId() == null)
+            throw new IllegalArgumentException("Only real orders with verified external UUIDs use the business route");
         if (!TransactionSynchronizationManager.isSynchronizationActive()
                 || !TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new IllegalStateException("Order event publication requires an active transaction");

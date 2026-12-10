@@ -13,8 +13,8 @@ import java.util.UUID;
 public record OrderConfirmedEvent(
         UUID eventId,
         String eventType,
-        Long orderId,
-        Long customerId,
+        UUID orderId,
+        UUID customerId,
         String deliveryAddress,
         BigDecimal totalAmount,
         OffsetDateTime confirmedAt,
@@ -27,19 +27,23 @@ public record OrderConfirmedEvent(
     }
 
     public static OrderConfirmedEvent from(Order order) {
-        if (order.getStatut() != OrderStatus.CONFIRMED || order.getId() == null) {
+        if (order.getStatut() != OrderStatus.CONFIRMED || order.getId() == null
+                || order.getExternalOrderId() == null || order.getExternalCustomerId() == null
+                || order.getDeliveryAddress() == null || order.getDeliveryAddress().isBlank()
+                || order.getDeliveryAddress().length() > 255
+                || order.getDeliveryAddress().chars().anyMatch(Character::isISOControl)) {
             throw new IllegalArgumentException("Only a persisted confirmed order can produce an event");
         }
         List<OrderLine> lines = order.getLignes().stream()
                 .map(item -> new OrderLine(item.getProduitId(), item.getQuantite(), item.getPrixUnitaire()))
                 .toList();
-        return new OrderConfirmedEvent(UUID.randomUUID(), TYPE, order.getId(), order.getClientId(),
+        return new OrderConfirmedEvent(UUID.randomUUID(), TYPE, order.getExternalOrderId(), order.getExternalCustomerId(),
                 order.getDeliveryAddress(),
                 order.getMontantTotal(), OffsetDateTime.now(ZoneOffset.UTC), lines, false);
     }
 
     public static OrderConfirmedEvent demoSample() {
-        return new OrderConfirmedEvent(UUID.randomUUID(), TYPE, 9_000_000_001L, 9_000_000_002L,
+        return new OrderConfirmedEvent(UUID.randomUUID(), TYPE, UUID.randomUUID(), UUID.randomUUID(),
                 "Fictional demo address, Tunis",
                 new BigDecimal("5.000"), OffsetDateTime.now(ZoneOffset.UTC),
                 List.of(new OrderLine(101L, BigDecimal.ONE, new BigDecimal("5.000"))), true);

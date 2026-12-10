@@ -46,7 +46,7 @@ class OrderControllerMvcTests {
 
     @Test
     void createsOrderWithLocationAndSerializesDto() throws Exception {
-        when(orders.createOrder(eq(12L), any())).thenReturn(response(OrderStatus.PENDING));
+        when(orders.createOrder(eq(12L), isNull(), any())).thenReturn(response(OrderStatus.PENDING));
         mvc.perform(post("/api/orders").header("X-Customer-Id", "12").contentType(MediaType.APPLICATION_JSON).content(VALID))
                 .andExpect(status().isCreated()).andExpect(header().string("Location", "http://localhost/api/orders/42"))
                 .andExpect(jsonPath("$.id").value(42)).andExpect(jsonPath("$.clientId").value(12))
@@ -107,13 +107,13 @@ class OrderControllerMvcTests {
 
     @Test
     void confirmsCancelsAndMapsBusinessConflicts() throws Exception {
-        when(orders.confirmOrder(42L, 12L)).thenReturn(response(OrderStatus.CONFIRMED));
+        when(orders.confirmOrder(42L, 12L, null)).thenReturn(response(OrderStatus.CONFIRMED));
         when(orders.cancelOrder(42L, 12L)).thenReturn(response(OrderStatus.CANCELLED));
         mvc.perform(patch("/api/orders/42/confirm").header("X-Customer-Id", "12"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.statut").value("CONFIRMED"));
         mvc.perform(patch("/api/orders/42/cancel").header("X-Customer-Id", "12"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.statut").value("CANCELLED"));
-        when(orders.confirmOrder(43L, 12L)).thenThrow(new BusinessException("Insufficient stock"));
+        when(orders.confirmOrder(43L, 12L, null)).thenThrow(new BusinessException("Insufficient stock"));
         mvc.perform(patch("/api/orders/43/confirm").header("X-Customer-Id", "12"))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.message").value("Insufficient stock"));
         when(orders.cancelOrder(43L, 12L)).thenThrow(new BusinessException("Order can no longer be cancelled"));

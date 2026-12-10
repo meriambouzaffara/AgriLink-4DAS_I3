@@ -62,7 +62,7 @@ class DeliveryStatusConcurrencyTests {
             var delivery = executor.submit(() -> {
                 deliveryStarted.countDown();
                 handler.apply(new DeliveryStatusChangedEvent(UUID.randomUUID(), DeliveryStatusChangedEvent.TYPE,
-                        UUID.randomUUID(), id, "DELIVERED", OffsetDateTime.now(ZoneOffset.UTC)));
+                        UUID.randomUUID(), order.getExternalOrderId(), "DELIVERED", OffsetDateTime.now(ZoneOffset.UTC)));
             });
             assertTrue(deliveryStarted.await(5, TimeUnit.SECONDS));
             release.countDown();

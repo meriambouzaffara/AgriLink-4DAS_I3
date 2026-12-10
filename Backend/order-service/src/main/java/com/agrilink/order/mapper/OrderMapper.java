@@ -17,7 +17,8 @@ public class OrderMapper {
                 order.getDateCommande(),
                 order.getMontantTotal(),
                 order.getStatut(),
-                order.getLignes().stream().map(this::toResponse).toList()
+                order.getLignes().stream().map(this::toResponse).toList(),
+                order.getExternalOrderId()
         );
     }
 

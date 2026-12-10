@@ -12,6 +12,7 @@ import com.agrilink.order.entity.OrderStatus;
 import com.agrilink.order.exception.BusinessException;
 import com.agrilink.order.exception.InvalidOrderException;
 import com.agrilink.order.exception.ResourceNotFoundException;
+import com.agrilink.order.exception.UnauthorizedException;
 import com.agrilink.order.mapper.OrderMapper;
 import com.agrilink.order.messaging.OrderConfirmedEvent;
 import com.agrilink.order.messaging.OrderConfirmedPublisher;
@@ -28,6 +29,7 @@ import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 @Service
 public class OrderServiceImpl implements OrderService {
@@ -49,7 +51,7 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     @Transactional
-    public OrderResponse createOrder(Long customerId, OrderRequest request) {
+    public OrderResponse createOrder(Long customerId, UUID externalCustomerId, OrderRequest request) {
         requireId(customerId, "Customer ID");
         if (request == null || request.lignes() == null || request.lignes().isEmpty())
             throw new InvalidOrderException("Order must contain at least one line");
@@ -77,8 +79,11 @@ public class OrderServiceImpl implements OrderService {
         }
 
         Order order = new Order();
+        order.initializeExternalOrderId();
         order.setClientId(customerId);
         order.setDeliveryAddress(normalizeAddress(request.deliveryAddress()));
+        if (events.isEnabled()) requireDeliveryAddress(order.getDeliveryAddress());
+        order.setExternalCustomerId(externalCustomerId);
         order.setDateCommande(LocalDateTime.now());
         order.setStatut(OrderStatus.PENDING);
         BigDecimal total = BigDecimal.ZERO.setScale(SCALE);
@@ -119,13 +124,23 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     @Transactional
-    public OrderResponse confirmOrder(Long orderId, Long customerId) {
+    public OrderResponse confirmOrder(Long orderId, Long customerId, UUID externalCustomerId) {
         Order order = lockedOrder(orderId, customerId);
         if (order.getStatut() == OrderStatus.CONFIRMED) return mapper.toResponse(order);
         if (order.getStatut() != OrderStatus.PENDING)
             throw new BusinessException("Only a pending order can be confirmed");
-        if (events.isEnabled() && (order.getDeliveryAddress() == null || order.getDeliveryAddress().isBlank()))
-            throw new InvalidOrderException("Delivery address is required for RabbitMQ confirmation");
+        if (events.isEnabled()) {
+            if (order.getExternalOrderId() == null)
+                throw new InvalidOrderException("External order ID is required for RabbitMQ confirmation");
+            if (externalCustomerId == null)
+                throw new UnauthorizedException("A valid MS1 Keycloak UUID is required for delivery integration");
+            requireDeliveryAddress(order.getDeliveryAddress());
+        }
+        if (externalCustomerId != null && order.getExternalCustomerId() != null
+                && !externalCustomerId.equals(order.getExternalCustomerId()))
+            throw new UnauthorizedException("Customer identity does not match the order's external customer ID");
+        if (order.getExternalCustomerId() == null && externalCustomerId != null)
+            order.setExternalCustomerId(externalCustomerId);
         List<StockItem> items = stockItems(order);
         products.reserveStock(orderId, items);
         onRollback(() -> products.releaseStock(orderId));
@@ -133,7 +148,7 @@ public class OrderServiceImpl implements OrderService {
             order.setStatut(OrderStatus.CONFIRMED);
             Order saved = orders.saveAndFlush(order);
             OrderResponse response = mapper.toResponse(saved);
-            events.scheduleAfterCommit(OrderConfirmedEvent.from(saved));
+            if (events.isEnabled()) events.scheduleAfterCommit(OrderConfirmedEvent.from(saved));
             return response;
         } catch (RuntimeException failure) {
             order.setStatut(OrderStatus.PENDING);
@@ -225,6 +240,12 @@ public class OrderServiceImpl implements OrderService {
         if (normalized.isEmpty() || normalized.length() > 500 || normalized.chars().anyMatch(Character::isISOControl))
             throw new InvalidOrderException("Delivery address must contain 1 to 500 printable characters");
         return normalized;
+    }
+
+    private void requireDeliveryAddress(String address) {
+        if (address == null || address.isBlank() || address.length() > 255
+                || address.chars().anyMatch(Character::isISOControl))
+            throw new InvalidOrderException("Delivery integration requires an address of 1 to 255 characters");
     }
 
     private BigDecimal checkedQuantity(BigDecimal quantity) {

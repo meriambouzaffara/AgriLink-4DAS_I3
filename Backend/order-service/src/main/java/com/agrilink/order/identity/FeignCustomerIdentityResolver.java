@@ -10,6 +10,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 
+import java.util.UUID;
 import java.util.regex.Pattern;
 
 @Component
@@ -49,6 +50,16 @@ public class FeignCustomerIdentityResolver implements CustomerIdentityResolver {
                 || !"CLIENT".equals(profile.userRole()) || !"ACTIVE".equals(profile.status())) {
             throw new UnauthorizedException("An active customer profile is required");
         }
-        return new CustomerIdentity(profile.id(), profile.address());
+        return new CustomerIdentity(profile.id(), profile.address(), parseKeycloakId(profile.keycloakId()));
+    }
+
+    private UUID parseKeycloakId(String keycloakId) {
+        if (keycloakId == null || keycloakId.isBlank()) return null;
+        try {
+            UUID parsed = UUID.fromString(keycloakId);
+            return parsed.toString().equalsIgnoreCase(keycloakId) ? parsed : null;
+        } catch (IllegalArgumentException exception) {
+            return null;
+        }
     }
 }

@@ -20,13 +20,16 @@ import org.mockito.ArgumentCaptor;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
 
 class FeignCustomerIdentityResolverTests {
     private static final String TOKEN = "Bearer valid.jwt.token";
+    private static final UUID CUSTOMER_UUID = UUID.fromString("b92eaa21-f963-4934-923d-80d35f861234");
 
     private UserManagementClient users;
     private FeignCustomerIdentityResolver resolver;
@@ -58,12 +61,51 @@ class FeignCustomerIdentityResolverTests {
     }
 
     @Test
+    void validatesKeycloakUuidFromAuthenticatedMs1Profile() {
+        request.addHeader("Authorization", TOKEN);
+        when(users.getConnectedUser(TOKEN)).thenReturn(new UserMS1ResponseDTO(12L,
+                CUSTOMER_UUID.toString(), "CLIENT", "ACTIVE", "Tunis, Tunisia"));
+        assertEquals(CUSTOMER_UUID, resolver.currentCustomer(request).externalCustomerId());
+        assertEquals(12L, resolver.currentCustomer(request).id());
+    }
+
+    @Test
+    void missingOrMalformedKeycloakIdCannotBecomeExternalCustomerId() {
+        request.addHeader("Authorization", TOKEN);
+        when(users.getConnectedUser(TOKEN)).thenReturn(new UserMS1ResponseDTO(12L,
+                null, "CLIENT", "ACTIVE", "Tunis"));
+        assertNull(resolver.currentCustomer(request).externalCustomerId());
+        when(users.getConnectedUser(TOKEN)).thenReturn(new UserMS1ResponseDTO(12L,
+                "not-a-uuid", "CLIENT", "ACTIVE", "Tunis"));
+        assertNull(resolver.currentCustomer(request).externalCustomerId());
+    }
+
+    @Test
+    void controllerForwardsOnlyMs1VerifiedCustomerUuid() {
+        request.addHeader("Authorization", TOKEN);
+        request.setRequestURI("/api/orders");
+        when(users.getConnectedUser(TOKEN)).thenReturn(new UserMS1ResponseDTO(12L,
+                CUSTOMER_UUID.toString(), "CLIENT", "ACTIVE", "Tunis"));
+        OrderService orders = mock(OrderService.class);
+        when(orders.createOrder(eq(12L), eq(CUSTOMER_UUID), any())).thenReturn(new OrderResponse(
+                125L, 12L, null, BigDecimal.ZERO, null, List.of()));
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+        try {
+            new OrderController(orders, resolver).create(new OrderRequest(List.of(
+                    new OrderItemRequest(101L, BigDecimal.ONE))), request);
+        } finally {
+            RequestContextHolder.resetRequestAttributes();
+        }
+        verify(orders).createOrder(eq(12L), eq(CUSTOMER_UUID), any());
+    }
+
+    @Test
     void orderCreationUsesMs1AddressWhenRequestOmitsIt() {
         request.addHeader("Authorization", TOKEN);
         request.setRequestURI("/api/orders");
         when(users.getConnectedUser(TOKEN)).thenReturn(new UserMS1ResponseDTO(12L, "CLIENT", "ACTIVE", "Tunis, Tunisia"));
         OrderService orders = mock(OrderService.class);
-        when(orders.createOrder(eq(12L), any())).thenReturn(new OrderResponse(125L, 12L, null,
+        when(orders.createOrder(eq(12L), isNull(), any())).thenReturn(new OrderResponse(125L, 12L, null,
                 BigDecimal.ZERO, null, List.of()));
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
         try {
@@ -73,7 +115,7 @@ class FeignCustomerIdentityResolverTests {
             RequestContextHolder.resetRequestAttributes();
         }
         ArgumentCaptor<OrderRequest> captured = ArgumentCaptor.forClass(OrderRequest.class);
-        verify(orders).createOrder(eq(12L), captured.capture());
+        verify(orders).createOrder(eq(12L), isNull(), captured.capture());
         assertEquals("Tunis, Tunisia", captured.getValue().deliveryAddress());
         verify(users, times(1)).getConnectedUser(TOKEN);
     }

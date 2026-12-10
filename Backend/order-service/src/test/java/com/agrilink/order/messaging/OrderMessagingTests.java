@@ -17,12 +17,15 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.math.BigDecimal;
 import java.time.ZoneOffset;
 import java.nio.charset.StandardCharsets;
+import java.util.UUID;
 import org.mockito.ArgumentCaptor;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class OrderMessagingTests {
+    private static final UUID EXTERNAL_ORDER_ID = UUID.fromString("7f72392a-92b4-43ef-b928-8311576b1001");
+    private static final UUID EXTERNAL_CUSTOMER_ID = UUID.fromString("b92eaa21-f963-4934-923d-80d35f861234");
     @AfterEach
     void clearTransactionContext() {
         TransactionSynchronizationManager.clear();
@@ -33,6 +36,8 @@ class OrderMessagingTests {
         Order order = new Order();
         order.setId(42L);
         order.setClientId(12L);
+        order.initializeExternalOrderId();
+        order.setExternalCustomerId(EXTERNAL_CUSTOMER_ID);
         order.setDeliveryAddress("Tunis, Tunisia");
         order.setStatut(OrderStatus.CONFIRMED);
         order.setMontantTotal(new BigDecimal("10.000"));
@@ -45,8 +50,8 @@ class OrderMessagingTests {
         OrderConfirmedEvent event = OrderConfirmedEvent.from(order);
         assertNotNull(event.eventId());
         assertEquals(OrderConfirmedEvent.TYPE, event.eventType());
-        assertEquals(42L, event.orderId());
-        assertEquals(12L, event.customerId());
+        assertEquals(order.getExternalOrderId(), event.orderId());
+        assertEquals(EXTERNAL_CUSTOMER_ID, event.customerId());
         assertEquals("Tunis, Tunisia", event.deliveryAddress());
         assertEquals(ZoneOffset.UTC, event.confirmedAt().getOffset());
         assertEquals(new BigDecimal("10.000"), event.totalAmount());
@@ -58,7 +63,8 @@ class OrderMessagingTests {
         assertEquals("application/json", message.getMessageProperties().getContentType());
         String json = new String(message.getBody(), StandardCharsets.UTF_8);
         assertTrue(json.contains("\"deliveryAddress\":\"Tunis, Tunisia\""));
-        assertTrue(json.contains("\"orderId\":42"));
+        assertTrue(json.contains("\"orderId\":\"" + order.getExternalOrderId() + "\""));
+        assertTrue(json.contains("\"customerId\":\"" + EXTERNAL_CUSTOMER_ID + "\""));
         assertTrue(json.contains("\"confirmedAt\":"));
         OrderConfirmedEvent decoded = assertInstanceOf(OrderConfirmedEvent.class, converter.fromMessage(message));
         assertEquals(event, decoded);
@@ -86,15 +92,20 @@ class OrderMessagingTests {
     void publishIsDeferredUntilSuccessfulCommit() {
         RabbitTemplate rabbit = mock(RabbitTemplate.class);
         OrderConfirmedPublisher publisher = new OrderConfirmedPublisher(rabbit, true);
-        OrderConfirmedEvent event = OrderConfirmedEvent.demoSample();
+        OrderConfirmedEvent event = realEvent();
         beginTransaction();
 
         publisher.scheduleAfterCommit(event);
         verifyNoInteractions(rabbit);
         TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
 
+        ArgumentCaptor<MessagePostProcessor> processor = ArgumentCaptor.forClass(MessagePostProcessor.class);
         verify(rabbit).convertAndSend(eq(OrderMessagingConfig.EXCHANGE), eq(OrderMessagingConfig.ROUTING_KEY),
-                eq(event), any(MessagePostProcessor.class));
+                eq(event), processor.capture());
+        Message converted = new OrderMessagingConfig().orderEventMessageConverter()
+                .toMessage(event, new MessageProperties());
+        processor.getValue().postProcessMessage(converted);
+        assertFalse(converted.getMessageProperties().getHeaders().containsKey("__TypeId__"));
     }
 
     @Test
@@ -102,7 +113,7 @@ class OrderMessagingTests {
         RabbitTemplate rabbit = mock(RabbitTemplate.class);
         OrderConfirmedPublisher publisher = new OrderConfirmedPublisher(rabbit, true);
         beginTransaction();
-        publisher.scheduleAfterCommit(OrderConfirmedEvent.demoSample());
+        publisher.scheduleAfterCommit(realEvent());
 
         TransactionSynchronizationManager.getSynchronizations()
                 .forEach(sync -> sync.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));
@@ -113,7 +124,7 @@ class OrderMessagingTests {
     void publicationFailureAfterCommitIsLoggedWithoutReversingCommittedOrder() {
         RabbitTemplate rabbit = mock(RabbitTemplate.class);
         OrderConfirmedPublisher publisher = new OrderConfirmedPublisher(rabbit, true);
-        OrderConfirmedEvent event = OrderConfirmedEvent.demoSample();
+        OrderConfirmedEvent event = realEvent();
         doThrow(new IllegalStateException("broker unavailable"))
                 .when(rabbit).convertAndSend(eq(OrderMessagingConfig.EXCHANGE), eq(OrderMessagingConfig.ROUTING_KEY),
                         eq(event), any(MessagePostProcessor.class));
@@ -138,7 +149,8 @@ class OrderMessagingTests {
         RabbitTemplate rabbit = mock(RabbitTemplate.class);
         OrderConfirmedPublisher publisher = new OrderConfirmedPublisher(rabbit, true);
         OrderConfirmedEvent demo = OrderConfirmedEvent.demoSample();
-        assertThrows(IllegalStateException.class, () -> publisher.scheduleAfterCommit(demo));
+        assertThrows(IllegalArgumentException.class, () -> publisher.scheduleAfterCommit(demo));
+        assertThrows(IllegalStateException.class, () -> publisher.scheduleAfterCommit(realEvent()));
         publisher.publishSyntheticDemo(demo);
         ArgumentCaptor<MessagePostProcessor> processor = ArgumentCaptor.forClass(MessagePostProcessor.class);
         verify(rabbit).convertAndSend(eq(OrderMessagingConfig.EXCHANGE), eq(OrderMessagingConfig.DEMO_ROUTING_KEY),
@@ -153,5 +165,13 @@ class OrderMessagingTests {
     private void beginTransaction() {
         TransactionSynchronizationManager.initSynchronization();
         TransactionSynchronizationManager.setActualTransactionActive(true);
+    }
+
+    private OrderConfirmedEvent realEvent() {
+        return new OrderConfirmedEvent(UUID.randomUUID(), OrderConfirmedEvent.TYPE,
+                EXTERNAL_ORDER_ID, EXTERNAL_CUSTOMER_ID, "Tunis, Tunisia",
+                new BigDecimal("5.000"), java.time.OffsetDateTime.now(ZoneOffset.UTC),
+                java.util.List.of(new OrderConfirmedEvent.OrderLine(101L, BigDecimal.ONE,
+                        new BigDecimal("5.000"))), false);
     }
 }

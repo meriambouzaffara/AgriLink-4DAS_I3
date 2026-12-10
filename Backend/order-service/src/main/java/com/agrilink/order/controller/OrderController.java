@@ -51,7 +51,7 @@ public class OrderController {
     }
 
     @PostMapping
-    @Operation(summary = "Créer une commande", description = "Crée une commande PENDING pour le client authentifié. L'adresse de livraison facultative remplace l'adresse du profil MS1 ; elle n'est pas renvoyée dans la réponse.")
+    @Operation(summary = "Créer une commande", description = "Crée une commande PENDING avec un id Long interne et un externalOrderId UUID permanent pour MS4. L'adresse facultative remplace l'adresse du profil MS1 ; elle n'est pas renvoyée dans la réponse.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Commande créée ; en-tête Location contenant l'URL de la commande", content = @Content(schema = @Schema(implementation = OrderResponse.class), examples = @ExampleObject(value = "{\"id\":1,\"clientId\":12,\"dateCommande\":\"2026-11-26T12:00:00\",\"montantTotal\":65.000,\"statut\":\"PENDING\",\"lignes\":[{\"id\":1,\"produitId\":101,\"quantite\":10.000,\"prixUnitaire\":5.000,\"sousTotal\":50.000}]}"))),
             @ApiResponse(responseCode = "404", description = "Produit introuvable", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
@@ -60,7 +60,8 @@ public class OrderController {
     public ResponseEntity<OrderResponse> create(@Valid @RequestBody @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Lignes et adresse de livraison facultative", required = true, content = @Content(schema = @Schema(implementation = OrderRequest.class), examples = @ExampleObject(value = "{\"lignes\":[{\"produitId\":101,\"quantite\":10},{\"produitId\":102,\"quantite\":5}],\"deliveryAddress\":\"12 rue des Oliviers, Tunis\"}"))) OrderRequest request, HttpServletRequest httpRequest) {
         CustomerIdentity customer = identity.currentCustomer(httpRequest);
         String address = request.deliveryAddress() == null ? customer.address() : request.deliveryAddress();
-        OrderResponse response = orders.createOrder(customer.id(), new OrderRequest(request.lignes(), address));
+        OrderResponse response = orders.createOrder(customer.id(), customer.externalCustomerId(),
+                new OrderRequest(request.lignes(), address));
         return ResponseEntity.created(ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}").buildAndExpand(response.id()).toUri()).body(response);
     }
@@ -89,14 +90,15 @@ public class OrderController {
 
     @PatchMapping("/{id}/confirm")
     @Tag(name = "Cycle de vie")
-    @Operation(summary = "Confirmer une commande", description = "Réserve le stock et fait passer une commande PENDING à CONFIRMED. L'opération peut publier ORDER_CONFIRMED vers MS4.")
+    @Operation(summary = "Confirmer une commande", description = "Réserve le stock et fait passer une commande PENDING à CONFIRMED. Avec RabbitMQ, exige un UUID client vérifié par MS1 et une adresse de 1 à 255 caractères, puis publie les UUID externes vers MS4 après commit.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Commande confirmée", content = @Content(schema = @Schema(implementation = OrderResponse.class))),
             @ApiResponse(responseCode = "404", description = "Commande absente ou appartenant à un autre client", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "409", description = "Transition interdite ou stock indisponible", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     public OrderResponse confirm(@Parameter(description = "Identifiant de la commande", required = true, example = "1") @PathVariable Long id, HttpServletRequest request) {
-        return orders.confirmOrder(id, identity.currentCustomerId(request));
+        CustomerIdentity customer = identity.currentCustomer(request);
+        return orders.confirmOrder(id, customer.id(), customer.externalCustomerId());
     }
 
     @PatchMapping("/{id}/cancel")

@@ -26,7 +26,7 @@ public class DeliveryStatusHandler {
             log.warn("Discarding invalid MS4 delivery status event");
             return;
         }
-        Order order = orders.findByIdForUpdate(event.orderId()).orElse(null);
+        Order order = orders.findByExternalOrderIdForUpdate(event.orderId()).orElse(null);
         if (order == null) {
             log.warn("Ignoring MS4 delivery event {} for unknown order {}", event.eventId(), event.orderId());
             return;
@@ -40,15 +40,13 @@ public class DeliveryStatusHandler {
             log.warn("Ignoring MS4 event {} with mismatched delivery ID for order {}", event.eventId(), order.getId());
             return;
         }
-        OrderStatus target = targetStatus(event.status());
-        if (target == null) return; // FAILED and CANCELLED never change order or stock.
-        if (rank(target) < rank(current)) return; // Late events cannot move an order backwards.
         boolean changed = false;
         if (order.getDeliveryId() == null) {
             order.setDeliveryId(event.deliveryId());
             changed = true;
         }
-        if (target != current) {
+        OrderStatus target = targetStatus(event.status());
+        if (target != null && rank(target) >= rank(current) && target != current) {
             order.setStatut(target);
             changed = true;
         }
@@ -58,7 +56,7 @@ public class DeliveryStatusHandler {
     private boolean valid(DeliveryStatusChangedEvent event) {
         return event != null && event.eventId() != null
                 && DeliveryStatusChangedEvent.TYPE.equals(event.eventType())
-                && event.deliveryId() != null && event.orderId() != null && event.orderId() > 0
+                && event.deliveryId() != null && event.orderId() != null
                 && event.occurredAt() != null && ZoneOffset.UTC.equals(event.occurredAt().getOffset())
                 && targetStatusKnown(event.status());
     }

@@ -8,7 +8,7 @@ public record DeliveryStatusChangedEvent(
         UUID eventId,
         String eventType,
         UUID deliveryId,
-        Long orderId,
+        UUID orderId,
         String status,
         OffsetDateTime occurredAt
 ) {

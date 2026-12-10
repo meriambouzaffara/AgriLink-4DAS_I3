@@ -2,7 +2,7 @@
 
 ## Présentation et responsabilités
 
-MS3 gère la création, la confirmation, l'annulation et le suivi des commandes AgriLink. Il calcule et fige les prix, réserve le stock à la confirmation, protège l'accès aux commandes du client et reçoit les états de livraison. Les identifiants de commande, client et produit restent des `Long`.
+MS3 gère la création, la confirmation, l'annulation et le suivi des commandes AgriLink. Il calcule et fige les prix, réserve le stock à la confirmation, protège l'accès aux commandes du client et reçoit les états de livraison. Les identifiants internes de commande, client et produit restent des `Long`. Une référence UUID permanente par commande et un UUID client issu de MS1 servent exclusivement à la communication MS4.
 
 ## Fonctionnalités réalisées
 
@@ -38,7 +38,7 @@ flowchart LR
 
 ## Communication synchrone avec MS1
 
-`@FeignClient(name = "user-management-service")` appelle `GET /api/ms1/users/me` par découverte Eureka et transmet l'en-tête `Authorization: Bearer`. MS3 exige un profil `CLIENT` actif, utilise son identifiant `Long` pour contrôler la propriété des commandes et peut employer son champ `address` comme adresse de livraison par défaut. En mode intégré, `X-Customer-Id` n'authentifie jamais le client. Les tests Feign simulés passent ; l'appel réel avec Keycloak et un jeton autorisé reste à vérifier.
+`@FeignClient(name = "user-management-service")` appelle `GET /api/ms1/users/me` par découverte Eureka et transmet l'en-tête `Authorization: Bearer`. MS3 exige un profil `CLIENT` actif, utilise son identifiant `Long` pour contrôler la propriété des commandes et peut employer son champ `address` comme adresse de livraison par défaut. Son `keycloakId` est analysé comme UUID pour les événements MS4 ; une valeur absente ou invalide bloque la confirmation destinée à MS4. En mode intégré, `X-Customer-Id` n'authentifie jamais le client. Les tests Feign simulés passent ; l'appel réel avec Keycloak et un jeton autorisé reste à vérifier.
 
 ## Communication asynchrone avec MS4
 
@@ -47,16 +47,20 @@ flowchart LR
 | MS3 → MS4 | Producteur `RabbitTemplate` après commit | `ORDER_CONFIRMED` ; exchange `agrilink.ms3.orders.exchange`, clé `order.confirmed`, queue `agrilink.ms4.order-confirmed.queue`. |
 | MS4 → MS3 | Listener et service transactionnel | `DELIVERY_STATUS_CHANGED` ; exchange `agrilink.ms4.delivery.exchange`, clé `delivery.status.changed`, queue `agrilink.ms3.delivery-status.queue`. |
 
+Les deux messages utilisent `orderId` comme UUID `externalOrderId`, et l'événement sortant utilise `customerId` comme UUID `externalCustomerId` vérifié par MS1. Les routes MS3, l'historique et Angular continuent à utiliser les IDs numériques. Le nouveau champ de réponse `externalOrderId` permet une recherche future dans MS4 ; `externalCustomerId` n'est pas exposé dans la réponse. Les anciens messages à IDs numériques sont incompatibles et exigent une coupure coordonnée, sans purge automatique des queues.
+
 Les événements JSON contiennent les identifiants convenus, l'adresse de livraison pour la confirmation et des horodatages UTC. Correspondance des statuts : `PENDING → CONFIRMED`, `ASSIGNED → IN_PREPARATION`, `PICKED_UP`/`IN_TRANSIT → SHIPPED`, `DELIVERED → DELIVERED` ; `FAILED` et `CANCELLED` ne modifient pas la commande. Verrouillage, `deliveryId` et ordre monotone limitent les doublons et événements tardifs. Le consommateur de démonstration est propre à MS3 et ne représente pas MS4. Voir [MS3-MS4-CONTRACT.md](MS3-MS4-CONTRACT.md).
 
 ## Données et entités
 
 | Table / entité | Structure principale |
 |---|---|
-| `commande` / `Order` | `id`, `clientId`, date, total `DECIMAL(15,3)`, statut, `delivery_address` nullable (500 caractères), `delivery_id` nullable (UUID binaire). |
+| `commande` / `Order` | `id` et `client_id` `BIGINT`, `external_order_id` UUID binaire unique et obligatoire, `external_customer_id` UUID binaire nullable, date, total `DECIMAL(15,3)`, statut, `delivery_address` nullable (500 caractères historiques), `delivery_id` nullable (UUID binaire). |
 | `ligne_commande` / `OrderItem` | Référence à la commande, `produitId`, quantité, prix unitaire et sous-total. |
 
-La base habituelle est MariaDB `agrilink_orders` sur **3306**. Les deux colonnes de livraison sont additives. Une migration d'une table ancienne contenant une ligne fictive a été vérifiée dans une base MariaDB isolée : la ligne a été préservée. Le nombre de commandes de la base habituelle est resté à neuf pendant cette vérification.
+La base habituelle est MariaDB `agrilink_orders` sur **3306**. Avant cette adaptation UUID, elle contenait 13 commandes et 24 lignes. La migration locale du 10/12/2026 a conservé ces 37 enregistrements et tous leurs champs historiques. Les colonnes de livraison existantes restent inchangées.
+
+La migration UUID explicite est [db/migration/2026-12-10-external-uuid.sql](db/migration/2026-12-10-external-uuid.sql), avec [contrôles avant/après](db/migration/verify-external-uuid.sql) et [contrôles UUID après](db/migration/verify-external-uuid-after.sql). Elle a été testée sur une base héritée isolée, puis appliquée à la base **locale** `agrilink_orders` après une sauvegarde SQL vérifiée par restauration isolée. Les 13 UUID de commande sont uniques et non nuls ; les UUID clients historiques restent nuls sans preuve MS1. Hibernate utilise désormais `ddl-auto=validate`. Pour toute autre base, sauvegarder et exécuter explicitement la migration avant de démarrer cette version. Les DDL MariaDB impliquent des commits.
 
 ## Lancement et profils
 
@@ -70,7 +74,7 @@ Lancer chaque commande depuis le dossier indiqué, avec MariaDB actif. `rabbitmq
 | `Backend/order-service` (démo synthétique) | `mvn spring-boot:run -Dspring-boot.run.profiles=integration,integration-demo,rabbitmq,rabbitmq-demo` | 8087 |
 | `Backend/api-gateway` | `mvn spring-boot:run -Dspring-boot.run.arguments=--spring.config.additional-location=file:../order-service/gateway-ms3-local.yaml` | 9000 |
 
-`dev-mock` simule l'identité et les produits ; `integration-demo` simule uniquement les produits. RabbitMQ utilise **5672** (console de gestion : **15672**). **65/65 tests backend** ont réussi. En exécution réelle, le producteur et le consommateur de démonstration ont journalisé le même `eventId` ; le JSON, les exchanges durables, les queues et les bindings ont été inspectés dans le broker. Détails : [DEVELOPMENT.md](DEVELOPMENT.md).
+`dev-mock` simule l'identité et les produits ; `integration-demo` simule uniquement les produits. RabbitMQ utilise **5672** (console de gestion : **15672**). La démonstration synthétique reste sur sa route et sa queue propres ; elle ne crée aucune vraie livraison. Le test conjoint avec le MS4 réel reste à effectuer. Détails : [DEVELOPMENT.md](DEVELOPMENT.md).
 
 ## Suivi individuel — étapes et commits
 

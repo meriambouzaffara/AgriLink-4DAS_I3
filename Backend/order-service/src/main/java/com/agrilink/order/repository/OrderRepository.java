@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 public interface OrderRepository extends JpaRepository<Order, Long> {
     List<Order> findByClientId(Long clientId);
@@ -27,4 +28,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     // FOR UPDATE OF alias, which this server rejects.
     @Query(value = "select * from commande where id = :id for update", nativeQuery = true)
     Optional<Order> findByIdForUpdate(@Param("id") Long id);
+
+    @Query(value = "select * from commande where external_order_id = :externalOrderId for update", nativeQuery = true)
+    Optional<Order> findByExternalOrderIdForUpdate(@Param("externalOrderId") UUID externalOrderId);
 }
