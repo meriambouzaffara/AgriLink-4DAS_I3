@@ -68,6 +68,7 @@ Le message JSON contient les informations nécessaires à MS2 :
 
 ```json
 {
+  "evenementId": "UUID unique de l'événement",
   "recolteId": "UUID de la récolte",
   "quantiteRecue": 10
 }

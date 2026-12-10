@@ -1,6 +1,5 @@
 package com.agrilink.cooperative.dto;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -16,21 +15,16 @@ import java.util.UUID;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@Schema(description = "Data used by a farmer to submit a harvest proposition")
 public class PropositionRecolteRequest {
 
-    @Schema(description = "Optional announcement id (taken from URL path)", example = "1")
     private Long annonceId;
 
-    @Schema(description = "Farmer identifier", example = "12")
     @NotNull(message = "L'identifiant de l'agriculteur est obligatoire")
     private Long agriculteurId;
 
-    @Schema(description = "Harvest identifier", example = "301")
     @NotNull(message = "L'identifiant de la recolte est obligatoire")
     private UUID recolteId;
 
-    @Schema(description = "Proposed harvest quantity", example = "40.00")
     @NotNull(message = "La quantite proposee est obligatoire")
     @DecimalMin(value = "0.01", message = "La quantite proposee doit etre superieure a 0")
     private BigDecimal quantiteProposee;

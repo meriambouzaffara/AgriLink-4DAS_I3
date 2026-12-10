@@ -1,7 +1,6 @@
 package com.agrilink.cooperative.dto;
 
 import com.agrilink.cooperative.entity.StatutBesoin;
-import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -16,10 +15,8 @@ import java.util.UUID;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@Schema(description = "Client need returned by the API")
 public class BesoinClientResponse {
 
-    @Schema(example = "1")
     private Long id;
 
     private Long clientId;

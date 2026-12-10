@@ -1,7 +1,6 @@
 package com.agrilink.cooperative.dto;
 
 import com.agrilink.cooperative.entity.StatutAnnonce;
-import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -15,10 +14,8 @@ import java.time.LocalDateTime;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@Schema(description = "Collection announcement returned by the API")
 public class AnnonceCollecteResponse {
 
-    @Schema(example = "1")
     private Long id;
 
     private Long besoinId;
