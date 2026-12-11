@@ -222,4 +222,4 @@ Depuis le dossier du microservice :
 
 ## Responsable
 
-MS6 — Quality & Certification Service (AgriLink)
+MS6 — Quality & Certification Service (chaima)
