@@ -19,6 +19,8 @@ import { QualityControlForm } from './components/quality/quality-control-form/qu
 import { Certifications } from './components/quality/certifications/certifications';
 import { CertificationForm } from './components/quality/certification-form/certification-form';
 import { QualityReports } from './components/quality/quality-reports/quality-reports';
+import { authGuard } from './guards/auth.guard';
+import { roleGuard } from './guards/role.guard';
 
 export const routes: Routes = [
   { path: '', component: Home },
@@ -62,5 +64,56 @@ export const routes: Routes = [
   { path: 'espace-qualite/certifications/:id/modifier', component: CertificationForm },
   { path: 'espace-qualite/certifications', component: Certifications },
   { path: 'espace-qualite/rapports', component: QualityReports },
+
+  // MS1 - User Management (Authentication, Profiles, Admin)
+  {
+    path: 'login',
+    loadComponent: () => import('./components/ms1/login/login').then((m) => m.Login)
+  },
+  {
+    path: 'register',
+    loadComponent: () => import('./components/ms1/register/register').then((m) => m.Register)
+  },
+  {
+    path: 'profil',
+    loadComponent: () => import('./components/ms1/profile/profile').then((m) => m.UserProfile),
+    canActivate: [authGuard]
+  },
+  {
+    path: 'profil/client',
+    loadComponent: () => import('./components/ms1/profile/profile').then((m) => m.UserProfile),
+    canActivate: [roleGuard],
+    data: { roles: ['CLIENT'], profileRole: 'CLIENT' }
+  },
+  {
+    path: 'profil/agriculteur',
+    loadComponent: () => import('./components/ms1/profile/profile').then((m) => m.UserProfile),
+    canActivate: [roleGuard],
+    data: { roles: ['AGRICULTEUR'], profileRole: 'AGRICULTEUR' }
+  },
+  {
+    path: 'profil/transporteur',
+    loadComponent: () => import('./components/ms1/profile/profile').then((m) => m.UserProfile),
+    canActivate: [roleGuard],
+    data: { roles: ['TRANSPORTEUR'], profileRole: 'TRANSPORTEUR' }
+  },
+  {
+    path: 'profil/responsable-cooperative',
+    loadComponent: () => import('./components/ms1/profile/profile').then((m) => m.UserProfile),
+    canActivate: [roleGuard],
+    data: { roles: ['RESPONSABLE_COOPERATIVE'], profileRole: 'RESPONSABLE_COOPERATIVE' }
+  },
+  {
+    path: 'profil/responsable-qualite',
+    loadComponent: () => import('./components/ms1/profile/profile').then((m) => m.UserProfile),
+    canActivate: [roleGuard],
+    data: { roles: ['RESPONSABLE_QUALITE'], profileRole: 'RESPONSABLE_QUALITE' }
+  },
+  {
+    path: 'admin/users',
+    loadComponent: () => import('./components/ms1/admin-dashboard/admin-dashboard').then((m) => m.AdminDashboard),
+    canActivate: [roleGuard],
+    data: { roles: ['ADMIN'], redirectToLoginOnForbidden: true }
+  },
   { path: '**', redirectTo: '' }
 ];

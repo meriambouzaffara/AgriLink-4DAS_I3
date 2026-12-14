@@ -1,0 +1,374 @@
+<section class="ms1-hero">
+  <div class="ms1-hero__overlay"></div>
+  <div class="container ms1-hero__content">
+    <span class="ms1-hero__subtitle">Administration Centrale MS1 — Keycloak &amp; H2</span>
+    <h1 class="ms1-hero__title">TABLEAU DE BORD UTILISATEURS</h1>
+    <div class="ms1-hero__brush"></div>
+    <div class="ms1-hero__breadcrumb">
+      <a routerLink="/">Accueil</a>
+      <span class="sep">→</span>
+      <span class="current">Administration Utilisateurs</span>
+    </div>
+  </div>
+  <div class="grass-divider-wave"></div>
+</section>
+
+<main class="ms1-admin-page">
+  <div class="container">
+    <!-- TOOLBAR -->
+    <div class="admin-toolbar">
+      <div>
+        <h2>Gestion des comptes AgriLink</h2>
+        <p>Supervisez les utilisateurs, créez les comptes responsables et gérez les accès.</p>
+      </div>
+      <div class="admin-toolbar-actions">
+        <button type="button" class="btn-refresh" (click)="refreshAll()" [disabled]="loadingUsers()">
+          <i class="fa fa-sync-alt" [class.fa-spin]="loadingUsers()"></i>
+          <span>Actualiser</span>
+        </button>
+        <button type="button" class="btn-primary" (click)="openCreateModal()">
+          <i class="fa fa-user-plus"></i>
+          <span>Créer un responsable</span>
+        </button>
+      </div>
+    </div>
+
+    @if (errorMessage()) {
+      <div class="ms1-alert ms1-alert-error" role="alert">
+        <i class="fa fa-exclamation-circle"></i>
+        <span>{{ errorMessage() }}</span>
+      </div>
+    }
+
+    @if (successMessage()) {
+      <div class="ms1-alert ms1-alert-success" role="status">
+        <i class="fa fa-check-circle"></i>
+        <span>{{ successMessage() }}</span>
+      </div>
+    }
+
+    <!-- STATISTICS KPI GRID -->
+    <section class="kpi-grid">
+      <div class="kpi-card kpi-total">
+        <div class="kpi-icon"><i class="fa fa-users"></i></div>
+        <span class="kpi-label">Total Utilisateurs</span>
+        <strong class="kpi-value">{{ stats()?.totalUsers ?? 0 }}</strong>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon kpi-client"><i class="fa fa-shopping-basket"></i></div>
+        <span class="kpi-label">Clients</span>
+        <strong class="kpi-value">{{ roleCount('CLIENT') }}</strong>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon kpi-agri"><i class="fa fa-tractor"></i></div>
+        <span class="kpi-label">Agriculteurs</span>
+        <strong class="kpi-value">{{ roleCount('AGRICULTEUR') }}</strong>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon kpi-trans"><i class="fa fa-truck"></i></div>
+        <span class="kpi-label">Transporteurs</span>
+        <strong class="kpi-value">{{ roleCount('TRANSPORTEUR') }}</strong>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon kpi-coop"><i class="fa fa-building"></i></div>
+        <span class="kpi-label">Resp. Coopérative</span>
+        <strong class="kpi-value">{{ roleCount('RESPONSABLE_COOPERATIVE') }}</strong>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon kpi-qual"><i class="fa fa-award"></i></div>
+        <span class="kpi-label">Resp. Qualité</span>
+        <strong class="kpi-value">{{ roleCount('RESPONSABLE_QUALITE') }}</strong>
+      </div>
+    </section>
+
+    <!-- FILTERS & TABLE CARD -->
+    <section class="admin-card">
+      <div class="filters-bar">
+        <div class="search-box">
+          <i class="fa fa-search"></i>
+          <input
+            type="text"
+            [ngModel]="searchTerm()"
+            (ngModelChange)="searchTerm.set($event)"
+            (keyup.enter)="applyFilters()"
+            placeholder="Rechercher par prénom ou nom..."
+          />
+        </div>
+
+        <select
+          class="role-filter"
+          [ngModel]="selectedRoleFilter()"
+          (ngModelChange)="selectedRoleFilter.set($event); applyFilters()"
+        >
+          <option value="">Tous les rôles</option>
+          @for (role of roleOptions; track role) {
+            <option [value]="role">{{ formatRoleLabel(role) }}</option>
+          }
+        </select>
+
+        <button type="button" class="btn-filter" (click)="applyFilters()">Rechercher</button>
+        <button type="button" class="btn-reset" (click)="resetFilters()">Réinitialiser</button>
+      </div>
+
+      @if (loadingUsers()) {
+        <div class="table-loading" role="status">
+          <i class="fa fa-spinner fa-spin"></i>
+          <span>Chargement des utilisateurs...</span>
+        </div>
+      } @else if (users().length === 0) {
+        <div class="table-empty">
+          <i class="fa fa-user-slash"></i>
+          <p>Aucun utilisateur trouvé pour ces critères.</p>
+        </div>
+      } @else {
+        <div class="table-responsive">
+          <table class="users-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Utilisateur</th>
+                <th>Rôle</th>
+                <th>Téléphone</th>
+                <th>Adresse</th>
+                <th>Statut</th>
+                <th class="text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (u of users(); track u.id) {
+                <tr>
+                  <td>#{{ u.id }}</td>
+                  <td>
+                    <div class="user-cell">
+                      <strong>{{ u.firstName }} {{ u.lastName }}</strong>
+                      <small>{{ u.keycloakId }}</small>
+                    </div>
+                  </td>
+                  <td>
+                    <span class="role-pill">{{ formatRoleLabel(u.userRole) }}</span>
+                  </td>
+                  <td>{{ u.phone || '—' }}</td>
+                  <td>{{ u.address || '—' }}</td>
+                  <td>
+                    <span class="status-pill" [class.inactive]="u.status === 'INACTIVE'">
+                      {{ u.status }}
+                    </span>
+                  </td>
+                  <td class="actions-cell">
+                    <button
+                      type="button"
+                      class="btn-icon-action"
+                      title="Consulter les détails"
+                      (click)="viewUser(u.id)"
+                    >
+                      <i class="fa fa-eye"></i>
+                    </button>
+
+                    @if (u.status === 'ACTIVE') {
+                      <button
+                        type="button"
+                        class="btn-action btn-deactivate"
+                        [disabled]="actionLoadingId() === u.id"
+                        (click)="deactivateUser(u)"
+                      >
+                        @if (actionLoadingId() === u.id) {
+                          <i class="fa fa-spinner fa-spin"></i>
+                        } @else {
+                          <i class="fa fa-ban"></i>
+                        }
+                        <span>Désactiver</span>
+                      </button>
+                    } @else {
+                      <button
+                        type="button"
+                        class="btn-action btn-activate"
+                        [disabled]="actionLoadingId() === u.id"
+                        (click)="activateUser(u)"
+                      >
+                        @if (actionLoadingId() === u.id) {
+                          <i class="fa fa-spinner fa-spin"></i>
+                        } @else {
+                          <i class="fa fa-check"></i>
+                        }
+                        <span>Activer</span>
+                      </button>
+                    }
+
+                    <button
+                      type="button"
+                      class="btn-icon-action btn-delete-user"
+                      title="Supprimer l'utilisateur"
+                      [disabled]="actionLoadingId() === u.id"
+                      (click)="openDeleteModal(u)"
+                    >
+                      <i class="fa fa-trash-alt"></i>
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        @if (pageData(); as p) {
+          <div class="pagination-bar">
+            <span>
+              Page {{ p.page + 1 }} / {{ p.totalPages || 1 }} — {{ p.totalElements }} utilisateur(s)
+            </span>
+            <div class="pagination-btns">
+              <button type="button" [disabled]="p.first" (click)="prevPage()">Précédent</button>
+              <button type="button" [disabled]="p.last" (click)="nextPage()">Suivant</button>
+            </div>
+          </div>
+        }
+      }
+    </section>
+  </div>
+</main>
+
+<!-- USER DETAILS MODAL -->
+@if (selectedUser(); as detail) {
+  <div class="modal-backdrop" (click)="closeUserModal()">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <h3>Détails de l'utilisateur #{{ detail.id }}</h3>
+        <button type="button" class="close-btn" (click)="closeUserModal()">
+          <i class="fa fa-times"></i>
+        </button>
+      </div>
+      <div class="detail-grid">
+        <div><span>Prénom &amp; Nom</span><strong>{{ detail.firstName }} {{ detail.lastName }}</strong></div>
+        <div><span>Rôle</span><strong>{{ formatRoleLabel(detail.userRole) }}</strong></div>
+        <div><span>Statut</span><strong>{{ detail.status }}</strong></div>
+        <div><span>Téléphone</span><strong>{{ detail.phone || 'Non renseigné' }}</strong></div>
+        <div class="full-col"><span>Adresse</span><strong>{{ detail.address || 'Non renseignée' }}</strong></div>
+        <div class="full-col"><span>Keycloak ID</span><strong>{{ detail.keycloakId }}</strong></div>
+        <div><span>Créé le</span><strong>{{ detail.createdAt | date: 'dd/MM/yyyy HH:mm' }}</strong></div>
+        <div><span>Mis à jour le</span><strong>{{ detail.updatedAt | date: 'dd/MM/yyyy HH:mm' }}</strong></div>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- CREATE MANAGED USER MODAL -->
+@if (showCreateModal()) {
+  <div class="modal-backdrop" (click)="closeCreateModal()">
+    <div class="modal-card modal-lg" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <h3>Créer un compte Responsable</h3>
+        <button type="button" class="close-btn" (click)="closeCreateModal()">
+          <i class="fa fa-times"></i>
+        </button>
+      </div>
+
+      @if (createError()) {
+        <div class="ms1-alert ms1-alert-error" role="alert">
+          <i class="fa fa-exclamation-circle"></i>
+          <span>{{ createError() }}</span>
+        </div>
+      }
+
+      <form [formGroup]="createForm" (ngSubmit)="submitCreateUser()" class="ms1-form">
+        <div class="form-group">
+          <label for="adm-role">Rôle à attribuer *</label>
+          <select id="adm-role" formControlName="userRole" class="modal-select">
+            <option value="RESPONSABLE_COOPERATIVE">RESPONSABLE_COOPERATIVE</option>
+            <option value="RESPONSABLE_QUALITE">RESPONSABLE_QUALITE</option>
+          </select>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="adm-fn">Prénom *</label>
+            <input id="adm-fn" type="text" formControlName="firstName" placeholder="Ex: Karim" />
+          </div>
+          <div class="form-group">
+            <label for="adm-ln">Nom *</label>
+            <input id="adm-ln" type="text" formControlName="lastName" placeholder="Ex: Mansouri" />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="adm-un">Nom d'utilisateur *</label>
+            <input id="adm-un" type="text" formControlName="username" placeholder="Ex: resp_coop_01" />
+          </div>
+          <div class="form-group">
+            <label for="adm-em">Email *</label>
+            <input id="adm-em" type="email" formControlName="email" placeholder="Ex: resp@agrilink.tn" />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="adm-pw">Mot de passe (min. 8 car.) *</label>
+            <input id="adm-pw" type="password" formControlName="password" placeholder="Minimum 8 caractères" />
+          </div>
+          <div class="form-group">
+            <label for="adm-ph">Téléphone</label>
+            <input id="adm-ph" type="text" formControlName="phone" placeholder="Ex: 22555666" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="adm-ad">Adresse</label>
+          <input id="adm-ad" type="text" formControlName="address" placeholder="Ex: Béja" />
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" (click)="closeCreateModal()">Annuler</button>
+          <button type="submit" class="btn-primary" [disabled]="creatingUser()">
+            @if (creatingUser()) {
+              <i class="fa fa-spinner fa-spin"></i>
+              <span>Création...</span>
+            } @else {
+              <i class="fa fa-check"></i>
+              <span>Créer le compte</span>
+            }
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- DELETE CONFIRMATION MODAL -->
+@if (userToDelete(); as target) {
+  <div class="modal-backdrop" (click)="closeDeleteModal()">
+    <div class="modal-card modal-confirm" (click)="$event.stopPropagation()">
+      <div class="confirm-icon-wrap">
+        <i class="fa fa-exclamation-triangle"></i>
+      </div>
+      <h3>Confirmer la suppression</h3>
+      <p class="confirm-text">
+        Voulez-vous vraiment supprimer définitivement le compte de
+        <strong>{{ target.firstName }} {{ target.lastName }}</strong> (#{{ target.id }})
+        dans Keycloak et H2 ? Cette action est irréversible.
+      </p>
+      <div class="modal-actions modal-actions--center">
+        <button
+          type="button"
+          class="btn-secondary"
+          [disabled]="actionLoadingId() === target.id"
+          (click)="closeDeleteModal()"
+        >
+          Annuler
+        </button>
+        <button
+          type="button"
+          class="btn-danger"
+          [disabled]="actionLoadingId() === target.id"
+          (click)="confirmDeleteUser()"
+        >
+          @if (actionLoadingId() === target.id) {
+            <i class="fa fa-spinner fa-spin"></i>
+            <span>Suppression...</span>
+          } @else {
+            <i class="fa fa-trash-alt"></i>
+            <span>Supprimer</span>
+          }
+        </button>
+      </div>
+    </div>
+  </div>
+}
