@@ -29,8 +29,8 @@ export interface PageResponse<T> {
   size: number;
   totalElements: number;
   totalPages: number;
-  first: boolean;
-  last: boolean;
+  first?: boolean;
+  last?: boolean;
 }
 
 export interface UserStatisticsResponse {

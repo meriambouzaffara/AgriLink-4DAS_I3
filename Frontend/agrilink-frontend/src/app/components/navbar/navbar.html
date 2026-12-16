@@ -67,13 +67,20 @@
                   <strong>{{ auth.currentUsername() }}</strong>
                   <span>{{ auth.currentRole() }}</span>
                 </div>
+                <a [routerLink]="getProfileRoute()" class="user-dropdown__item">
+                  <i class="fa fa-user-edit"></i> Mon Profil
+                </a>
+                <button type="button" class="user-dropdown__item user-dropdown__logout" (click)="logout()">
+                  <i class="fa fa-sign-out-alt"></i> Se déconnecter
+                </button>
+              } @else {
+                <a routerLink="/login" class="user-dropdown__item">
+                  <i class="fa fa-sign-in-alt"></i> Se connecter
+                </a>
+                <a routerLink="/register" class="user-dropdown__item">
+                  <i class="fa fa-user-plus"></i> S'inscrire
+                </a>
               }
-              <a [routerLink]="getProfileRoute()" class="user-dropdown__item">
-                <i class="fa fa-user-edit"></i> Mon Profil
-              </a>
-              <button type="button" class="user-dropdown__item user-dropdown__logout" (click)="logout()">
-                <i class="fa fa-sign-out-alt"></i> Se déconnecter
-              </button>
             </div>
           }
         </div>

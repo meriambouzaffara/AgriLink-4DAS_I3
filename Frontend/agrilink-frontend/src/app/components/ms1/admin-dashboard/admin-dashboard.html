@@ -216,8 +216,8 @@
               Page {{ p.page + 1 }} / {{ p.totalPages || 1 }} — {{ p.totalElements }} utilisateur(s)
             </span>
             <div class="pagination-btns">
-              <button type="button" [disabled]="p.first" (click)="prevPage()">Précédent</button>
-              <button type="button" [disabled]="p.last" (click)="nextPage()">Suivant</button>
+              <button type="button" [disabled]="isFirstPage()" (click)="prevPage()">Précédent</button>
+              <button type="button" [disabled]="isLastPage()" (click)="nextPage()">Suivant</button>
             </div>
           </div>
         }
