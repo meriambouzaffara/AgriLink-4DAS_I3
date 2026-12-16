@@ -46,23 +46,50 @@ public class Offre {
     @Column(name = "date_publication")
     private LocalDateTime datePublication;
 
+    @Column(name = "suspendue_automatiquement")
+    private Boolean suspendueAutomatiquement = false;
+
     @PrePersist
     protected void initialiserStatut() {
         if (this.statut == null) {
             this.statut = StatutOffre.BROUILLON;
+        }
+        if (this.suspendueAutomatiquement == null) {
+            this.suspendueAutomatiquement = false;
         }
     }
 
     public void publierOffre() {
         this.statut = StatutOffre.PUBLIEE;
         this.datePublication = LocalDateTime.now();
+        this.suspendueAutomatiquement = false;
+    }
+
+    public void suspendreOffre() {
+        this.statut = StatutOffre.SUSPENDUE;
+        this.suspendueAutomatiquement = false;
+    }
+
+    public void suspendreOffreAutomatiquement() {
+        this.statut = StatutOffre.SUSPENDUE;
+        this.suspendueAutomatiquement = true;
+    }
+
+    public void republierOffre() {
+        this.statut = StatutOffre.PUBLIEE;
+        this.suspendueAutomatiquement = false;
+        if (this.datePublication == null) {
+            this.datePublication = LocalDateTime.now();
+        }
     }
 
     public void retirerOffre() {
         this.statut = StatutOffre.RETIREE;
+        this.suspendueAutomatiquement = false;
     }
 
     public void archiverOffre() {
         this.statut = StatutOffre.ARCHIVEE;
+        this.suspendueAutomatiquement = false;
     }
 }

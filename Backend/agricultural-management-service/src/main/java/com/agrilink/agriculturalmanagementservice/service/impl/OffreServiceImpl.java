@@ -235,4 +235,35 @@ public class OffreServiceImpl implements OffreService {
 
         return offreMapper.toDto(offre);
     }
+
+    @Override
+    public int suspendreOffresPublieesParAgriculteur(UUID agriculteurId) {
+        if (agriculteurId == null) {
+            return 0;
+        }
+        List<Offre> offresPubliees = offreRepository.findByAgriculteurIdAndStatut(agriculteurId, StatutOffre.PUBLIEE);
+        if (offresPubliees.isEmpty()) {
+            return 0;
+        }
+        offresPubliees.forEach(Offre::suspendreOffreAutomatiquement);
+        offreRepository.saveAll(offresPubliees);
+        return offresPubliees.size();
+    }
+
+    @Override
+    public int republierOffresSuspenduesParAgriculteur(UUID agriculteurId) {
+        if (agriculteurId == null) {
+            return 0;
+        }
+        List<Offre> offresSuspendues = offreRepository.findByAgriculteurIdAndStatutAndSuspendueAutomatiquementTrue(
+                agriculteurId,
+                StatutOffre.SUSPENDUE
+        );
+        if (offresSuspendues.isEmpty()) {
+            return 0;
+        }
+        offresSuspendues.forEach(Offre::republierOffre);
+        offreRepository.saveAll(offresSuspendues);
+        return offresSuspendues.size();
+    }
 }

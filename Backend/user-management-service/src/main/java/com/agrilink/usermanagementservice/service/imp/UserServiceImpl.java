@@ -20,6 +20,7 @@ import com.agrilink.usermanagementservice.exception.UserNotFoundException;
 
 import com.agrilink.usermanagementservice.keycloak.KeycloakAdminService;
 import com.agrilink.usermanagementservice.mapper.UserMapper;
+import com.agrilink.usermanagementservice.producer.AgriculteurEventProducer;
 import com.agrilink.usermanagementservice.repository.UserRepository;
 import com.agrilink.usermanagementservice.service.UserService;
 
@@ -66,14 +67,17 @@ public class UserServiceImpl implements UserService {
 
     private final UserRepository repository;
     private final KeycloakAdminService keycloakAdminService;
+    private final AgriculteurEventProducer agriculteurEventProducer;
 
     // Constructeur
     public UserServiceImpl(
             UserRepository repository,
-            KeycloakAdminService keycloakAdminService
+            KeycloakAdminService keycloakAdminService,
+            AgriculteurEventProducer agriculteurEventProducer
     ) {
         this.repository = repository;
         this.keycloakAdminService = keycloakAdminService;
+        this.agriculteurEventProducer = agriculteurEventProducer;
     }
 
     // ==========================================
@@ -458,6 +462,9 @@ public class UserServiceImpl implements UserService {
         try {
             user.activate();
             User saved = repository.saveAndFlush(user);
+            if (saved.getUserRole() == UserRole.AGRICULTEUR) {
+                agriculteurEventProducer.publishAgriculteurStatusChanged(saved.getKeycloakId(), true);
+            }
             return UserMapper.toResponse(saved);
 
         } catch (RuntimeException dbException) {
@@ -518,6 +525,9 @@ public class UserServiceImpl implements UserService {
         try {
             user.deactivate();
             User saved = repository.saveAndFlush(user);
+            if (saved.getUserRole() == UserRole.AGRICULTEUR) {
+                agriculteurEventProducer.publishAgriculteurStatusChanged(saved.getKeycloakId(), false);
+            }
             return UserMapper.toResponse(saved);
 
         } catch (RuntimeException dbException) {

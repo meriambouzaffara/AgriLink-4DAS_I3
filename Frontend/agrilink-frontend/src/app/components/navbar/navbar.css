@@ -20,23 +20,29 @@
 .navbar.scrolled .icon-btn {
   color: #333;
 }
+.navbar .container {
+  max-width: 1360px;
+  padding: 0 18px;
+}
 .navbar__inner {
   display: flex;
   align-items: center;
-  gap: 30px;
+  justify-content: space-between;
+  gap: 14px;
 }
 .navbar__logo {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   text-decoration: none;
   flex-shrink: 0;
 }
 .navbar__links {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   flex: 1;
+  min-width: 0;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -45,13 +51,14 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  padding: 6px 12px;
+  padding: 6px 10px;
   color: rgba(255, 255, 255, 0.95);
   font-weight: 600;
-  font-size: 15px;
+  font-size: 13.5px;
   border-radius: 20px;
   transition: all 0.3s ease;
   text-decoration: none;
+  white-space: nowrap;
 }
 .navbar__links li a.active {
   color: #f5a623;
@@ -90,12 +97,12 @@
 .navbar__actions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   flex-shrink: 0;
 }
 
 .navbar__logo-img {
-  height: 60px;
+  height: 52px;
   width: auto;
   display: block;
 }
@@ -106,10 +113,10 @@
   gap: 8px;
   background: #1a5c38;
   color: white;
-  padding: 10px 20px;
+  padding: 8px 14px;
   border-radius: 50px;
   font-weight: 700;
-  font-size: 14px;
+  font-size: 13px;
   text-decoration: none;
   transition: all 0.3s;
   white-space: nowrap;
@@ -172,6 +179,76 @@
   align-items: center;
   justify-content: center;
   color: white !important;
+}
+
+.user-menu-wrap {
+  position: relative;
+}
+
+.user-dropdown {
+  position: absolute;
+  top: 48px;
+  right: 0;
+  min-width: 220px;
+  background: #ffffff;
+  border: 1px solid #e1ebe2;
+  border-radius: 16px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 1100;
+}
+
+.user-dropdown__header {
+  padding: 8px 12px;
+  border-bottom: 1px solid #edf3ee;
+  margin-bottom: 4px;
+  display: flex;
+  flex-direction: column;
+}
+
+.user-dropdown__header strong {
+  font-size: 13.5px;
+  color: #1a1a1a;
+}
+
+.user-dropdown__header span {
+  font-size: 11px;
+  font-weight: 800;
+  color: #1a5c38;
+}
+
+.user-dropdown__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #333;
+  background: none;
+  border: none;
+  text-align: left;
+  cursor: pointer;
+  width: 100%;
+  font-family: var(--font-primary);
+}
+
+.user-dropdown__item:hover {
+  background: #eef7ee;
+  color: #1a5c38;
+}
+
+.user-dropdown__logout {
+  color: #b53d2e;
+}
+
+.user-dropdown__logout:hover {
+  background: #fef0ed;
+  color: #b53d2e;
 }
 
 .hamburger {

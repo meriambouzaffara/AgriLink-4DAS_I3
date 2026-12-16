@@ -1,22 +1,88 @@
 services:
+  # MS6 - Quality and Certification
+  quality-certification-service:
+    build:
+      context: ./quality-certification-service
+    image: quality-certification-service:latest
+    ports:
+      - "8086:8086"
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: "5672"
+      SPRING_RABBITMQ_USERNAME: guest
+      SPRING_RABBITMQ_PASSWORD: guest
+      SPRING_DATASOURCE_URL: "jdbc:h2:file:/data/QualityCertification;AUTO_SERVER=TRUE"
+      APP_FILE_UPLOAD_DIR: /uploads/rapports
+    volumes:
+      - ms6-database:/data
+      - ms6-uploads:/uploads/rapports
+    depends_on:
+      eureka:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+
+  # Eureka service registry
+  eureka:
+    build:
+      context: ./Eureka
+    image: agrilink-eureka:latest
+    ports:
+      - "8761:8761"
+
+  # API Gateway
+  api-gateway:
+    build:
+      context: ./api-gateway
+    image: agrilink-api-gateway:latest
+    ports:
+      - "9000:9000"
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: http://localhost:8081/realms/agrilink
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/agrilink/protocol/openid-connect/certs
+    depends_on:
+      eureka:
+        condition: service_started
+      keycloak:
+        condition: service_started
+
+  # Official RabbitMQ image with management UI
   rabbitmq:
     image: rabbitmq:4-management
-    container_name: agrilink-rabbitmq
     ports:
       - "5672:5672"
       - "15672:15672"
     environment:
-      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:-guest}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-guest}
-      RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST:-/}
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+      # Required only because MS6 connects from another container. Unsafe outside local development.
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "-rabbit loopback_users none"
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s
       timeout: 5s
-      retries: 5
-    restart: unless-stopped
+      retries: 10
+      start_period: 20s
+
+  # Official Keycloak image, using dev mode and its local persistent file store.
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ["start-dev", "--hostname=http://localhost:8081", "--hostname-strict=false"]
+    ports:
+      - "8081:8080"
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: "${KC_BOOTSTRAP_ADMIN_USERNAME:?Define KC_BOOTSTRAP_ADMIN_USERNAME in your environment or .env}"
+      KC_BOOTSTRAP_ADMIN_PASSWORD: "${KC_BOOTSTRAP_ADMIN_PASSWORD:?Define KC_BOOTSTRAP_ADMIN_PASSWORD in your environment or .env}"
+      KC_HTTP_ENABLED: "true"
+    volumes:
+      - keycloak-data:/opt/keycloak/data
 
 volumes:
+  ms6-database:
+  ms6-uploads:
   rabbitmq_data:
+  keycloak-data:

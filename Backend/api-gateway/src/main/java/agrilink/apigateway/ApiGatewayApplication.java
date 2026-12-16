@@ -29,7 +29,7 @@ public class ApiGatewayApplication {
                 .route("Customer-relations-service", r -> r.path("/api/ms7/**")
                         .uri("http://localhost:3007"))
                 .route("user-management-service", r -> r.path("/api/ms1/**")
-                        .uri("http://localhost:8083"))
+                        .uri("lb://user-management-service"))
                 //microservice6
                 .route("quality-certification-service", r -> r
                         .path("/api/qualite-agricole/**")

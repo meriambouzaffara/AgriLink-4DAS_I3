@@ -1,3 +1,7 @@
-<app-navbar />
+@if (!isAuthPage()) {
+  <app-navbar />
+}
 <router-outlet />
-<app-footer />
+@if (!isAuthPage()) {
+  <app-footer />
+}
