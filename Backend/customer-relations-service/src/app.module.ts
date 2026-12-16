@@ -4,8 +4,8 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { ComplaintMessagesModule } from './complaint-messages/complaint-messages.module';
 import { ComplaintsModule } from './complaints/complaints.module';
 import { ReviewsModule } from './reviews/reviews.module';
-import { EurekaService } from './eureka/eureka.service';
-
+import { EurekaModule } from './eureka/eureka.module';
+import { UserManagementModule } from './user-management/user-management.module';
 
 @Module({
   imports: [
@@ -16,12 +16,11 @@ import { EurekaService } from './eureka/eureka.service';
         uri: configService.getOrThrow<string>('MONGODB_URI'),
       }),
     }),
+    EurekaModule,
+    UserManagementModule,
     ReviewsModule,
     ComplaintsModule,
     ComplaintMessagesModule,
   ],
-   providers: [
-        EurekaService
-    ]
 })
 export class AppModule {}

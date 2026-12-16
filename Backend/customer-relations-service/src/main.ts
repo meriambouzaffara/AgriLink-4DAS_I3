@@ -28,11 +28,14 @@ async function bootstrap() {
     .setTitle('AgriLink MS7 - Customer Relations')
     .setDescription(
       'Gestion des avis, des réclamations et des messages. ' +
-        `L'identité est fournie localement par les en-têtes ${UTILISATEUR_ID_HEADER} et ${UTILISATEUR_ROLE_HEADER} ` +
-        '(CLIENT, ADMIN, SERVICE_CLIENT, AGRICULTEUR) en préparation de Keycloak. ' +
-        'Aucune communication avec un autre microservice n\'est effectuée.',
+        `L'identité locale utilise ${UTILISATEUR_ID_HEADER} et ${UTILISATEUR_ROLE_HEADER}, ` +
+        'et la communication synchrone vers MS1 (User Management) utilise Eureka et un jeton Bearer Keycloak.',
     )
     .setVersion('1.0')
+    .addBearerAuth(
+      { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+      'bearer',
+    )
     .addApiKey(
       { type: 'apiKey', in: 'header', name: UTILISATEUR_ID_HEADER },
       'utilisateur-id',
