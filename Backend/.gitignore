@@ -1,0 +1,19 @@
+	# Default ignored files
+/shelf/
+/workspace.xml
+# Editor-based HTTP Client requests
+/httpRequests/
+# Ignored default folder with query files
+/queries/
+# Datasource local storage ignored files
+/dataSources/
+/dataSources.local.xml
+# Keycloak sensitive files
+/keycloak/export/agrilink-realm.json
+/keycloak/import/agrilink-realm.json
+
+# Environment secrets
+/.env
+
+# IntelliJ workspace secrets
+/user-management-service/.idea/workspace.xml
