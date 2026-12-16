@@ -3,11 +3,13 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -15,6 +17,7 @@ import {
   ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiQuery,
   ApiSecurity,
   ApiTags,
 } from '@nestjs/swagger';
@@ -75,8 +78,22 @@ export class ReviewsController {
 
   @Get(':id')
   @ApiOperation({ summary: 'Consulter un avis' })
+  @ApiQuery({
+    name: 'includeUsers',
+    required: false,
+    type: Boolean,
+    description:
+      'Si true, enrichit la réponse avec les profils client et agriculteur depuis MS1 via Eureka',
+  })
   @ApiOkResponse({ description: "Détail de l'avis" })
-  obtenirAvisParId(@Param('id', ParseObjectIdPipe) id: string) {
+  obtenirAvisParId(
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Query('includeUsers') includeUsers?: string,
+    @Headers('authorization') authorization?: string,
+  ) {
+    if (includeUsers === 'true') {
+      return this.reviewsService.obtenirAvisAvecUtilisateurs(id, authorization);
+    }
     return this.reviewsService.obtenirAvisParId(id);
   }
 

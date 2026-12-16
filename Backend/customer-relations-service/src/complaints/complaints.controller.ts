@@ -2,17 +2,20 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiQuery,
   ApiSecurity,
   ApiTags,
 } from '@nestjs/swagger';
@@ -74,11 +77,27 @@ export class ComplaintsController {
     UserRole.AGRICULTEUR,
   )
   @ApiOperation({ summary: "Consulter le détail d'une réclamation" })
+  @ApiQuery({
+    name: 'includeUsers',
+    required: false,
+    type: Boolean,
+    description:
+      'Si true, enrichit la réclamation avec les informations du client depuis MS1 via Eureka',
+  })
   @ApiOkResponse({ description: 'Détail de la réclamation' })
   obtenirReclamationParId(
     @Param('id', ParseObjectIdPipe) id: string,
     @CurrentUser() utilisateur: UtilisateurReferenceDto,
+    @Query('includeUsers') includeUsers?: string,
+    @Headers('authorization') authorization?: string,
   ) {
+    if (includeUsers === 'true') {
+      return this.complaintsService.obtenirReclamationAvecClient(
+        id,
+        utilisateur,
+        authorization,
+      );
+    }
     return this.complaintsService.obtenirReclamationParId(id, utilisateur);
   }
 

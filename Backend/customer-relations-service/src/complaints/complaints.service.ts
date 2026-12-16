@@ -3,11 +3,14 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { UtilisateurReferenceDto } from '../common/dto/references/utilisateur-reference.dto';
 import { UserRole } from '../common/enums/user-role.enum';
+import { Ms1UserSummaryDto } from '../user-management/dto/ms1-user-summary.dto';
+import { UserManagementService } from '../user-management/user-management.service';
 import { CreateComplaintDto } from './dto/create-complaint.dto';
 import { UpdateComplaintStatusDto } from './dto/update-complaint-status.dto';
 import { ComplaintStatus } from './enums/complaint-status.enum';
@@ -20,6 +23,10 @@ const STAFF_ROLES: UserRole[] = [
 ];
 
 const CLOSE_ROLES: UserRole[] = [UserRole.ADMIN, UserRole.SERVICE_CLIENT];
+
+export interface ComplaintWithClient extends Record<string, unknown> {
+  client: Ms1UserSummaryDto | null;
+}
 
 @Injectable()
 export class ComplaintsService {
@@ -36,6 +43,7 @@ export class ComplaintsService {
   constructor(
     @InjectModel(Complaint.name)
     private readonly complaintModel: Model<Complaint>,
+    @Optional() private readonly userManagementService?: UserManagementService,
   ) {}
 
   async creerReclamation(
@@ -120,6 +128,33 @@ export class ComplaintsService {
     }
 
     return complaint;
+  }
+
+  async obtenirReclamationAvecClient(
+    id: string,
+    utilisateur: UtilisateurReferenceDto,
+    authorization?: string,
+  ): Promise<ComplaintWithClient> {
+    const complaint = await this.obtenirReclamationParId(id, utilisateur);
+    const base =
+      typeof (complaint as { toObject?: () => Record<string, unknown> })
+        .toObject === 'function'
+        ? (complaint as { toObject: () => Record<string, unknown> }).toObject()
+        : (complaint as unknown as Record<string, unknown>);
+
+    if (!this.userManagementService) {
+      return { ...base, client: null };
+    }
+
+    const client = await this.userManagementService.getUserByKeycloakId(
+      complaint.clientId,
+      authorization,
+    );
+
+    return {
+      ...base,
+      client,
+    };
   }
 
   async modifierStatut(
