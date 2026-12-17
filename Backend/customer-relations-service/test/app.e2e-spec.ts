@@ -10,6 +10,8 @@ import { ComplaintStatus } from '../src/complaints/enums/complaint-status.enum';
 import { AllExceptionsFilter } from '../src/common/filters/all-exceptions.filter';
 import { ReviewsController } from '../src/reviews/reviews.controller';
 import { ReviewsService } from '../src/reviews/reviews.service';
+import { UserManagementController } from '../src/user-management/user-management.controller';
+import { UserManagementService } from '../src/user-management/user-management.service';
 
 describe('Customer relations API (e2e)', () => {
   let app: INestApplication<App>;
@@ -37,6 +39,23 @@ describe('Customer relations API (e2e)', () => {
     ajouterMessage: jest.fn().mockResolvedValue({ contenu: 'Bonjour' }),
     obtenirMessagesParReclamation: jest.fn().mockResolvedValue([]),
   };
+  const userManagementService = {
+    getUserByKeycloakId: jest.fn().mockResolvedValue({
+      keycloakId: '1d61a4a5-b24b-4ef4-87e6-d9125c60f74c',
+      firstName: 'Sami',
+      lastName: 'Khelifi',
+      userRole: 'AGRICULTEUR',
+      status: 'ACTIVE',
+    }),
+    getCurrentUserProfile: jest.fn().mockResolvedValue({
+      id: 10,
+      keycloakId: '1d61a4a5-b24b-4ef4-87e6-d9125c60f74c',
+      firstName: 'Sami',
+      lastName: 'Khelifi',
+      userRole: 'AGRICULTEUR',
+      status: 'ACTIVE',
+    }),
+  };
 
   beforeEach(async () => {
     jest.clearAllMocks();
@@ -45,11 +64,13 @@ describe('Customer relations API (e2e)', () => {
         ReviewsController,
         ComplaintsController,
         ComplaintMessagesController,
+        UserManagementController,
       ],
       providers: [
         { provide: ReviewsService, useValue: reviewsService },
         { provide: ComplaintsService, useValue: complaintsService },
         { provide: ComplaintMessagesService, useValue: messagesService },
+        { provide: UserManagementService, useValue: userManagementService },
       ],
     }).compile();
 
@@ -158,5 +179,30 @@ describe('Customer relations API (e2e)', () => {
       .set('x-utilisateur-role', 'CLIENT')
       .send({ auteurId: 'client-001', contenu: '' })
       .expect(400);
+  });
+
+  it('GET /api/ms7/users/keycloak/:keycloakId interroge UserManagementService', () => {
+    return request(app.getHttpServer())
+      .get('/api/ms7/users/keycloak/1d61a4a5-b24b-4ef4-87e6-d9125c60f74c')
+      .set('Authorization', 'Bearer admin-jwt')
+      .expect(200)
+      .expect(() => {
+        expect(userManagementService.getUserByKeycloakId).toHaveBeenCalledWith(
+          '1d61a4a5-b24b-4ef4-87e6-d9125c60f74c',
+          'Bearer admin-jwt',
+        );
+      });
+  });
+
+  it('GET /api/ms7/users/me interroge le profil courant MS1', () => {
+    return request(app.getHttpServer())
+      .get('/api/ms7/users/me')
+      .set('Authorization', 'Bearer user-jwt')
+      .expect(200)
+      .expect(() => {
+        expect(userManagementService.getCurrentUserProfile).toHaveBeenCalledWith(
+          'Bearer user-jwt',
+        );
+      });
   });
 });

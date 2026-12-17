@@ -4,12 +4,15 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { UtilisateurReferenceDto } from '../common/dto/references/utilisateur-reference.dto';
 import { UserRole } from '../common/enums/user-role.enum';
 import { isDuplicateKeyError } from '../common/utils/is-duplicate-key';
+import { Ms1UserSummaryDto } from '../user-management/dto/ms1-user-summary.dto';
+import { UserManagementService } from '../user-management/user-management.service';
 import { CreateReviewDto } from './dto/create-review.dto';
 import { UpdateReviewDto } from './dto/update-review.dto';
 import { Review, ReviewDocument } from './schemas/review.schema';
@@ -20,10 +23,16 @@ export interface MoyenneNotes {
   nombreAvis: number;
 }
 
+export interface ReviewWithUsers extends Record<string, unknown> {
+  client: Ms1UserSummaryDto | null;
+  agriculteur: Ms1UserSummaryDto | null;
+}
+
 @Injectable()
 export class ReviewsService {
   constructor(
     @InjectModel(Review.name) private readonly reviewModel: Model<Review>,
+    @Optional() private readonly userManagementService?: UserManagementService,
   ) {}
 
   async creerAvis(
@@ -107,6 +116,39 @@ export class ReviewsService {
     }
 
     return review;
+  }
+
+  async obtenirAvisAvecUtilisateurs(
+    id: string,
+    authorization?: string,
+  ): Promise<ReviewWithUsers> {
+    const review = await this.obtenirAvisParId(id);
+    const base =
+      typeof (review as { toObject?: () => Record<string, unknown> })
+        .toObject === 'function'
+        ? (review as { toObject: () => Record<string, unknown> }).toObject()
+        : (review as unknown as Record<string, unknown>);
+
+    if (!this.userManagementService) {
+      return { ...base, client: null, agriculteur: null };
+    }
+
+    const [client, agriculteur] = await Promise.all([
+      this.userManagementService.getUserByKeycloakId(
+        review.clientId,
+        authorization,
+      ),
+      this.userManagementService.getUserByKeycloakId(
+        review.agriculteurId,
+        authorization,
+      ),
+    ]);
+
+    return {
+      ...base,
+      client,
+      agriculteur,
+    };
   }
 
   async obtenirAvisParAgriculteur(agriculteurId: string): Promise<ReviewDocument[]> {
