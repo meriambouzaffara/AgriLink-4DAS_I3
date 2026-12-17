@@ -10,7 +10,7 @@ services:
     environment:
       SERVER_PORT: "8083"
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka
-      KEYCLOAK_ISSUER_URI: http://localhost:8080/realms/agrilink
+      KEYCLOAK_ISSUER_URI: http://localhost:8081/realms/agrilink
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/agrilink/protocol/openid-connect/certs
       KEYCLOAK_BASE_URL: http://keycloak:8080
       KEYCLOAK_REALM: agrilink
