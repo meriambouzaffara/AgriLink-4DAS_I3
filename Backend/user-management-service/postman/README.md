@@ -5,11 +5,11 @@ Ce dossier contient la collection et l'environnement Postman pour tester l'ensem
 ## Fichiers
 
 - `AgriLink_MS1_Integration.postman_collection.json` : collection Postman v2.1.0 organisée en 7 dossiers (`0` à `6`) avec scripts de tests automatisés (`pm.test`) et sauvegarde automatique des tokens et identifiants.
-- `AgriLink_Local.postman_environment.json` : environnement local (`ms1Url=http://localhost:8083`, `ms2Url=http://localhost:8082`, `ms4Url=http://localhost:8084`, `keycloakUrl=http://localhost:8080`).
+- `AgriLink_Local.postman_environment.json` : environnement local (`ms1Url=http://localhost:8083`, `ms2Url=http://localhost:8082`, `ms4Url=http://localhost:8084`, `keycloakUrl=http://localhost:8081`).
 
 ## Prérequis de démarrage
 
-1. **Keycloak** (`http://localhost:8080`, realm `agrilink`, client `agrilink-frontend`)
+1. **Keycloak** (`http://localhost:8081`, realm `agrilink`, client `agrilink-frontend`)
 2. **Eureka Server** (`http://localhost:8761`)
 3. **RabbitMQ** (`localhost:5672`, pour les scénarios asynchrone MS1 → MS2)
 4. **MySQL** (pour MS4 `delivery_db`)
