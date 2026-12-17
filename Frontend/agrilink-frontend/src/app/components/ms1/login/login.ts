@@ -74,7 +74,7 @@ export class Login implements OnInit {
   private mapLoginError(err: unknown): string {
     if (err instanceof HttpErrorResponse) {
       if (err.status === 0) {
-        return "Impossible de contacter Keycloak (http://localhost:8080). Vérifiez que le serveur d'authentification est démarré.";
+        return "Impossible de contacter Keycloak (http://localhost:8081). Vérifiez que le serveur d'authentification est démarré.";
       }
       if (err.status === 401 || err.status === 400) {
         const desc = err.error?.error_description || '';

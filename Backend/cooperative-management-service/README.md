@@ -149,7 +149,8 @@ MS5 est configuré comme resource server OAuth2 pour Keycloak :
 
 - `KEYCLOAK_ISSUER_URI` : URL du realm Keycloak ;
 - `KEYCLOAK_JWK_SET_URI` : URL des clés publiques du realm ;
-- Valeurs locales par défaut : `http://localhost:8080/realms/agrilink`.
+- Valeurs locales par défaut : `http://localhost:8081/realms/agrilink`.
+- En exécution dans Docker, l'issuer du token reste `http://localhost:8081/realms/agrilink`, mais l'URL JWK peut être surchargée vers `http://keycloak:8080/realms/agrilink/protocol/openid-connect/certs` via `KEYCLOAK_JWK_SET_URI`.
 
 Tous les endpoints MS5 nécessitent désormais un JWT Bearer, sauf l’Actuator et Swagger. Le JWT doit avoir été obtenu auprès du realm `agrilink`.
 
