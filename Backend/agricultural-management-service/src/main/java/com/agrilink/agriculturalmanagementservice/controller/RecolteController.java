@@ -3,6 +3,8 @@ package com.agrilink.agriculturalmanagementservice.controller;
 import com.agrilink.agriculturalmanagementservice.dto.RecolteCreationDTO;
 import com.agrilink.agriculturalmanagementservice.dto.RecolteReponseDTO;
 import com.agrilink.agriculturalmanagementservice.dto.RecolteStatutModificationDTO;
+import com.agrilink.agriculturalmanagementservice.dto.ReservationQuantiteRequest;
+import com.agrilink.agriculturalmanagementservice.dto.ReservationQuantiteResponse;
 import com.agrilink.agriculturalmanagementservice.enums.StatutRecolte;
 import com.agrilink.agriculturalmanagementservice.exception.DonneesInvalidesException;
 import com.agrilink.agriculturalmanagementservice.service.RecolteService;
@@ -97,5 +99,12 @@ public class RecolteController {
 
         RecolteReponseDTO recolteModifiee = recolteService.modifierStatutRecolte(id, statutFinal);
         return ResponseEntity.ok(recolteModifiee);
+    }
+
+    @PostMapping("/recoltes/{id}/reserver")
+    public ResponseEntity<ReservationQuantiteResponse> reserverQuantite(
+            @PathVariable UUID id,
+            @Valid @RequestBody ReservationQuantiteRequest request) {
+        return ResponseEntity.ok(recolteService.reserverQuantite(id, request));
     }
 }

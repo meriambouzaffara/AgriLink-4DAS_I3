@@ -14,14 +14,14 @@
       <div class="hero__underline"></div>
       <p class="hero__desc">{{ currentSlideData.desc }}</p>
       <div class="hero__cta-group">
-        <a routerLink="/marketplace" class="btn-primary hero__btn">
-          Explorer la Marketplace
-          <span class="btn-icon"><i class="fa fa-shopping-basket"></i></span>
+        <a routerLink="/login" class="btn-primary hero__btn">
+          Connexion
+          <span class="btn-icon"><i class="fa fa-sign-in-alt"></i></span>
         </a>
-        <button class="btn-outline hero__btn-outline" (click)="scrollToServices()">
-          Nos services
-          <span class="btn-icon"><i class="fa fa-arrow-down"></i></span>
-        </button>
+        <a routerLink="/register" class="btn-outline hero__btn-outline">
+          Inscription
+          <span class="btn-icon"><i class="fa fa-user-plus"></i></span>
+        </a>
       </div>
     </div>
   </div>

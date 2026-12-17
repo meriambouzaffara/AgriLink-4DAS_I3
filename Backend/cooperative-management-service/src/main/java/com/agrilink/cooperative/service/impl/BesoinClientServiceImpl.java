@@ -7,6 +7,7 @@ import com.agrilink.cooperative.entity.StatutBesoin;
 import com.agrilink.cooperative.exception.BusinessException;
 import com.agrilink.cooperative.exception.ResourceNotFoundException;
 import com.agrilink.cooperative.mapper.BesoinClientMapper;
+import com.agrilink.cooperative.openfeign.AgriculturalManagementClient;
 import com.agrilink.cooperative.repository.BesoinClientRepository;
 import com.agrilink.cooperative.service.BesoinClientService;
 import lombok.RequiredArgsConstructor;
@@ -14,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -22,9 +24,13 @@ public class BesoinClientServiceImpl implements BesoinClientService {
 
     private final BesoinClientRepository besoinClientRepository;
     private final BesoinClientMapper mapper;
+    private final AgriculturalManagementClient agriculturalManagementClient;
 
     @Override
     public BesoinClientResponse createBesoin(BesoinClientRequest request) {
+        // Verification synchrone MS2 : le produit doit exister.
+        agriculturalManagementClient.getProduitById(request.getProductId());
+
         BesoinClient entity = mapper.toEntity(request);
         BesoinClient saved = besoinClientRepository.save(entity);
         return mapper.toResponse(saved);
@@ -32,7 +38,7 @@ public class BesoinClientServiceImpl implements BesoinClientService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<BesoinClientResponse> getAllBesoins(Long clientId, Long productId, StatutBesoin statut) {
+    public List<BesoinClientResponse> getAllBesoins(Long clientId, UUID productId, StatutBesoin statut) {
         return besoinClientRepository.search(clientId, productId, statut).stream()
                 .map(mapper::toResponse)
                 .toList();

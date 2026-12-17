@@ -2,9 +2,12 @@ package com.agrilink.cooperative.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 /**
  * Represente une quantite proposee par un agriculteur a partir
@@ -30,8 +33,9 @@ public class PropositionRecolte {
     @Column(nullable = false)
     private Long agriculteurId;
 
-    @Column(nullable = false)
-    private Long recolteId;
+    @Column(nullable = false, length = 36)
+    @JdbcTypeCode(SqlTypes.CHAR)
+    private UUID recolteId;
 
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal quantiteProposee;

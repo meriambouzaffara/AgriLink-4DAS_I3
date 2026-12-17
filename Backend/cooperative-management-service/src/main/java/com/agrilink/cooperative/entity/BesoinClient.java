@@ -2,10 +2,13 @@ package com.agrilink.cooperative.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 /**
  * Represente le besoin d'un client en un produit agricole, avec la
@@ -27,8 +30,9 @@ public class BesoinClient {
     @Column(nullable = false)
     private Long clientId;
 
-    @Column(nullable = false)
-    private Long productId;
+    @Column(nullable = false, length = 36)
+    @JdbcTypeCode(SqlTypes.CHAR)
+    private UUID productId;
 
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal quantiteDemandee;

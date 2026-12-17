@@ -1,0 +1,13 @@
+$kind: http-request
+url: http://localhost:8081/realms/agrilink/protocol/openid-connect/token
+method: POST
+headers:
+  Content-Type: application/x-www-form-urlencoded
+body:
+  type: urlencoded
+  content:
+    grant_type: password
+    client_id: agrilink-frontend
+    username: agri_gateway_01
+    password: Password123!
+order: 2000

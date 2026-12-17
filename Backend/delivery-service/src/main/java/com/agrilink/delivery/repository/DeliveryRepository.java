@@ -5,6 +5,7 @@ import com.agrilink.delivery.enums.DeliveryStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -19,4 +20,6 @@ public interface DeliveryRepository extends JpaRepository<Delivery, UUID> {
     List<Delivery> findByTransporterId(UUID transporterId);
 
     List<Delivery> findByStatus(DeliveryStatus status);
+
+    long countByTransporterIdAndStatusIn(UUID transporterId, Collection<DeliveryStatus> statuses);
 }

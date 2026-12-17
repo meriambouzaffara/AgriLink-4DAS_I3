@@ -1,0 +1,214 @@
+<section class="ms1-hero">
+  <div class="ms1-hero__overlay"></div>
+  <div class="container ms1-hero__content">
+    <span class="ms1-hero__subtitle">{{ roleMeta().subtitle }}</span>
+    <h1 class="ms1-hero__title">{{ roleMeta().title }}</h1>
+    <div class="ms1-hero__brush"></div>
+    <div class="ms1-hero__breadcrumb">
+      <a routerLink="/">Accueil</a>
+      <span class="sep">→</span>
+      <span class="current">{{ roleMeta().badge }}</span>
+    </div>
+  </div>
+  <div class="grass-divider-wave"></div>
+</section>
+
+<main class="ms1-profile-page">
+  <div class="container">
+    @if (loading()) {
+      <div class="profile-card loading-state" role="status">
+        <i class="fa fa-spinner fa-spin"></i>
+        <span>Chargement de votre profil AgriLink...</span>
+      </div>
+    } @else {
+      <!-- PROFILE SUMMARY HEADER -->
+      <div class="profile-banner-card">
+        <div class="pb-main">
+          <div class="pb-avatar">{{ initials() }}</div>
+          <div class="pb-info">
+            <div class="pb-title-row">
+              <h2>
+                @if (profile(); as p) {
+                  {{ p.firstName }} {{ p.lastName }}
+                } @else {
+                  {{ authService.currentUsername() }}
+                }
+              </h2>
+              <span class="role-badge">
+                <i class="fa" [class]="roleMeta().icon"></i>
+                {{ roleMeta().badge }}
+              </span>
+              @if (profile(); as p) {
+                <span class="status-pill" [class.inactive]="p.status === 'INACTIVE'">
+                  {{ p.status === 'ACTIVE' ? 'Compte Actif' : 'Compte Désactivé' }}
+                </span>
+              }
+            </div>
+            <p class="pb-sub">
+              @if (authService.session()?.email) {
+                <span><i class="fa fa-envelope"></i> {{ authService.session()?.email }}</span>
+              }
+            </p>
+          </div>
+        </div>
+
+        <div class="pb-actions">
+          @if (!editing() && profile()) {
+            <button type="button" class="btn-primary" (click)="startEdit()">
+              <i class="fa fa-pen"></i>
+              <span>Modifier mes informations</span>
+            </button>
+          }
+          <button type="button" class="btn-logout" (click)="authService.logout(true)">
+            <i class="fa fa-sign-out-alt"></i>
+            <span>Déconnexion</span>
+          </button>
+        </div>
+      </div>
+
+      @if (errorMessage()) {
+        <div class="ms1-alert ms1-alert-error" role="alert">
+          <i class="fa fa-exclamation-circle"></i>
+          <span>{{ errorMessage() }}</span>
+        </div>
+      }
+
+      @if (successMessage()) {
+        <div class="ms1-alert ms1-alert-success" role="status">
+          <i class="fa fa-check-circle"></i>
+          <span>{{ successMessage() }}</span>
+        </div>
+      }
+
+      <div class="profile-grid">
+        <!-- PERSONAL DETAILS / EDIT FORM -->
+        <div class="profile-card">
+          <div class="section-head">
+            <h3>
+              @if (missingProfile() && activeRole() === 'ADMIN') {
+                Compte Administrateur
+              } @else if (missingProfile()) {
+                Compléter mon profil
+              } @else if (editing()) {
+                Modifier mes informations personnelles
+              } @else {
+                Informations personnelles
+              }
+            </h3>
+          </div>
+
+          @if (missingProfile() && activeRole() === 'ADMIN') {
+            <div class="info-list">
+              <div class="info-item">
+                <span>Nom d'utilisateur</span>
+                <strong>{{ authService.session()?.username }}</strong>
+              </div>
+              <div class="info-item">
+                <span>Email</span>
+                <strong>{{ authService.session()?.email || 'Non renseigné' }}</strong>
+              </div>
+              <div class="info-item">
+                <span>Rôle</span>
+                <strong>ADMIN</strong>
+              </div>
+            </div>
+          } @else if (editing()) {
+            <form [formGroup]="form" (ngSubmit)="saveProfile()" class="ms1-form">
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="prof-first">Prénom *</label>
+                  <input id="prof-first" type="text" formControlName="firstName" />
+                  @if (form.controls.firstName.touched && form.controls.firstName.invalid) {
+                    <small class="field-error">Le prénom est obligatoire.</small>
+                  }
+                </div>
+
+                <div class="form-group">
+                  <label for="prof-last">Nom *</label>
+                  <input id="prof-last" type="text" formControlName="lastName" />
+                  @if (form.controls.lastName.touched && form.controls.lastName.invalid) {
+                    <small class="field-error">Le nom est obligatoire.</small>
+                  }
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="prof-phone">Téléphone</label>
+                <input id="prof-phone" type="text" formControlName="phone" placeholder="Ex: 22123456" />
+              </div>
+
+              <div class="form-group">
+                <label for="prof-address">{{ roleMeta().addressLabel }}</label>
+                <input id="prof-address" type="text" formControlName="address" placeholder="Votre adresse" />
+              </div>
+
+              <div class="edit-actions">
+                @if (!missingProfile()) {
+                  <button type="button" class="btn-secondary" (click)="cancelEdit()" [disabled]="saving()">
+                    Annuler
+                  </button>
+                }
+                <button type="submit" class="btn-primary" [disabled]="saving()">
+                  @if (saving()) {
+                    <i class="fa fa-spinner fa-spin"></i>
+                    <span>Enregistrement...</span>
+                  } @else {
+                    <i class="fa fa-save"></i>
+                    <span>Enregistrer</span>
+                  }
+                </button>
+              </div>
+            </form>
+          } @else if (profile(); as p) {
+            <div class="info-list">
+              <div class="info-item">
+                <span>Prénom</span>
+                <strong>{{ p.firstName }}</strong>
+              </div>
+              <div class="info-item">
+                <span>Nom</span>
+                <strong>{{ p.lastName }}</strong>
+              </div>
+              <div class="info-item">
+                <span>Téléphone</span>
+                <strong>{{ p.phone || 'Non renseigné' }}</strong>
+              </div>
+              <div class="info-item">
+                <span>{{ roleMeta().addressLabel }}</span>
+                <strong>{{ p.address || 'Non renseignée' }}</strong>
+              </div>
+              <div class="info-item">
+                <span>Rôle métier</span>
+                <strong>{{ p.userRole }}</strong>
+              </div>
+              <div class="info-item">
+                <span>Membre depuis</span>
+                <strong>{{ p.createdAt | date: 'dd/MM/yyyy HH:mm' }}</strong>
+              </div>
+            </div>
+          }
+        </div>
+
+        <!-- WORKSPACE SHORTCUTS -->
+        <aside class="profile-card">
+          <div class="section-head">
+            <h3>Mon espace {{ roleMeta().badge }}</h3>
+          </div>
+          <p class="workspace-desc">
+            Accédez rapidement aux modules AgriLink dédiés à votre rôle.
+          </p>
+
+          <div class="workspace-links">
+            @for (link of roleMeta().workspaceLinks; track link.route) {
+              <a [routerLink]="link.route" class="workspace-link-card">
+                <div class="wl-icon"><i class="fa" [class]="link.icon"></i></div>
+                <span>{{ link.label }}</span>
+                <i class="fa fa-arrow-right wl-arrow"></i>
+              </a>
+            }
+          </div>
+        </aside>
+      </div>
+    }
+  </div>
+</main>

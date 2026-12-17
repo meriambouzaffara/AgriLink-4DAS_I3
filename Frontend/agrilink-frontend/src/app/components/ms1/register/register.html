@@ -1,0 +1,157 @@
+<main class="auth-viewport">
+  <div class="auth-bg-shape auth-bg-shape--1"></div>
+  <div class="auth-bg-shape auth-bg-shape--2"></div>
+
+  <div class="auth-center-card auth-center-card--wide auth-animate-in">
+    <div class="auth-top-bar">
+      <a routerLink="/" class="auth-brand" title="Retour à l'accueil">
+        <img src="logo_Agrilink.png" alt="AgriLink" />
+      </a>
+      <a routerLink="/" class="auth-home-link">
+        <i class="fa fa-arrow-left"></i> Accueil
+      </a>
+    </div>
+
+    <!-- Animated Switch Tabs -->
+    <div class="auth-mode-switch">
+      <a routerLink="/login" class="switch-pill">
+        <i class="fa fa-sign-in-alt"></i> Connexion
+      </a>
+      <span class="switch-pill active">
+        <i class="fa fa-user-plus"></i> Inscription
+      </span>
+    </div>
+
+    <div class="auth-card-title">
+      <h1>Créer un compte AgriLink</h1>
+      <p>Choisissez votre profil et complétez vos informations.</p>
+    </div>
+
+    <!-- ROLE SELECTOR -->
+    <div class="role-selector-grid">
+      @for (opt of roleOptions; track opt.role) {
+        <button
+          type="button"
+          class="role-card"
+          [class.selected]="selectedRole() === opt.role"
+          (click)="selectRole(opt.role)"
+        >
+          <div class="role-card__icon">
+            <i class="fa" [class]="opt.icon"></i>
+          </div>
+          <div class="role-card__body">
+            <strong>{{ opt.label }}</strong>
+            <span>{{ opt.subtitle }}</span>
+          </div>
+          @if (selectedRole() === opt.role) {
+            <i class="fa fa-check-circle role-check"></i>
+          }
+        </button>
+      }
+    </div>
+
+    @if (errorMessage()) {
+      <div class="ms1-alert ms1-alert-error" role="alert">
+        <i class="fa fa-exclamation-circle"></i>
+        <span>{{ errorMessage() }}</span>
+      </div>
+    }
+
+    @if (successMessage()) {
+      <div class="ms1-alert ms1-alert-success" role="status">
+        <i class="fa fa-check-circle"></i>
+        <span>{{ successMessage() }}</span>
+      </div>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="onSubmit()" class="register-form">
+      <div class="form-row">
+        <div class="form-group">
+          <label for="reg-firstname">Prénom *</label>
+          <input id="reg-firstname" type="text" formControlName="firstName" placeholder="Ex: Yosr" />
+          @if (form.controls.firstName.touched && form.controls.firstName.invalid) {
+            <small class="field-error">Le prénom est obligatoire.</small>
+          }
+        </div>
+
+        <div class="form-group">
+          <label for="reg-lastname">Nom *</label>
+          <input id="reg-lastname" type="text" formControlName="lastName" placeholder="Ex: Ben Ammar" />
+          @if (form.controls.lastName.touched && form.controls.lastName.invalid) {
+            <small class="field-error">Le nom est obligatoire.</small>
+          }
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="reg-username">Nom d'utilisateur *</label>
+          <input id="reg-username" type="text" formControlName="username" placeholder="Ex: yosr_agri" />
+          @if (form.controls.username.touched && form.controls.username.invalid) {
+            <small class="field-error">Le nom d'utilisateur est obligatoire.</small>
+          }
+        </div>
+
+        <div class="form-group">
+          <label for="reg-email">Adresse email *</label>
+          <input id="reg-email" type="email" formControlName="email" placeholder="Ex: yosr@agrilink.tn" />
+          @if (form.controls.email.touched && form.controls.email.invalid) {
+            <small class="field-error">Veuillez saisir un email valide.</small>
+          }
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="reg-password">Mot de passe (8 caractères min.) *</label>
+          <input
+            id="reg-password"
+            type="password"
+            formControlName="password"
+            placeholder="Minimum 8 caractères"
+          />
+          @if (form.controls.password.touched && form.controls.password.invalid) {
+            <small class="field-error">8 à 100 caractères requis.</small>
+          }
+        </div>
+
+        <div class="form-group">
+          <label for="reg-phone">Téléphone ({{ activeRoleMeta().label }})</label>
+          <input
+            id="reg-phone"
+            type="text"
+            formControlName="phone"
+            [placeholder]="activeRoleMeta().phonePlaceholder"
+          />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="reg-address">{{ activeRoleMeta().addressLabel }}</label>
+        <input
+          id="reg-address"
+          type="text"
+          formControlName="address"
+          [placeholder]="activeRoleMeta().addressPlaceholder"
+        />
+      </div>
+
+      <button type="submit" class="btn-primary btn-full" [disabled]="loading()">
+        @if (loading()) {
+          <i class="fa fa-spinner fa-spin"></i>
+          <span>Création du compte...</span>
+        } @else {
+          <span>Créer mon compte ({{ activeRoleMeta().label }})</span>
+          <span class="btn-icon"><i class="fa fa-arrow-right"></i></span>
+        }
+      </button>
+    </form>
+
+    <div class="auth-footer-switch">
+      <span>Vous avez déjà un compte ?</span>
+      <a routerLink="/login" class="auth-switch-btn">
+        Se connecter <i class="fa fa-arrow-right"></i>
+      </a>
+    </div>
+  </div>
+</main>
