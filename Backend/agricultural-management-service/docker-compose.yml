@@ -1,0 +1,51 @@
+services:
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: agrilink-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - agrilink-network
+
+  agricultural-management-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: agricultural-management-service
+    ports:
+      - "8082:8082"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: 8082
+      SPRING_DATASOURCE_URL: jdbc:h2:file:/data/agrilinkdb;DB_CLOSE_ON_EXIT=FALSE
+      SPRING_H2_CONSOLE_SETTINGS_WEB_ALLOW_OTHERS: "true"
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: guest
+      RABBITMQ_PASSWORD: guest
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: ${EUREKA_URL:-http://host.docker.internal:8761/eureka}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - h2_data:/data
+    networks:
+      - agrilink-network
+    restart: unless-stopped
+
+volumes:
+  h2_data:
+
+networks:
+  agrilink-network:
+    driver: bridge
