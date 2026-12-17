@@ -5,11 +5,13 @@ import com.agrilink.cooperative.dto.BesoinClientResponse;
 import com.agrilink.cooperative.entity.BesoinClient;
 import com.agrilink.cooperative.entity.StatutBesoin;
 import com.agrilink.cooperative.exception.BusinessException;
+import com.agrilink.cooperative.exception.ForbiddenException;
 import com.agrilink.cooperative.exception.ResourceNotFoundException;
 import com.agrilink.cooperative.mapper.BesoinClientMapper;
 import com.agrilink.cooperative.openfeign.AgriculturalManagementClient;
 import com.agrilink.cooperative.repository.BesoinClientRepository;
 import com.agrilink.cooperative.service.BesoinClientService;
+import com.agrilink.cooperative.service.UserVerificationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,9 +27,12 @@ public class BesoinClientServiceImpl implements BesoinClientService {
     private final BesoinClientRepository besoinClientRepository;
     private final BesoinClientMapper mapper;
     private final AgriculturalManagementClient agriculturalManagementClient;
+    private final UserVerificationService userVerificationService;
 
     @Override
     public BesoinClientResponse createBesoin(BesoinClientRequest request) {
+        request.setClientId(userVerificationService.getVerifiedActiveUser("CLIENT").id());
+
         // Verification synchrone MS2 : le produit doit exister.
         agriculturalManagementClient.getProduitById(request.getProductId());
 
@@ -39,6 +44,13 @@ public class BesoinClientServiceImpl implements BesoinClientService {
     @Override
     @Transactional(readOnly = true)
     public List<BesoinClientResponse> getAllBesoins(Long clientId, UUID productId, StatutBesoin statut) {
+        var currentUser = userVerificationService.getVerifiedActiveUser();
+        if ("CLIENT".equalsIgnoreCase(currentUser.userRole())) {
+            clientId = currentUser.id();
+        } else if (!"RESPONSABLE_COOPERATIVE".equalsIgnoreCase(currentUser.userRole())
+                && !"ADMIN".equalsIgnoreCase(currentUser.userRole())) {
+            throw new ForbiddenException("Role non autorise a consulter les besoins.");
+        }
         return besoinClientRepository.search(clientId, productId, statut).stream()
                 .map(mapper::toResponse)
                 .toList();
@@ -47,23 +59,31 @@ public class BesoinClientServiceImpl implements BesoinClientService {
     @Override
     @Transactional(readOnly = true)
     public BesoinClientResponse getBesoinById(Long id) {
+        var currentUser = userVerificationService.getVerifiedActiveUser();
         BesoinClient entity = findById(id);
+        if ("CLIENT".equalsIgnoreCase(currentUser.userRole())) {
+            requireOwner(entity, currentUser.id());
+        } else if (!"RESPONSABLE_COOPERATIVE".equalsIgnoreCase(currentUser.userRole())
+                && !"ADMIN".equalsIgnoreCase(currentUser.userRole())) {
+            throw new ForbiddenException("Role non autorise a consulter les besoins.");
+        }
         return mapper.toResponse(entity);
     }
 
     @Override
     public BesoinClientResponse updateBesoin(Long id, BesoinClientRequest request) {
-        BesoinClient entity = findById(id);
+        BesoinClient entity = findOwnedByCurrentClient(id);
         if (entity.getStatut() == StatutBesoin.SATISFAIT || entity.getStatut() == StatutBesoin.ANNULE) {
             throw new BusinessException("Impossible de modifier un besoin déjà " + entity.getStatut());
         }
+        request.setClientId(entity.getClientId());
         mapper.updateEntityFromRequest(entity, request);
         return mapper.toResponse(besoinClientRepository.save(entity));
     }
 
     @Override
     public void deleteBesoin(Long id) {
-        BesoinClient entity = findById(id);
+        BesoinClient entity = findOwnedByCurrentClient(id);
         if (entity.getAnnonceCollecte() != null) {
             throw new BusinessException("Impossible de supprimer un besoin déjà pris en charge par une annonce de collecte.");
         }
@@ -72,7 +92,7 @@ public class BesoinClientServiceImpl implements BesoinClientService {
 
     @Override
     public BesoinClientResponse annulerBesoin(Long id) {
-        BesoinClient entity = findById(id);
+        BesoinClient entity = findOwnedByCurrentClient(id);
         if (entity.getStatut() == StatutBesoin.SATISFAIT) {
             throw new BusinessException("Impossible d'annuler un besoin déjà satisfait.");
         }
@@ -83,5 +103,18 @@ public class BesoinClientServiceImpl implements BesoinClientService {
     private BesoinClient findById(Long id) {
         return besoinClientRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Besoin client introuvable avec l'identifiant: " + id));
+    }
+
+    private BesoinClient findOwnedByCurrentClient(Long id) {
+        Long currentClientId = userVerificationService.getVerifiedActiveUser("CLIENT").id();
+        BesoinClient besoin = findById(id);
+        requireOwner(besoin, currentClientId);
+        return besoin;
+    }
+
+    private void requireOwner(BesoinClient besoin, Long currentClientId) {
+        if (!currentClientId.equals(besoin.getClientId())) {
+            throw new ForbiddenException("Ce besoin n'appartient pas au client authentifie.");
+        }
     }
 }

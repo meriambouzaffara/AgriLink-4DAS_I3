@@ -10,7 +10,7 @@ services:
     environment:
       SERVER_PORT: "8083"
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka
-      KEYCLOAK_ISSUER_URI: http://localhost:8081/realms/agrilink
+      KEYCLOAK_ISSUER_URI: http://localhost:8080/realms/agrilink
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/agrilink/protocol/openid-connect/certs
       KEYCLOAK_BASE_URL: http://keycloak:8080
       KEYCLOAK_REALM: agrilink
@@ -70,7 +70,7 @@ services:
       - "9000:9000"
     environment:
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka
-      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: http://localhost:8081/realms/agrilink
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: http://localhost:8080/realms/agrilink
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/agrilink/protocol/openid-connect/certs
     depends_on:
       user-management-service:
@@ -107,12 +107,12 @@ services:
       - start-dev
       - --import-realm
     ports:
-      - "8081:8080"
+      - "8080:8080"
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: "${KC_BOOTSTRAP_ADMIN_USERNAME:?Define KC_BOOTSTRAP_ADMIN_USERNAME in Backend/.env}"
       KC_BOOTSTRAP_ADMIN_PASSWORD: "${KC_BOOTSTRAP_ADMIN_PASSWORD:?Define KC_BOOTSTRAP_ADMIN_PASSWORD in Backend/.env}"
       KC_HTTP_ENABLED: "true"
-      KC_HOSTNAME: "http://localhost:8081"
+      KC_HOSTNAME: "http://localhost:8080"
       KC_HEALTH_ENABLED: "true"
       KEYCLOAK_ADMIN_CLIENT_SECRET: "${KEYCLOAK_ADMIN_CLIENT_SECRET:?Define KEYCLOAK_ADMIN_CLIENT_SECRET in Backend/.env}"
     volumes:

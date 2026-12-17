@@ -1,41 +1,45 @@
-### MS5 -> MS2 : test local sans MS1 ni token
-### Creer d'abord un produit et une recolte dans MS2.
-### Remplacer les deux UUID ci-dessous par les IDs retournes par MS2.
+### MS5 -> MS1/MS2 : parcours local
+### Remplacer les tokens et UUID par des valeurs de test locales.
 
 @ms5 = http://localhost:8085
+@ms2 = http://localhost:8082
+@clientToken = REPLACE_WITH_CLIENT_ACCESS_TOKEN
+@responsableToken = REPLACE_WITH_RESPONSABLE_ACCESS_TOKEN
+@agriculteurToken = REPLACE_WITH_AGRICULTEUR_ACCESS_TOKEN
 @productId = REPLACE_WITH_MS2_PRODUCT_UUID
 @harvestId = REPLACE_WITH_MS2_HARVEST_UUID
 
-### 1. Creer un besoin
+### 1. Creer un besoin (clientId est ignore et derive du profil MS1)
 POST {{ms5}}/api/ms5/besoins
+Authorization: Bearer {{clientToken}}
 Content-Type: application/json
 
 {
-  "clientId": 1,
+  "clientId": 99999,
   "productId": "{{productId}}",
   "quantiteDemandee": 10,
   "dateSouhaitee": "2027-01-15",
-  "description": "Test OpenFeign vers MS2"
+  "description": "Test OpenFeign MS5 vers MS1"
 }
 
-### 2. Creer une annonce (remplacer besoinId par l'ID retourne ci-dessus)
+### 2. Creer une annonce (responsableId est derive du profil MS1)
 POST {{ms5}}/api/ms5/annonces-collecte
+Authorization: Bearer {{responsableToken}}
 Content-Type: application/json
 
 {
   "besoinId": 1,
-  "responsableId": 2,
   "quantiteObjectif": 10,
   "dateLimite": "2027-01-20",
   "description": "Test de collecte"
 }
 
-### 3. Creer une proposition (remplacer annonceId par l'ID retourne ci-dessus)
+### 3. Creer une proposition (agriculteurId est derive de MS1; la recolte doit lui appartenir)
 POST {{ms5}}/api/ms5/annonces-collecte/1/propositions
+Authorization: Bearer {{agriculteurToken}}
 Content-Type: application/json
 
 {
-  "agriculteurId": 3,
   "recolteId": "{{harvestId}}",
   "quantiteProposee": 10,
   "commentaire": "Test de proposition"
@@ -43,6 +47,7 @@ Content-Type: application/json
 
 ### 4. Accepter et reserver la quantite dans MS2
 PATCH {{ms5}}/api/ms5/propositions/1/decision
+Authorization: Bearer {{responsableToken}}
 Content-Type: application/json
 
 {
@@ -50,8 +55,9 @@ Content-Type: application/json
   "quantiteAcceptee": 10
 }
 
-### 5. Enregistrer la reception; MS5 publie ensuite l'evenement RabbitMQ
+### 5. Enregistrer la reception; MS5 stocke l'evenement dans l'Outbox
 PATCH {{ms5}}/api/ms5/propositions/1/reception
+Authorization: Bearer {{responsableToken}}
 Content-Type: application/json
 
 {
@@ -59,5 +65,5 @@ Content-Type: application/json
 }
 
 ### 6. Verifier la recolte mise a jour dans MS2
-GET http://localhost:8082/api/ms2/recoltes/{{harvestId}}
+GET {{ms2}}/api/ms2/recoltes/{{harvestId}}
 Accept: application/json

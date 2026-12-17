@@ -1,5 +1,5 @@
 $kind: http-request
-url: http://localhost:8081/realms/agrilink/protocol/openid-connect/token
+url: http://localhost:8080/realms/agrilink/protocol/openid-connect/token
 method: POST
 headers:
   Content-Type: application/x-www-form-urlencoded

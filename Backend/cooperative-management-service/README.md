@@ -44,7 +44,9 @@ Le client Feign de MS5 expose les appels suivants :
 |---|---|---|
 | Création d’un besoin | `GET /api/ms2/products/{id}` | Confirmer que le produit existe |
 | Création d’une proposition | `GET /api/ms2/recoltes/{id}` | Vérifier l’existence et la disponibilité de la récolte, sa quantité disponible et sa correspondance avec le produit demandé |
-| Acceptation d’une proposition | `POST /api/ms2/recoltes/{id}/reserver` | Demander la réservation de la quantité acceptée |
+| Acceptation d’une proposition | `POST /api/ms2/recoltes/{id}/reserver` (appel interne Feign) | Demander à MS2 de réserver la quantité acceptée |
+
+Cet endpoint de réservation est nécessaire au fonctionnement de la communication synchrone, mais il est appelé automatiquement par MS5. Pour tester le parcours normal dans Postman, envoie `PATCH /api/ms5/propositions/{id}/decision` avec le statut `ACCEPTEE` et la quantité acceptée; MS5 appellera ensuite MS2. Le `POST` direct vers MS2 sert uniquement à tester cet endpoint séparément.
 
 Lorsqu’une proposition est acceptée, le déroulement est le suivant :
 
@@ -54,13 +56,13 @@ Lorsqu’une proposition est acceptée, le déroulement est le suivant :
 
 La réponse de MS2 confirme la réservation de la quantité; la décision métier d’accepter la proposition reste prise et enregistrée par MS5. Si MS2 ne confirme pas, MS5 ne doit pas enregistrer l’acceptation.
 
-Les appels Feign ont un délai maximal de connexion configuré à **3 secondes** et un délai de lecture de **5 secondes**. En cas d’indisponibilité ou de délai dépassé, l’opération dépendante de MS2 échoue; les indisponibilités Feign concernées sont renvoyées comme une erreur **503 Service Unavailable**. Aucun résultat de vérification fictif ne remplace la réponse de MS2.
+Concrètement, MS5 attend au maximum **3 secondes pour se connecter à MS2**, puis **5 secondes pour recevoir sa réponse**. Si MS2 est arrêté ou répond trop tard, MS5 arrête l’opération et renvoie une erreur **503 — service temporairement indisponible**. MS5 ne fait pas semblant que la vérification ou la réservation a réussi.
 
 ## Communication asynchrone — MS5 → RabbitMQ → MS2
 
 La communication asynchrone concerne une autre étape du cycle métier : **la réception réelle de la récolte au dépôt**. Elle ne sert pas à accepter la proposition ni à réserver la quantité.
 
-Quand MS5 enregistre une réception, il publie un événement nommé `QuantiteRecolteRecue` dans la file durable :
+Quand MS5 enregistre une réception, il sauvegarde l’événement `QuantiteRecolteRecue` dans la table Outbox dans la même transaction métier. Le publisher MS5 l’envoie ensuite avec confirmation du broker dans la file durable :
 
 `quantiteRecolteRecueQueue`
 
@@ -78,11 +80,16 @@ MS2 possède un consumer RabbitMQ qui écoute cette file. À la réception du me
 
 Le déroulement est donc :
 
-1. MS5 enregistre la quantité réellement reçue sur la proposition.
-2. Le producteur de MS5 publie l’événement dans RabbitMQ.
-3. Le consumer de MS2 reçoit l’événement et met à jour la récolte.
+1. MS5 enregistre la quantité réellement reçue sur la proposition et l’événement Outbox de façon atomique.
+2. Le publisher MS5 envoie l’événement persistant dans RabbitMQ et ne le marque publié qu’après confirmation.
+3. Le consumer de MS2 reçoit l’événement et met à jour la récolte de façon idempotente.
+4. En cas d’échec de traitement, MS2 retente trois fois puis route le message vers `quantiteRecolteRecue.dlq`.
 
-MS5 n’attend pas une réponse métier de MS2 pour cette mise à jour. Lorsque MS2 consomme le message immédiatement, la file peut rester vide; lorsqu’il est arrêté, le message peut apparaître comme message prêt (`Ready`) dans RabbitMQ jusqu’à la reprise du consumer.
+MS5 n’attend pas une réponse métier de MS2 pour cette mise à jour. Dans RabbitMQ Management, ouvre la file `quantiteRecolteRecueQueue` et regarde `Ready` :
+
+- `Ready = 1` : un message attend d’être traité, par exemple si MS2 est arrêté au moment de la réception.
+- `Ready = 0` : aucun message n’attend dans la file. Si MS2 fonctionne, il a probablement déjà consommé le message; vérifie `quantiteRecue` dans MS2 pour confirmer la mise à jour.
+Pour voir le passage de `1` à `0`, arrête MS2, enregistre une réception dans MS5, puis constate `Ready = 1`. Redémarre MS2 : il consomme le message, `Ready` revient à `0` et `quantiteRecue` est mise à jour.
 
 ## Différence entre réservation et réception
 
@@ -92,23 +99,13 @@ La **réception réelle** est asynchrone : elle est déclarée dans MS5 après l
 
 Ces opérations correspondent à des moments différents du processus et ne doivent pas être confondues.
 
-## Configuration et limites actuelles de RabbitMQ
-
-MS5 et MS2 déclarent la même file durable `quantiteRecolteRecueQueue`. Le producteur de MS5 convertit l’événement en JSON et l’envoie directement à cette file. Le consumer de MS2 désérialise le message puis appelle le service de gestion des récoltes.
-
-Chaque événement contient désormais un `evenementId` UUID unique enregistré dans une table de déduplication côté MS2 avant la mise à jour définitive de la récolte. Un même événement rejoué est ignoré.
-
-Cette version ne comprend toujours pas de table Outbox, de mécanisme de Retry applicatif ni de Dead Letter Queue dédiée. En conséquence :
-
-- il n’y a pas encore de garantie de republication par MS5 si RabbitMQ est indisponible;
-- la file durable ne remplace pas un mécanisme Outbox ou une stratégie de retry transactionnel.
-
 ## Composants principaux
 
 | Composant | Responsabilité |
 |---|---|
 | `openfeign/AgriculturalManagementClient.java` (MS5) | Décrit les appels REST synchrones de MS5 vers MS2 |
-| `producer/CooperativeEventProducer.java` (MS5) | Crée le message JSON et le publie dans la file RabbitMQ |
+| `producer/CooperativeEventProducer.java` (MS5) | Crée et stocke l’événement Outbox dans la transaction métier |
+| `producer/OutboxPublisher.java` (MS5) | Publie les événements en attente avec confirmation et retry progressif |
 | `dto/event/QuantiteRecolteRecueEvent.java` (MS5 et MS2) | Définit les données échangées : identifiant unique de l'événement, UUID de récolte et quantité reçue |
 | `consumer/QuantiteRecolteRecueConsumer.java` (MS2) | Lit le message RabbitMQ et demande la mise à jour de la récolte |
 | `ApiGatewayApplication.java` (Gateway) | Déclare les routes HTTP vers MS2 et MS5 |
@@ -132,9 +129,29 @@ Les identifiants `productId` et `recolteId` transmis de MS5 à MS2 sont des UUID
 
 ## Périmètre actuel concernant MS1
 
-La communication synchrone MS5 → MS1 n’est **pas encore implémentée**. MS5 ne vérifie donc pas auprès de MS1 l’existence, le statut ou le rôle d’un client, d’un responsable ou d’un agriculteur. Les identifiants correspondants enregistrés par MS5 ne constituent pas une preuve d’existence d’un compte.
+La communication synchrone MS5 → MS1 est implémentée avec OpenFeign. MS5 appelle :
 
-L’API Gateway possède déjà une route `/api/ms1/**` vers le service utilisateur local, mais cette route ne signifie pas que MS5 appelle MS1. Une évolution ultérieure pourra ajouter un client OpenFeign pour MS1 et effectuer les vérifications de compte nécessaires avant les opérations métier concernées.
+`GET http://user-management-service/api/ms1/users/me`
+
+La configuration Feign transmet le JWT Bearer de la requête utilisateur vers MS1. MS1 identifie alors l’utilisateur par son `keycloakId`, vérifie son profil et retourne son identifiant numérique, son rôle et son statut. MS5 utilise les valeurs vérifiées plutôt que les identifiants envoyés par le client :
+
+- besoin : rôle `CLIENT`, `clientId` dérivé du profil MS1 ;
+- annonce et décision/réception d’une proposition : rôle `RESPONSABLE_COOPERATIVE`, responsable dérivé du profil et propriétaire de l’annonce vérifié ;
+- proposition : rôle `AGRICULTEUR`, agriculteur dérivé du profil et propriétaire Keycloak de la récolte comparé à MS2.
+
+Les besoins sont filtrés par le client connecté; les annonces et propositions sont filtrées selon le rôle et le responsable/agriculteur connecté. Un identifiant de profil fourni dans le JSON n’est pas considéré comme une preuve d’identité.
+
+Les appels Feign ont des délais de connexion/lecture, un retry limité et un circuit breaker. Une indisponibilité MS1/MS2 renvoie `503`; les réponses d’authentification MS1 restent `401`/`403`.
+
+À la réception, MS5 enregistre l’événement JSON dans une table Outbox dans la même transaction que les données métier. Un publisher le transmet ensuite à RabbitMQ avec confirmation du broker et reprend les échecs avec délai progressif. MS2 retente trois fois le traitement d’un message en échec, puis le place dans `quantiteRecolteRecue.dlq`. Le consumer MS2 déduplique avec `evenementId`.
+
+MS5 est configuré comme resource server OAuth2 pour Keycloak :
+
+- `KEYCLOAK_ISSUER_URI` : URL du realm Keycloak ;
+- `KEYCLOAK_JWK_SET_URI` : URL des clés publiques du realm ;
+- Valeurs locales par défaut : `http://localhost:8080/realms/agrilink`.
+
+Tous les endpoints MS5 nécessitent désormais un JWT Bearer, sauf l’Actuator et Swagger. Le JWT doit avoir été obtenu auprès du realm `agrilink`.
 
 ## Résumé
 

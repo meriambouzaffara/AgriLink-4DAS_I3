@@ -21,7 +21,6 @@ public class AnnonceCollecteRequest {
     @NotNull(message = "L'identifiant du besoin client est obligatoire")
     private Long besoinId;
 
-    @NotNull(message = "L'identifiant du responsable de cooperative est obligatoire")
     private Long responsableId;
 
     @NotNull(message = "La quantite objectif est obligatoire")

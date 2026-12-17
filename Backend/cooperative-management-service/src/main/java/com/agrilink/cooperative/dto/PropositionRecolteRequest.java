@@ -19,7 +19,6 @@ public class PropositionRecolteRequest {
 
     private Long annonceId;
 
-    @NotNull(message = "L'identifiant de l'agriculteur est obligatoire")
     private Long agriculteurId;
 
     @NotNull(message = "L'identifiant de la recolte est obligatoire")

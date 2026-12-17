@@ -12,6 +12,8 @@ import com.agrilink.cooperative.entity.StatutProposition;
 import com.agrilink.cooperative.exception.BusinessException;
 import com.agrilink.cooperative.exception.GlobalExceptionHandler;
 import com.agrilink.cooperative.exception.ResourceNotFoundException;
+import com.agrilink.cooperative.exception.ForbiddenException;
+import com.agrilink.cooperative.exception.RemoteServiceUnavailableException;
 import feign.Request;
 import feign.RetryableException;
 import feign.Request;
@@ -22,6 +24,7 @@ import com.agrilink.cooperative.service.PropositionRecolteService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
@@ -34,6 +37,7 @@ import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -44,6 +48,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         PropositionRecolteController.class
 })
 @Import(GlobalExceptionHandler.class)
+@AutoConfigureMockMvc(addFilters = false)
 class CooperativeManagementServiceApplicationTests {
 
     private static final UUID PRODUCT_ID = UUID.fromString("018f3c2a-8f5b-7a13-8b12-9b1d8a7f0301");
@@ -184,5 +189,25 @@ class CooperativeManagementServiceApplicationTests {
                         """.formatted(PRODUCT_ID, futureDate(10))))
                 .andExpect(status().isBadGateway())
                 .andExpect(jsonPath("$.title").value("Bad Gateway"));
+    }
+
+    @Test
+    void mapsAuthorizationAndRemoteAvailabilityErrorsToCorrectHttpStatuses() throws Exception {
+        when(besoinClientService.createBesoin(any()))
+                .thenThrow(new ForbiddenException("Role CLIENT requis."));
+        mvc.perform(post("/api/ms5/besoins").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"productId":"%s","quantiteDemandee":10,"dateSouhaitee":"%s"}
+                        """.formatted(PRODUCT_ID, futureDate(10))))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.title").value("Forbidden"));
+
+        reset(besoinClientService);
+        when(besoinClientService.createBesoin(any()))
+                .thenThrow(new RemoteServiceUnavailableException("MS1 indisponible.", new RuntimeException()));
+        mvc.perform(post("/api/ms5/besoins").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"productId":"%s","quantiteDemandee":10,"dateSouhaitee":"%s"}
+                        """.formatted(PRODUCT_ID, futureDate(10))))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.title").value("Service Unavailable"));
     }
 }

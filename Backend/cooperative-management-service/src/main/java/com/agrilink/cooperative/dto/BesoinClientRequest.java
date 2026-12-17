@@ -19,7 +19,6 @@ import java.util.UUID;
 @AllArgsConstructor
 public class BesoinClientRequest {
 
-    @NotNull(message = "L'identifiant du client est obligatoire")
     private Long clientId;
 
     @NotNull(message = "L'identifiant du produit est obligatoire")

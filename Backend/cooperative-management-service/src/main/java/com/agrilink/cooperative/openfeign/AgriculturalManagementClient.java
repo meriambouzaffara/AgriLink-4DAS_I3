@@ -12,7 +12,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 
 import java.util.UUID;
 
-@FeignClient(name = "agricultural-management-service")
+@FeignClient(
+        name = "agricultural-management-service",
+        configuration = FeignRetryConfig.class,
+        fallbackFactory = AgriculturalManagementClientFallbackFactory.class
+)
 public interface AgriculturalManagementClient {
 
     @GetMapping("/api/ms2/products/{id}")
