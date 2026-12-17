@@ -1,20 +1,26 @@
 package com.agrilink.cooperative;
 
-import com.agrilink.cooperative.config.RabbitMQConfig;
+import com.agrilink.cooperative.dto.BesoinClientRequest;
 import com.agrilink.cooperative.dto.PropositionRecolteRequest;
 import com.agrilink.cooperative.dto.ReceptionRecolteRequest;
 import com.agrilink.cooperative.dto.TraiterPropositionRequest;
 import com.agrilink.cooperative.dto.external.ReservationQuantiteResponse;
 import com.agrilink.cooperative.dto.external.RecolteRemoteDto;
+import com.agrilink.cooperative.dto.external.UserRemoteDto;
 import com.agrilink.cooperative.entity.*;
 import com.agrilink.cooperative.exception.BusinessException;
+import com.agrilink.cooperative.exception.ForbiddenException;
+import com.agrilink.cooperative.mapper.BesoinClientMapper;
 import com.agrilink.cooperative.mapper.PropositionRecolteMapper;
 import com.agrilink.cooperative.openfeign.AgriculturalManagementClient;
 import com.agrilink.cooperative.producer.CooperativeEventProducer;
 import com.agrilink.cooperative.repository.AnnonceCollecteRepository;
 import com.agrilink.cooperative.repository.BesoinClientRepository;
+import com.agrilink.cooperative.repository.OutboxEventRepository;
 import com.agrilink.cooperative.repository.PropositionRecolteRepository;
 import com.agrilink.cooperative.service.impl.PropositionRecolteServiceImpl;
+import com.agrilink.cooperative.service.impl.BesoinClientServiceImpl;
+import com.agrilink.cooperative.service.UserVerificationService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import feign.Request;
@@ -24,7 +30,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.amqp.rabbit.core.RabbitTemplate;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -53,7 +58,9 @@ class CooperativeCommunicationTests {
     @Mock
     private BesoinClientRepository besoinRepository;
     @Mock
-    private RabbitTemplate rabbitTemplate;
+    private OutboxEventRepository outboxEventRepository;
+    @Mock
+    private UserVerificationService userVerificationService;
 
     private Request dummyRequest(String url) {
         return Request.create(Request.HttpMethod.POST, url, Map.of(), null, StandardCharsets.UTF_8, null);
@@ -61,13 +68,43 @@ class CooperativeCommunicationTests {
 
     private CooperativeEventProducer producer() {
         return new CooperativeEventProducer(
-                rabbitTemplate, new ObjectMapper().registerModule(new JavaTimeModule()));
+                outboxEventRepository, new ObjectMapper().registerModule(new JavaTimeModule()));
     }
 
     private PropositionRecolteServiceImpl service(CooperativeEventProducer producer) {
+        lenient().when(userVerificationService.getVerifiedActiveUser("AGRICULTEUR"))
+                .thenReturn(new UserRemoteDto(3L, FARMER_ID.toString(), "Test", "Farmer",
+                        null, null, "AGRICULTEUR", "ACTIVE"));
+        lenient().when(userVerificationService.getVerifiedActiveUser("RESPONSABLE_COOPERATIVE"))
+                .thenReturn(new UserRemoteDto(2L, "responsable-keycloak-id", "Test", "Manager",
+                        null, null, "RESPONSABLE_COOPERATIVE", "ACTIVE"));
         return new PropositionRecolteServiceImpl(
                 propositionRepository, annonceRepository, besoinRepository,
-                new PropositionRecolteMapper(), agriculturalManagementClient, producer);
+                new PropositionRecolteMapper(), agriculturalManagementClient, producer,
+                userVerificationService);
+    }
+
+    @Test
+    void needUsesVerifiedMs1ClientIdInsteadOfRequestId() {
+        when(userVerificationService.getVerifiedActiveUser("CLIENT"))
+                .thenReturn(new UserRemoteDto(1L, "client-keycloak-id", "Test", "Client",
+                        null, null, "CLIENT", "ACTIVE"));
+        when(besoinRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        BesoinClientServiceImpl service = new BesoinClientServiceImpl(
+                besoinRepository, new BesoinClientMapper(), agriculturalManagementClient,
+                userVerificationService);
+        BesoinClientRequest request = BesoinClientRequest.builder()
+                .clientId(99999L)
+                .productId(PRODUCT_ID)
+                .quantiteDemandee(new BigDecimal("10.00"))
+                .dateSouhaitee(java.time.LocalDate.now().plusDays(1))
+                .build();
+
+        service.createBesoin(request);
+
+        ArgumentCaptor<BesoinClient> savedNeed = ArgumentCaptor.forClass(BesoinClient.class);
+        verify(besoinRepository).save(savedNeed.capture());
+        assertEquals(1L, savedNeed.getValue().getClientId());
     }
 
     @Test
@@ -84,16 +121,40 @@ class CooperativeCommunicationTests {
         when(propositionRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         PropositionRecolteRequest request = PropositionRecolteRequest.builder()
-                .agriculteurId(3L).recolteId(HARVEST_ID)
+                .agriculteurId(99999L).recolteId(HARVEST_ID)
                 .quantiteProposee(new BigDecimal("40.00")).build();
 
         when(agriculturalManagementClient.getRecolteById(HARVEST_ID)).thenReturn(new RecolteRemoteDto(
                 HARVEST_ID, PRODUCT_ID, FARMER_ID, 100.0, 40.0, "DISPONIBLE"));
         assertDoesNotThrow(() -> service.createProposition(1L, request));
+        ArgumentCaptor<PropositionRecolte> savedProposal = ArgumentCaptor.forClass(PropositionRecolte.class);
+        verify(propositionRepository).save(savedProposal.capture());
+        assertEquals(3L, savedProposal.getValue().getAgriculteurId());
 
         when(agriculturalManagementClient.getRecolteById(HARVEST_ID)).thenReturn(new RecolteRemoteDto(
                 HARVEST_ID, PRODUCT_ID, FARMER_ID, 100.0, 10.0, "DISPONIBLE"));
         assertThrows(BusinessException.class, () -> service.createProposition(1L, request));
+    }
+
+    @Test
+    void proposalRejectsHarvestOwnedByAnotherKeycloakUser() {
+        PropositionRecolteServiceImpl service = service(producer());
+        BesoinClient besoin = BesoinClient.builder()
+                .id(1L).clientId(1L).productId(PRODUCT_ID).build();
+        AnnonceCollecte annonce = AnnonceCollecte.builder()
+                .id(1L).besoin(besoin).responsableId(2L)
+                .quantiteObjectif(new BigDecimal("40.00"))
+                .statut(StatutAnnonce.OUVERTE).build();
+        when(annonceRepository.findById(1L)).thenReturn(Optional.of(annonce));
+        when(agriculturalManagementClient.getRecolteById(HARVEST_ID)).thenReturn(new RecolteRemoteDto(
+                HARVEST_ID, PRODUCT_ID, UUID.fromString("018f3c2a-8f5b-7a13-8b12-9b1d8a7f0304"),
+                100.0, 40.0, "DISPONIBLE"));
+        PropositionRecolteRequest request = PropositionRecolteRequest.builder()
+                .agriculteurId(3L).recolteId(HARVEST_ID)
+                .quantiteProposee(new BigDecimal("10.00")).build();
+
+        assertThrows(ForbiddenException.class, () -> service.createProposition(1L, request));
+        verify(propositionRepository, never()).save(any());
     }
 
     @Test
@@ -129,10 +190,10 @@ class CooperativeCommunicationTests {
 
         service.enregistrerReception(5L, new ReceptionRecolteRequest(new BigDecimal("40.00")));
 
-        ArgumentCaptor<String> message = ArgumentCaptor.forClass(String.class);
-        verify(rabbitTemplate).convertAndSend(eq(RabbitMQConfig.QUEUE), message.capture());
-        assertTrue(message.getValue().contains(HARVEST_ID.toString()));
-        assertTrue(message.getValue().contains("\"quantiteRecue\":40.00"));
+        ArgumentCaptor<OutboxEvent> outboxEvent = ArgumentCaptor.forClass(OutboxEvent.class);
+        verify(outboxEventRepository).save(outboxEvent.capture());
+        assertTrue(outboxEvent.getValue().getPayload().contains(HARVEST_ID.toString()));
+        assertTrue(outboxEvent.getValue().getPayload().contains("\"quantiteRecue\":40.00"));
         assertEquals(StatutBesoin.SATISFAIT, besoin.getStatut());
     }
 

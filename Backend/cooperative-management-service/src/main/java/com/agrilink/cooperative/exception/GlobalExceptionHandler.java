@@ -36,6 +36,11 @@ public class GlobalExceptionHandler {
         return problem(HttpStatus.NOT_FOUND, "Remote resource not found", ex.getMessage());
     }
 
+    @ExceptionHandler(FeignException.Conflict.class)
+    public ProblemDetail handleFeignConflict(FeignException.Conflict ex) {
+        return problem(HttpStatus.CONFLICT, "Remote conflict", ex.getMessage());
+    }
+
     @ExceptionHandler(DuplicateResourceException.class)
     public ProblemDetail handleDuplicateResource(DuplicateResourceException ex) {
         return problem(HttpStatus.CONFLICT, "Conflict", ex.getMessage());
@@ -44,6 +49,21 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BusinessException.class)
     public ProblemDetail handleBusinessException(BusinessException ex) {
         return problem(HttpStatus.CONFLICT, "Conflict", ex.getMessage());
+    }
+
+    @ExceptionHandler(UnauthorizedException.class)
+    public ProblemDetail handleUnauthorized(UnauthorizedException ex) {
+        return problem(HttpStatus.UNAUTHORIZED, "Unauthorized", ex.getMessage());
+    }
+
+    @ExceptionHandler(ForbiddenException.class)
+    public ProblemDetail handleForbidden(ForbiddenException ex) {
+        return problem(HttpStatus.FORBIDDEN, "Forbidden", ex.getMessage());
+    }
+
+    @ExceptionHandler(RemoteServiceUnavailableException.class)
+    public ProblemDetail handleRemoteServiceUnavailable(RemoteServiceUnavailableException ex) {
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, "Service Unavailable", ex.getMessage());
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
@@ -63,6 +83,12 @@ public class GlobalExceptionHandler {
     })
     public ProblemDetail handleServiceUnavailable(Exception ex) {
         return problem(HttpStatus.SERVICE_UNAVAILABLE, "Service Unavailable", ex.getMessage());
+    }
+
+    @ExceptionHandler(FeignException.class)
+    public ProblemDetail handleRemoteServiceError(FeignException ex) {
+        return problem(HttpStatus.BAD_GATEWAY, "Bad Gateway",
+                "Un microservice distant a refuse ou n'a pas pu traiter la requete.");
     }
 
     @ExceptionHandler({IllegalStateException.class, IllegalArgumentException.class})

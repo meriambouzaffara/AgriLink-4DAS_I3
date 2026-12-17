@@ -17,11 +17,13 @@ public interface PropositionRecolteRepository extends JpaRepository<PropositionR
             select p from PropositionRecolte p join fetch p.annonce a
             where (:annonceId is null or a.id = :annonceId)
               and (:agriculteurId is null or p.agriculteurId = :agriculteurId)
+              and (:responsableId is null or a.responsableId = :responsableId)
               and (:statut is null or p.statut = :statut)
             order by p.dateProposition desc, p.id desc
             """)
     List<PropositionRecolte> search(@Param("annonceId") Long annonceId,
                                     @Param("agriculteurId") Long agriculteurId,
+                                    @Param("responsableId") Long responsableId,
                                     @Param("statut") StatutProposition statut);
 
     List<PropositionRecolte> findByAnnonce_Id(Long annonceId);

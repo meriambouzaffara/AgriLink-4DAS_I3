@@ -5,8 +5,10 @@ import com.agrilink.cooperative.dto.PropositionRecolteResponse;
 import com.agrilink.cooperative.dto.ReceptionRecolteRequest;
 import com.agrilink.cooperative.dto.TraiterPropositionRequest;
 import com.agrilink.cooperative.dto.external.ReservationQuantiteRequest;
+import com.agrilink.cooperative.dto.external.UserRemoteDto;
 import com.agrilink.cooperative.entity.*;
 import com.agrilink.cooperative.exception.BusinessException;
+import com.agrilink.cooperative.exception.ForbiddenException;
 import com.agrilink.cooperative.exception.ResourceNotFoundException;
 import com.agrilink.cooperative.mapper.PropositionRecolteMapper;
 import com.agrilink.cooperative.openfeign.AgriculturalManagementClient;
@@ -15,6 +17,7 @@ import com.agrilink.cooperative.repository.AnnonceCollecteRepository;
 import com.agrilink.cooperative.repository.BesoinClientRepository;
 import com.agrilink.cooperative.repository.PropositionRecolteRepository;
 import com.agrilink.cooperative.service.PropositionRecolteService;
+import com.agrilink.cooperative.service.UserVerificationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,9 +37,11 @@ public class PropositionRecolteServiceImpl implements PropositionRecolteService 
     private final PropositionRecolteMapper mapper;
     private final AgriculturalManagementClient agriculturalManagementClient;
     private final CooperativeEventProducer cooperativeEventProducer;
+    private final UserVerificationService userVerificationService;
 
     @Override
     public PropositionRecolteResponse createProposition(Long annonceId, PropositionRecolteRequest request) {
+        UserRemoteDto currentFarmer = userVerificationService.getVerifiedActiveUser("AGRICULTEUR");
         AnnonceCollecte annonce = annonceCollecteRepository.findById(annonceId)
                 .orElseThrow(() -> new ResourceNotFoundException("Annonce de collecte introuvable avec l'identifiant: " + annonceId));
 
@@ -50,6 +55,11 @@ public class PropositionRecolteServiceImpl implements PropositionRecolteService 
 
         // Verification synchrone MS2 : recolte existante et quantite disponible.
         var recolte = agriculturalManagementClient.getRecolteById(request.getRecolteId());
+        if (recolte.agriculteurId() == null
+                || currentFarmer.keycloakId() == null
+                || !currentFarmer.keycloakId().equalsIgnoreCase(recolte.agriculteurId().toString())) {
+            throw new ForbiddenException("La recolte n'appartient pas a l'agriculteur authentifie.");
+        }
         if (recolte.statut() != null
                 && !"DISPONIBLE".equalsIgnoreCase(recolte.statut())
                 && !"PARTIELLEMENT_DISPONIBLE".equalsIgnoreCase(recolte.statut())) {
@@ -64,6 +74,7 @@ public class PropositionRecolteServiceImpl implements PropositionRecolteService 
             throw new BusinessException("La recolte ne correspond pas au produit demande dans l'annonce.");
         }
 
+        request.setAgriculteurId(currentFarmer.id());
         PropositionRecolte proposition = mapper.toEntity(request, annonce);
         PropositionRecolte saved = propositionRecolteRepository.save(proposition);
         return mapper.toResponse(saved);
@@ -72,10 +83,19 @@ public class PropositionRecolteServiceImpl implements PropositionRecolteService 
     @Override
     @Transactional(readOnly = true)
     public List<PropositionRecolteResponse> getAllPropositions(Long annonceId, Long agriculteurId, StatutProposition statut) {
+        UserRemoteDto currentUser = userVerificationService.getVerifiedActiveUser();
+        Long responsableId = null;
+        if ("AGRICULTEUR".equalsIgnoreCase(currentUser.userRole())) {
+            agriculteurId = currentUser.id();
+        } else if ("RESPONSABLE_COOPERATIVE".equalsIgnoreCase(currentUser.userRole())) {
+            responsableId = currentUser.id();
+        } else if (!"ADMIN".equalsIgnoreCase(currentUser.userRole())) {
+            throw new ForbiddenException("Role non autorise a consulter les propositions.");
+        }
         if (annonceId != null && !annonceCollecteRepository.existsById(annonceId)) {
             throw new ResourceNotFoundException("Annonce de collecte introuvable avec l'identifiant: " + annonceId);
         }
-        return propositionRecolteRepository.search(annonceId, agriculteurId, statut).stream()
+        return propositionRecolteRepository.search(annonceId, agriculteurId, responsableId, statut).stream()
                 .map(mapper::toResponse)
                 .toList();
     }
@@ -83,12 +103,17 @@ public class PropositionRecolteServiceImpl implements PropositionRecolteService 
     @Override
     @Transactional(readOnly = true)
     public PropositionRecolteResponse getPropositionById(Long id) {
-        return mapper.toResponse(findById(id));
+        PropositionRecolte proposition = findById(id);
+        requireCanAccess(proposition, userVerificationService.getVerifiedActiveUser());
+        return mapper.toResponse(proposition);
     }
 
     @Override
     public PropositionRecolteResponse traiterDecision(Long id, TraiterPropositionRequest request) {
+        UserRemoteDto currentResponsible =
+                userVerificationService.getVerifiedActiveUser("RESPONSABLE_COOPERATIVE");
         PropositionRecolte proposition = findById(id);
+        requireResponsibleOwner(proposition, currentResponsible.id());
 
         if (proposition.getStatut() == StatutProposition.RECUE || proposition.getStatut() == StatutProposition.RECUE_PARTIELLEMENT) {
             throw new BusinessException("Impossible de modifier la décision sur une proposition déjà reçue.");
@@ -133,7 +158,10 @@ public class PropositionRecolteServiceImpl implements PropositionRecolteService 
 
     @Override
     public PropositionRecolteResponse enregistrerReception(Long id, ReceptionRecolteRequest request) {
+        UserRemoteDto currentResponsible =
+                userVerificationService.getVerifiedActiveUser("RESPONSABLE_COOPERATIVE");
         PropositionRecolte proposition = findById(id);
+        requireResponsibleOwner(proposition, currentResponsible.id());
 
         if (proposition.getStatut() == StatutProposition.RECUE) {
             throw new BusinessException("Une réception complète a déjà été enregistrée pour cette proposition.");
@@ -203,6 +231,7 @@ public class PropositionRecolteServiceImpl implements PropositionRecolteService 
     @Override
     public void deleteProposition(Long id) {
         PropositionRecolte entity = findById(id);
+        requireCanAccess(entity, userVerificationService.getVerifiedActiveUser());
         if (entity.getStatut() == StatutProposition.RECUE || entity.getStatut() == StatutProposition.RECUE_PARTIELLEMENT) {
             throw new BusinessException("Impossible de supprimer une proposition déjà reçue.");
         }
@@ -215,6 +244,23 @@ public class PropositionRecolteServiceImpl implements PropositionRecolteService 
     private PropositionRecolte findById(Long id) {
         return propositionRecolteRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Proposition de récolte introuvable avec l'identifiant: " + id));
+    }
+
+    private void requireCanAccess(PropositionRecolte proposition, UserRemoteDto user) {
+        if ("ADMIN".equalsIgnoreCase(user.userRole())
+                || ("AGRICULTEUR".equalsIgnoreCase(user.userRole())
+                && user.id().equals(proposition.getAgriculteurId()))
+                || ("RESPONSABLE_COOPERATIVE".equalsIgnoreCase(user.userRole())
+                && user.id().equals(proposition.getAnnonce().getResponsableId()))) {
+            return;
+        }
+        throw new ForbiddenException("Cette proposition n'est pas accessible a l'utilisateur authentifie.");
+    }
+
+    private void requireResponsibleOwner(PropositionRecolte proposition, Long responsableId) {
+        if (!responsableId.equals(proposition.getAnnonce().getResponsableId())) {
+            throw new ForbiddenException("Cette proposition n'appartient pas au responsable authentifie.");
+        }
     }
 
     private void recalculerQuantiteAccepteeAnnonce(AnnonceCollecte annonce) {
