@@ -10,14 +10,29 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   const isPublicRegister = req.url.endsWith('/api/ms1/users/register');
   const isMs1Request = req.url.startsWith(MS1_API_CONFIG.usersBaseUrl);
-  const isQualityRequest = req.url.startsWith(QUALITY_API_CONFIG.baseUrl);
+  const isMs2Request = req.url.startsWith('/api/ms2');
 
-  const attachToken = (token: string | null) => {
-    const authReq = token
-      ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } })
-      : req;
-    return next(authReq);
-  };
+  let authReq = req;
+  if ((isMs1Request || isMs2Request) && !isPublicRegister && !isKeycloakToken) {
+    const token = authService.getAccessToken();
+    const session = authService.session();
+    if (token) {
+      const headers: Record<string, string> = {
+        Authorization: `Bearer ${token}`,
+      };
+      if (isMs2Request && session) {
+        if (session.keycloakId) {
+          headers['X-User-Id'] = session.keycloakId;
+        }
+        if (session.primaryRole) {
+          headers['X-User-Role'] = session.primaryRole;
+        }
+      }
+      authReq = req.clone({
+        setHeaders: headers,
+      });
+    }
+  }
 
   const request$ = (isMs1Request || isQualityRequest) && !isPublicRegister
     ? from(authService.getAccessToken()).pipe(switchMap(attachToken))

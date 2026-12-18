@@ -2,8 +2,10 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { switchMap } from 'rxjs';
 import { ProductService } from '../../../services/product.service';
 import { Product, FarmerOffer } from '../../../models/product.model';
+import { toMs2Categorie } from '../../../models/ms2.model';
 import { FarmerHeader } from '../farmer-header/farmer-header';
 
 @Component({
@@ -128,10 +130,34 @@ export class FarmerOffers {
   }
 
   saveOffer() {
+    const farmerUuid = this.productService.getActiveFarmerUuid();
+    const todayIso = new Date().toISOString().split('T')[0];
+    const dateDispo = /^\d{4}-\d{2}-\d{2}$/.test(this.offerHarvestDate())
+      ? this.offerHarvestDate()
+      : todayIso;
+
     if (this.modalMode() === 'edit') {
       const pId = this.editingProductId();
       const oId = this.editingOfferId();
       if (pId && oId) {
+        if (farmerUuid && this.productService.isUuid(oId)) {
+          this.productService
+            .updateOfferApi(oId, {
+              produitId: pId,
+              agriculteurId: farmerUuid,
+              prix: this.offerPrice(),
+              quantite: this.offerStock(),
+              dateDisponibilite: dateDispo,
+            })
+            .subscribe({
+              next: () => {
+                this.showToast('✅ Offre mise à jour dans MS2 !');
+                this.showModal.set(false);
+              },
+              error: (err: Error) => this.showToast(`❌ ${err.message}`),
+            });
+          return;
+        }
         this.productService.updateOffer(pId, oId, {
           price: this.offerPrice(),
           originalPrice: this.offerOriginalPrice() || undefined,
@@ -153,6 +179,55 @@ export class FarmerOffers {
     if (this.productMode() === 'new') {
       if (!this.newProdName().trim()) {
         alert('Veuillez renseigner le nom du nouveau produit.');
+        return;
+      }
+
+      if (farmerUuid) {
+        this.productService
+          .createProductApi({
+            designation: this.newProdName().trim(),
+            description:
+              this.newProdDesc().trim() ||
+              `Produit frais cultivé à ${this.farmer().location}.`,
+            categorie: toMs2Categorie(this.newProdCategory()),
+            creeParAgriculteurId: farmerUuid,
+          })
+          .pipe(
+            switchMap((prod) =>
+              this.productService
+                .declareHarvestApi({
+                  produitId: prod.id,
+                  agriculteurId: farmerUuid,
+                  quantiteTotale: this.offerStock(),
+                  dateRecolte: todayIso,
+                  dateDisponibilite: dateDispo,
+                  description: this.offerFarmerNote() || 'Récolte initiale',
+                })
+                .pipe(
+                  switchMap(() =>
+                    this.productService.createOfferApi(
+                      {
+                        produitId: prod.id,
+                        agriculteurId: farmerUuid,
+                        prix: this.offerPrice(),
+                        quantite: this.offerStock(),
+                        dateDisponibilite: dateDispo,
+                      },
+                      this.offerStatus() === 'Actif'
+                    )
+                  )
+                )
+            )
+          )
+          .subscribe({
+            next: () => {
+              this.showToast(
+                `🌾 Produit "${this.newProdName()}" créé et offre enregistrée dans MS2 !`
+              );
+              this.showModal.set(false);
+            },
+            error: (err: Error) => this.showToast(`❌ ${err.message}`),
+          });
         return;
       }
 
@@ -184,6 +259,28 @@ export class FarmerOffers {
       const pId = this.selectedProductId();
       if (!pId) {
         alert('Veuillez sélectionner un produit existant.');
+        return;
+      }
+
+      if (farmerUuid && this.productService.isUuid(pId)) {
+        this.productService
+          .createOfferApi(
+            {
+              produitId: pId,
+              agriculteurId: farmerUuid,
+              prix: this.offerPrice(),
+              quantite: this.offerStock(),
+              dateDisponibilite: dateDispo,
+            },
+            this.offerStatus() === 'Actif'
+          )
+          .subscribe({
+            next: () => {
+              this.showToast('✅ Nouvelle offre enregistrée dans MS2 !');
+              this.showModal.set(false);
+            },
+            error: (err: Error) => this.showToast(`❌ ${err.message}`),
+          });
         return;
       }
 
@@ -221,6 +318,13 @@ export class FarmerOffers {
 
   deleteOffer(productId: string, offerId: string) {
     if (confirm('Voulez-vous retirer cette offre de la Marketplace ?')) {
+      if (this.productService.getActiveFarmerUuid() && this.productService.isUuid(offerId)) {
+        this.productService.withdrawOfferApi(productId, offerId).subscribe({
+          next: () => this.showToast('Offre retirée de la Marketplace (MS2).'),
+          error: (err: Error) => this.showToast(`❌ ${err.message}`),
+        });
+        return;
+      }
       this.productService.deleteOffer(productId, offerId);
       this.showToast('Offre retirée de la Marketplace.');
     }

@@ -30,6 +30,13 @@ public class SecurityConfig {
                                 "/api/ms1/users/register"
                         ).permitAll()
 
+                        // Consultation publique Marketplace & Catalogue MS2
+                        .pathMatchers(
+                                HttpMethod.GET,
+                                "/api/ms2/marketplace/**",
+                                "/api/ms2/products/**"
+                        ).permitAll()
+
                         // Protéger tous les autres endpoints
                         .anyExchange().authenticated()
                 )

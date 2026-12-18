@@ -32,11 +32,31 @@ export const routes: Routes = [
   { path: 'product/:id', component: ProductDetails },
   { path: 'product', redirectTo: 'marketplace', pathMatch: 'full' },
   
-  // Dedicated Farmer Pages (Split components)
-  { path: 'espace-agriculteur', component: FarmerOverview },
-  { path: 'espace-agriculteur/offres', component: FarmerOffers },
-  { path: 'espace-agriculteur/recoltes', component: FarmerHarvests },
-  { path: 'espace-agriculteur/nouveau-produit', component: FarmerCreateProduct },
+  // Dedicated Farmer Pages (Split components - AGRICULTEUR role required)
+  {
+    path: 'espace-agriculteur',
+    component: FarmerOverview,
+    canActivate: [roleGuard],
+    data: { roles: ['AGRICULTEUR'], redirectToLoginOnForbidden: true },
+  },
+  {
+    path: 'espace-agriculteur/offres',
+    component: FarmerOffers,
+    canActivate: [roleGuard],
+    data: { roles: ['AGRICULTEUR'], redirectToLoginOnForbidden: true },
+  },
+  {
+    path: 'espace-agriculteur/recoltes',
+    component: FarmerHarvests,
+    canActivate: [roleGuard],
+    data: { roles: ['AGRICULTEUR'], redirectToLoginOnForbidden: true },
+  },
+  {
+    path: 'espace-agriculteur/nouveau-produit',
+    component: FarmerCreateProduct,
+    canActivate: [roleGuard],
+    data: { roles: ['AGRICULTEUR'], redirectToLoginOnForbidden: true },
+  },
 
   // MS5 - Espace Coopérative Pages
   { path: 'espace-cooperative', component: CooperativeOverview },
