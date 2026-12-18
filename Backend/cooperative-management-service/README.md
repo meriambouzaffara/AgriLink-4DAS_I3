@@ -4,6 +4,25 @@
 
 MS5 gère les besoins des clients, les annonces de collecte et les propositions de récolte. Il possède ses propres données métier. Pour vérifier les produits et les récoltes, et pour réserver une quantité, il communique avec MS2 (gestion agricole).
 
+## Exécution avec Docker Compose
+
+Le service MS5 et sa base MySQL dédiée sont déclarés dans `Backend/docker-compose.yml`. Avant le démarrage, ajoute ces variables à `Backend/.env` (ne committe pas ce fichier) :
+
+```dotenv
+MYSQL_ROOT_PASSWORD=<mot-de-passe-root-mysql>
+MS5_DB_USERNAME=agrilink_ms5
+MS5_DB_PASSWORD=<mot-de-passe-ms5>
+```
+
+Depuis le dossier `Backend`, lance :
+
+```powershell
+.\cooperative-management-service\mvnw.cmd -f .\cooperative-management-service\pom.xml -DskipTests package
+docker compose up -d --build cooperative-management-service
+```
+
+La première commande construit le JAR utilisé par le Dockerfile, sur le même principe que MS1 et MS6. Compose démarre également les dépendances déclarées (MySQL, Eureka, MS1, RabbitMQ et Keycloak). MS5 est accessible sur `http://localhost:8085`; sa base de données est conservée dans le volume `ms5-database`.
+
 Deux échanges complémentaires relient MS5 et MS2 :
 
 - **OpenFeign**, pour les vérifications et la réservation qui doivent être confirmées immédiatement;

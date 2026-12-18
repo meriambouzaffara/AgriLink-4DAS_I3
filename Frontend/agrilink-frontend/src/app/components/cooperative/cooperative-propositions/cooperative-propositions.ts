@@ -27,9 +27,8 @@ export class CooperativePropositions {
   // Formulaire nouvelle proposition agriculteur
   newProp = {
     annonceId: 1,
-    agriculteurId: 10,
     agriculteurNom: 'Haj Moncef Jouini',
-    recolteId: 301,
+    recolteId: '',
     quantiteProposee: 3000,
     commentaire: 'Lot de première qualité disponible immédiatement pour expédition au dépôt.'
   };
@@ -55,10 +54,9 @@ export class CooperativePropositions {
   submitNewProposal() {
     this.coopService.submitProposition({
       annonceId: Number(this.newProp.annonceId),
-      agriculteurId: Number(this.newProp.agriculteurId),
       agriculteurNom: this.newProp.agriculteurNom,
-      recolteId: Number(this.newProp.recolteId),
-      quantiteProposee: Number(this.newProp.quantiteProposee),
+      recolteId: this.newProp.recolteId.trim(),
+      quantiteProposee: this.newProp.quantiteProposee,
       commentaire: this.newProp.commentaire
     });
     this.closeProposalModal();
@@ -93,6 +91,5 @@ export class CooperativePropositions {
     const qte = Number(this.receptionQuantiteKg());
     this.coopService.enregistrerReception(this.selectedPropForReception.id, qte);
     this.closeReceptionModal();
-    alert(`Pesée de ${qte.toLocaleString()} Kg enregistrée au dépôt ! Si le cumul atteint le besoin, le statut passera à SATISFAIT.`);
   }
 }

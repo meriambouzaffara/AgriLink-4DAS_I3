@@ -7,6 +7,7 @@ import com.agrilink.cooperative.service.BesoinClientService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
@@ -22,6 +23,7 @@ public class BesoinClientController {
     private final BesoinClientService besoinClientService;
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN','CLIENT','RESPONSABLE_COOPERATIVE')")
     public ResponseEntity<BesoinClientResponse> createBesoin(@Valid @RequestBody BesoinClientRequest request) {
         BesoinClientResponse created = besoinClientService.createBesoin(request);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
@@ -44,6 +46,7 @@ public class BesoinClientController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN','CLIENT','RESPONSABLE_COOPERATIVE')")
     public BesoinClientResponse updateBesoin(
             @PathVariable Long id,
             @Valid @RequestBody BesoinClientRequest request) {
@@ -51,12 +54,14 @@ public class BesoinClientController {
     }
 
     @PatchMapping("/{id}/annuler")
+    @PreAuthorize("hasAnyRole('ADMIN','CLIENT','RESPONSABLE_COOPERATIVE')")
     public BesoinClientResponse annulerBesoin(
             @PathVariable Long id) {
         return besoinClientService.annulerBesoin(id);
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> deleteBesoin(
             @PathVariable Long id) {
         besoinClientService.deleteBesoin(id);

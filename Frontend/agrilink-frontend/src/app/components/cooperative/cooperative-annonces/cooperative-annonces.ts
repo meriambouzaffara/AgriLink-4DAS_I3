@@ -59,7 +59,7 @@ export class CooperativeAnnonces {
     const selectedBesoin = this.besoins().find(b => b.id === Number(this.newAnnonce.besoinId));
     this.coopService.createAnnonce({
       besoinId: Number(this.newAnnonce.besoinId),
-      quantiteObjectif: Number(this.newAnnonce.quantiteObjectif),
+      quantiteObjectif: this.newAnnonce.quantiteObjectif,
       dateLimite: this.newAnnonce.dateLimite,
       description: this.newAnnonce.description,
       besoinInfo: selectedBesoin ? {
