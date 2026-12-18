@@ -53,7 +53,7 @@
         <div class="generator-header">
           <div>
             <h3><i class="fa fa-file-circle-plus"></i> Nouveau rapport PDF</h3>
-            <p>Sélectionnez le type de rapport, indiquez l'ID du responsable et cochez les éléments à inclure.</p>
+            <p>Sélectionnez le type de rapport et les éléments à inclure. Le responsable est identifié par votre session.</p>
           </div>
         </div>
 
@@ -79,17 +79,6 @@
             </select>
           </div>
 
-          <div class="form-field">
-            <label for="generationRespId">ID du responsable *</label>
-            <input
-              id="generationRespId"
-              type="number"
-              min="1"
-              placeholder="Ex: 1"
-              [ngModel]="generationResponsibleId()"
-              (ngModelChange)="generationResponsibleId.set($event ? +$event : null)"
-            />
-          </div>
         </div>
 
         <div class="selection-toolbar">

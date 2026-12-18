@@ -49,6 +49,11 @@ export class AdminDashboard implements OnInit {
   readonly creatingUser = signal(false);
   readonly createError = signal<string | null>(null);
 
+  // Link an account already present in the configured Keycloak realm.
+  readonly showSynchronizeModal = signal(false);
+  readonly synchronizingUser = signal(false);
+  readonly synchronizeError = signal<string | null>(null);
+
   // Delete confirmation modal
   readonly userToDelete = signal<UserResponse | null>(null);
 
@@ -70,6 +75,12 @@ export class AdminDashboard implements OnInit {
     phone: ['', [Validators.maxLength(20)]],
     address: ['', [Validators.maxLength(255)]],
     userRole: ['RESPONSABLE_COOPERATIVE' as AdminAssignableRole, [Validators.required]],
+  });
+
+  readonly synchronizeForm = this.fb.nonNullable.group({
+    username: ['', [Validators.required, Validators.maxLength(100)]],
+    phone: ['', [Validators.maxLength(20)]],
+    address: ['', [Validators.maxLength(255)]],
   });
 
   ngOnInit(): void {
@@ -314,6 +325,41 @@ export class AdminDashboard implements OnInit {
           this.createError.set(this.userApi.formatErrorMessage(err));
         },
       });
+  }
+
+  openSynchronizeModal(): void {
+    this.synchronizeError.set(null);
+    this.synchronizeForm.reset({ username: '', phone: '', address: '' });
+    this.showSynchronizeModal.set(true);
+  }
+
+  submitSynchronizeUser(): void {
+    if (this.synchronizeForm.invalid) {
+      this.synchronizeForm.markAllAsTouched();
+      return;
+    }
+
+    this.synchronizingUser.set(true);
+    this.synchronizeError.set(null);
+    const values = this.synchronizeForm.getRawValue();
+    this.userApi.synchronizeExistingUser({
+      username: values.username.trim(),
+      phone: values.phone.trim() || undefined,
+      address: values.address.trim() || undefined,
+    }).subscribe({
+      next: (profile) => {
+        this.synchronizingUser.set(false);
+        this.showSynchronizeModal.set(false);
+        this.successMessage.set(
+          `Compte Keycloak ${profile.firstName} ${profile.lastName} lié à MS1 avec le rôle ${profile.userRole}.`
+        );
+        this.refreshAll();
+      },
+      error: (err) => {
+        this.synchronizingUser.set(false);
+        this.synchronizeError.set(this.userApi.formatErrorMessage(err));
+      },
+    });
   }
 
   roleCount(role: UserRole): number {

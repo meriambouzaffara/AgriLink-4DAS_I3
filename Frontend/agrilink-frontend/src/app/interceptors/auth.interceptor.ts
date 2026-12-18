@@ -1,14 +1,14 @@
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { catchError, throwError } from 'rxjs';
+import { catchError, from, switchMap, throwError } from 'rxjs';
 import { MS1_API_CONFIG } from '../config/ms1-api.config';
 import { AuthService } from '../services/auth.service';
+import { QUALITY_API_CONFIG } from '../config/quality-api.config';
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const authService = inject(AuthService);
 
   const isPublicRegister = req.url.endsWith('/api/ms1/users/register');
-  const isKeycloakToken = req.url === MS1_API_CONFIG.keycloak.tokenUrl;
   const isMs1Request = req.url.startsWith(MS1_API_CONFIG.usersBaseUrl);
   const isMs2Request = req.url.startsWith('/api/ms2');
 
@@ -34,9 +34,13 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     }
   }
 
-  return next(authReq).pipe(
+  const request$ = (isMs1Request || isQualityRequest) && !isPublicRegister
+    ? from(authService.getAccessToken()).pipe(switchMap(attachToken))
+    : attachToken(null);
+
+  return request$.pipe(
     catchError((error: HttpErrorResponse) => {
-      if (error.status === 401 && isMs1Request && !isPublicRegister) {
+      if (error.status === 401 && (isMs1Request || isQualityRequest) && !isPublicRegister) {
         authService.logout(true);
       }
       return throwError(() => error);

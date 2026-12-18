@@ -12,7 +12,7 @@ export interface CertificationDTO {
   statut: StatutCertification;
   documentCertificat: string;
   recolteId: string;
-  idResponsable: number;
+  idResponsable?: number;
 }
 
 export interface CreateCertificationDTO {
@@ -23,7 +23,7 @@ export interface CreateCertificationDTO {
   statut?: StatutCertification;
   documentCertificat: string;
   recolteId: string;
-  idResponsable: number;
+  idResponsable?: number;
 }
 
 export interface ChangerStatutCertificationDTO {

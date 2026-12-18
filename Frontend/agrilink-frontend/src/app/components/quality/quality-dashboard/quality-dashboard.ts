@@ -1,7 +1,8 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
-import { catchError, forkJoin, of } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Observable, catchError, forkJoin, of } from 'rxjs';
 
 import { ControleQualiteService } from '../../../services/controle-qualite.service';
 import { CertificationService } from '../../../services/certification.service';
@@ -18,6 +19,12 @@ import {
   getStatutControleLabel,
   getTypeControleLabel
 } from '../quality-labels';
+
+type DashboardSection = 'controls' | 'certifications' | 'reports';
+interface SectionFailure {
+  section: DashboardSection;
+  status: number | null;
+}
 
 @Component({
   selector: 'app-quality-dashboard',
@@ -37,6 +44,15 @@ export class QualityDashboard implements OnInit {
 
   loading = signal(true);
   hasError = signal(false);
+  failedSections = signal<SectionFailure[]>([]);
+  readonly failureDetails = computed(() => this.failedSections().map(({ section, status }) => {
+    const label = { controls: 'Contrôles', certifications: 'Certifications', reports: 'Rapports' }[section];
+    return `${label} (${status === 0 ? 'connexion impossible' : status ?? 'erreur inconnue'})`;
+  }).join(', '));
+
+  sectionFailed(section: DashboardSection): boolean {
+    return this.failedSections().some(failure => failure.section === section);
+  }
 
   // Statistiques des contrôles
   totalControls = computed(() => this.controls().length);
@@ -115,41 +131,35 @@ export class QualityDashboard implements OnInit {
   private loadDashboard(): void {
     this.loading.set(true);
     this.hasError.set(false);
+    this.failedSections.set([]);
 
     forkJoin({
-      controls: this.controleService.getAll().pipe(
-        catchError(error => {
-          console.error('Erreur chargement contrôles:', error);
-          this.hasError.set(true);
-          return of([] as ControleQualiteDTO[]);
-        })
-      ),
-      certifications: this.certificationService.getAll().pipe(
-        catchError(error => {
-          console.error('Erreur chargement certifications:', error);
-          this.hasError.set(true);
-          return of([] as CertificationDTO[]);
-        })
-      ),
-      reports: this.rapportService.getAll().pipe(
-        catchError(error => {
-          console.error('Erreur chargement rapports:', error);
-          this.hasError.set(true);
-          return of([] as RapportDTO[]);
-        })
-      )
+      controls: this.loadSection('controls', this.controleService.getAll()),
+      certifications: this.loadSection('certifications', this.certificationService.getAll()),
+      reports: this.loadSection('reports', this.rapportService.getAll())
     }).subscribe({
       next: result => {
-        this.controls.set(result.controls);
-        this.certifications.set(result.certifications);
-        this.reports.set(result.reports);
+        if (result.controls !== null) this.controls.set(result.controls);
+        if (result.certifications !== null) this.certifications.set(result.certifications);
+        if (result.reports !== null) this.reports.set(result.reports);
         this.loading.set(false);
       },
-      error: error => {
-        console.error('Erreur dashboard qualité:', error);
+      error: () => {
         this.hasError.set(true);
         this.loading.set(false);
       }
     });
+  }
+
+  private loadSection<T>(section: DashboardSection, request: Observable<T[]>): Observable<T[] | null> {
+    return request.pipe(catchError((error: unknown) => {
+      // An unavailable section must remain distinguishable from an empty result.
+      this.failedSections.update(failures => [
+        ...failures,
+        { section, status: error instanceof HttpErrorResponse ? error.status : null }
+      ]);
+      this.hasError.set(true);
+      return of(null);
+    }));
   }
 }
