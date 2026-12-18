@@ -90,6 +90,9 @@ export interface ApiErrorResponse {
 }
 
 export interface AuthSession {
+  accessToken: string;
+  refreshToken?: string;
+  expiresAt: number;
   keycloakId: string;
   username: string;
   email?: string;
