@@ -52,6 +52,7 @@ public class RabbitMQConfig {
     private String dlqRoutingKey;
 
     @Bean
+    //la communication asynchrone entre ms6 et ms2
     public Queue certificationQueue() {
         return new Queue(CERTIFICATION_QUEUE, true);
     }
