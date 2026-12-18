@@ -2,6 +2,8 @@ package tn.agrilink.backend.qualitycertificationservice.openfeign;
 
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import tn.agrilink.backend.qualitycertificationservice.dto.ResponsableRemoteDTO;
 import tn.agrilink.backend.qualitycertificationservice.dto.UserRemoteDTO;
 
 /**
@@ -16,4 +18,7 @@ public interface UserManagementClient {
 
     @GetMapping("/api/ms1/users/me")
     UserRemoteDTO getCurrentUser();
+
+    @GetMapping("/api/ms1/users/{id}")
+    ResponsableRemoteDTO getUserById(@PathVariable("id") Long id);
 }

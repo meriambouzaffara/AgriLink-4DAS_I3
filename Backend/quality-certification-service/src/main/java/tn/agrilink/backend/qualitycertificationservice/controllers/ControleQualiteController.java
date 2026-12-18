@@ -2,13 +2,11 @@
 package tn.agrilink.backend.qualitycertificationservice.controllers;
 
 import lombok.AllArgsConstructor;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import tn.agrilink.backend.qualitycertificationservice.dto.ControleQualiteDTO;
 import tn.agrilink.backend.qualitycertificationservice.dto.ChangerStatutControleDTO;
 import tn.agrilink.backend.qualitycertificationservice.dto.RecolteRemoteDTO;
-import tn.agrilink.backend.qualitycertificationservice.openfeign.RecolteClient;
 import tn.agrilink.backend.qualitycertificationservice.services.IControleQualiteService;
 
 import java.util.List;
@@ -22,10 +20,6 @@ public class ControleQualiteController {
 
     // Service métier : gérer les contrôles qualité
     private final IControleQualiteService service;
-
-    // Client OpenFeign : communiquer directement avec MS2
-    @Autowired
-    private RecolteClient recolteClient;
 
     // Ajouter un contrôle
     @PostMapping
@@ -87,6 +81,6 @@ public class ControleQualiteController {
     public RecolteRemoteDTO consulterRecolteMS2(
             @PathVariable("id") UUID id) {
 
-        return recolteClient.getRecolteById(id);
+        return service.consulterRecolteMS2(id);
     }
 }

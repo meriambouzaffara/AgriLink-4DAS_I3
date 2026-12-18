@@ -4,6 +4,7 @@ import lombok.AllArgsConstructor;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import tn.agrilink.backend.qualitycertificationservice.dto.GenererRapportDTO;
 import tn.agrilink.backend.qualitycertificationservice.dto.RapportDTO;
 import tn.agrilink.backend.qualitycertificationservice.entity.Certification;
@@ -33,6 +34,7 @@ public class RapportService implements IRapportService {
     private ControleQualiteRepository controleRepo;
     private CertificationRepository certificationRepo;
     private RapportPdfService rapportPdfService;
+    private UserVerificationService userVerificationService;
     @Override
     public RapportDTO retrieve(Long id) {
 
@@ -63,19 +65,23 @@ public class RapportService implements IRapportService {
     }
 
     @Override
+    @Transactional
     public RapportDTO genererRapportControles(GenererRapportDTO dto) {
 
         // Vérifier les informations reçues
-        if (dto.getIdResponsable() == null ||
-                dto.getIds() == null ||
+        if (dto == null || dto.getIds() == null ||
                 dto.getIds().isEmpty()) {
             throw new BusinessException("Les informations du rapport sont invalides.");
         }
 
         // Récupérer les contrôles sélectionnés
         List<Long> ids = dto.getIds().stream()
+                .filter(java.util.Objects::nonNull)
                 .distinct()
                 .toList();
+        if (ids.isEmpty()) {
+            throw new BusinessException("Au moins un identifiant valide est requis.");
+        }
 
         List<ControleQualite> controles = controleRepo.findAllById(ids)
                 .stream()
@@ -125,7 +131,7 @@ public class RapportService implements IRapportService {
         rapport.setTypeRapport(TypeRapport.CONTROLE_QUALITE);
         rapport.setDateGeneration(LocalDateTime.now());
         rapport.setUrlRapport(cheminPdf);
-        rapport.setIdResponsable(dto.getIdResponsable());
+        rapport.setIdResponsable(userVerificationService.getVerifiedResponsableId());
 
         // Associer les contrôles au rapport
         for (ControleQualite controle : controles) {
@@ -138,19 +144,23 @@ public class RapportService implements IRapportService {
         return mapper.toDTO(rapportEnregistre);
     }
     @Override
+    @Transactional
     public RapportDTO genererRapportCertifications(GenererRapportDTO dto) {
 
         // Vérifier les informations reçues
-        if (dto.getIdResponsable() == null ||
-                dto.getIds() == null ||
+        if (dto == null || dto.getIds() == null ||
                 dto.getIds().isEmpty()) {
             throw new BusinessException("Les informations du rapport sont invalides.");
         }
 
         // Récupérer les certifications sélectionnées
         List<Long> ids = dto.getIds().stream()
+                .filter(java.util.Objects::nonNull)
                 .distinct()
                 .toList();
+        if (ids.isEmpty()) {
+            throw new BusinessException("Au moins un identifiant valide est requis.");
+        }
 
         List<Certification> certifications = certificationRepo.findAllById(ids)
                 .stream()
@@ -202,7 +212,7 @@ public class RapportService implements IRapportService {
         rapport.setTypeRapport(TypeRapport.CERTIFICATION);
         rapport.setDateGeneration(LocalDateTime.now());
         rapport.setUrlRapport(cheminPdf);
-        rapport.setIdResponsable(dto.getIdResponsable());
+        rapport.setIdResponsable(userVerificationService.getVerifiedResponsableId());
 
         // Associer les certifications au rapport
         for (Certification certification : certifications) {

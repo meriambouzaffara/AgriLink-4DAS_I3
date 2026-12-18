@@ -1,4 +1,14 @@
+FROM maven:3.9-eclipse-temurin-21 AS build
+WORKDIR /build
+COPY pom.xml .
+COPY src ./src
+RUN mvn -B -DskipTests package
+
 FROM eclipse-temurin:21-jre
-COPY target/quality-certification-service-0.0.1-SNAPSHOT.jar quality-certification-service.jar
+WORKDIR /app
+RUN mkdir -p /data /uploads/rapports \
+    && chown -R 10001:10001 /app /data /uploads
+COPY --from=build --chown=10001:10001 /build/target/quality-certification-service-0.0.1-SNAPSHOT.jar app.jar
+USER 10001:10001
 EXPOSE 8086
-ENTRYPOINT ["java", "-jar", "quality-certification-service.jar"]
+ENTRYPOINT ["java", "-jar", "app.jar"]

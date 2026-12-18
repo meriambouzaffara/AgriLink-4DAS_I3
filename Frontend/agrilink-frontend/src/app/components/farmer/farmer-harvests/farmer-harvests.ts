@@ -2,8 +2,10 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { switchMap } from 'rxjs';
 import { ProductService } from '../../../services/product.service';
 import { Harvest } from '../../../models/product.model';
+import { toMs2Categorie, toMs2HarvestStatus } from '../../../models/ms2.model';
 import { FarmerHeader } from '../farmer-header/farmer-header';
 
 @Component({
@@ -95,9 +97,42 @@ export class FarmerHarvests {
   }
 
   saveHarvest() {
+    const farmerUuid = this.productService.getActiveFarmerUuid();
+    const todayIso = new Date().toISOString().split('T')[0];
+    const dateRecolte = /^\d{4}-\d{2}-\d{2}$/.test(this.harvestDate())
+      ? this.harvestDate()
+      : todayIso;
+
     if (this.modalMode() === 'edit') {
       const hId = this.editingHarvestId();
       if (hId) {
+        if (farmerUuid && this.productService.isUuid(hId)) {
+          this.productService
+            .updateHarvestApi(hId, {
+              produitId: this.selectedProductId(),
+              agriculteurId: farmerUuid,
+              quantiteTotale: this.harvestQty(),
+              dateRecolte,
+              dateDisponibilite: dateRecolte,
+              description: this.harvestNotes(),
+            })
+            .pipe(
+              switchMap(() =>
+                this.productService.updateHarvestStatusApi(
+                  hId,
+                  toMs2HarvestStatus(this.harvestStatus())
+                )
+              )
+            )
+            .subscribe({
+              next: () => {
+                this.showToast('✅ Récolte mise à jour dans MS2 !');
+                this.showModal.set(false);
+              },
+              error: (err: Error) => this.showToast(`❌ ${err.message}`),
+            });
+          return;
+        }
         this.productService.updateHarvest(hId, {
           parcelName: this.harvestParcel(),
           harvestDate: this.harvestDate(),
@@ -118,6 +153,40 @@ export class FarmerHarvests {
     if (this.productMode() === 'new') {
       if (!this.newProdName().trim()) {
         alert('Veuillez renseigner le nom du nouveau produit pour cette récolte.');
+        return;
+      }
+
+      if (farmerUuid) {
+        this.productService
+          .createProductApi({
+            designation: this.newProdName().trim(),
+            description:
+              this.newProdDesc().trim() ||
+              `Produit cultivé sur nos parcelles à ${this.farmer().location}.`,
+            categorie: toMs2Categorie(this.newProdCategory()),
+            creeParAgriculteurId: farmerUuid,
+          })
+          .pipe(
+            switchMap((prod) =>
+              this.productService.declareHarvestApi({
+                produitId: prod.id,
+                agriculteurId: farmerUuid,
+                quantiteTotale: this.harvestQty(),
+                dateRecolte,
+                dateDisponibilite: dateRecolte,
+                description: this.harvestNotes() || this.harvestParcel(),
+              })
+            )
+          )
+          .subscribe({
+            next: () => {
+              this.showToast(
+                `🌱 Produit "${this.newProdName()}" créé et récolte déclarée dans MS2 !`
+              );
+              this.showModal.set(false);
+            },
+            error: (err: Error) => this.showToast(`❌ ${err.message}`),
+          });
         return;
       }
 
@@ -149,6 +218,26 @@ export class FarmerHarvests {
       const prod = this.productService.getProductById(pId);
       if (!prod) {
         alert('Veuillez sélectionner un produit existant.');
+        return;
+      }
+
+      if (farmerUuid && this.productService.isUuid(pId)) {
+        this.productService
+          .declareHarvestApi({
+            produitId: pId,
+            agriculteurId: farmerUuid,
+            quantiteTotale: this.harvestQty(),
+            dateRecolte,
+            dateDisponibilite: dateRecolte,
+            description: this.harvestNotes() || this.harvestParcel(),
+          })
+          .subscribe({
+            next: () => {
+              this.showToast(`🌾 Récolte déclarée dans MS2 pour "${prod.name}" !`);
+              this.showModal.set(false);
+            },
+            error: (err: Error) => this.showToast(`❌ ${err.message}`),
+          });
         return;
       }
 

@@ -25,4 +25,6 @@ public class ControleQualiteDTO {
     private StatutControle statut;
     private UUID recolteId;
     private Long idResponsable;
+    private String responsableFirstName;
+    private String responsableLastName;
 }

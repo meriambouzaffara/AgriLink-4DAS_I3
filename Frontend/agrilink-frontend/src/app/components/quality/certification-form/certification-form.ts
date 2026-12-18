@@ -44,7 +44,6 @@ export class CertificationForm implements OnInit {
   statut: Exclude<StatutCertification, 'ARCHIVEE'> = 'VALIDEE';
   documentCertificat = '';
   recolteId = '';
-  idResponsable: number | null = null;
 
   readonly statusLabel = getStatutCertificationLabel;
 
@@ -80,7 +79,6 @@ export class CertificationForm implements OnInit {
         this.statut = cert.statut === 'EXPIREE' ? 'EXPIREE' : 'VALIDEE';
         this.documentCertificat = cert.documentCertificat;
         this.recolteId = cert.recolteId;
-        this.idResponsable = cert.idResponsable;
         this.initialLoading.set(false);
       },
       error: err => {
@@ -107,9 +105,7 @@ export class CertificationForm implements OnInit {
       !this.dateDelivrance ||
       !this.dateExpiration ||
       !this.documentCertificat.trim() ||
-      !this.recolteId.trim() ||
-      !this.idResponsable ||
-      this.idResponsable < 1
+      !this.recolteId.trim()
     ) {
       this.error.set('Veuillez remplir tous les champs obligatoires avec des valeurs valides.');
       return;
@@ -127,8 +123,7 @@ export class CertificationForm implements OnInit {
       dateExpiration: this.dateExpiration,
       statut: this.statut,
       documentCertificat: this.documentCertificat.trim(),
-      recolteId: this.recolteId.trim(),
-      idResponsable: this.idResponsable
+      recolteId: this.recolteId.trim()
     };
 
     this.loading.set(true);

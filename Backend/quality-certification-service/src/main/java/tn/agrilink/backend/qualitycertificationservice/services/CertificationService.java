@@ -3,6 +3,7 @@ package tn.agrilink.backend.qualitycertificationservice.services;
 
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import tn.agrilink.backend.qualitycertificationservice.dto.CertificationDTO;
 import tn.agrilink.backend.qualitycertificationservice.entity.Certification;
 import tn.agrilink.backend.qualitycertificationservice.enums.StatutCertification;
@@ -21,13 +22,21 @@ import java.util.UUID;
 @AllArgsConstructor
 public class CertificationService implements ICertificationService {
 
-    private CertificationRepository repo;
-    private CertificationMapper mapper;
-    private CertificationProducer certificationProducer;
+    private final CertificationRepository repo;
+    private final CertificationMapper mapper;
+    private final CertificationProducer certificationProducer;
+    private final UserVerificationService userVerificationService;
 
 
     @Override
+    @Transactional
     public CertificationDTO add(CertificationDTO dto) {
+
+        if (dto == null || dto.getNomCertification() == null || dto.getNomCertification().isBlank()
+                || dto.getNumeroCertification() == null || dto.getNumeroCertification().isBlank()
+                || dto.getRecolteId() == null) {
+            throw new BusinessException("Le nom, le numéro et la récolte sont obligatoires.");
+        }
 
         if (dto.getDateDelivrance() == null
                 || dto.getDateExpiration() == null
@@ -46,6 +55,8 @@ public class CertificationService implements ICertificationService {
 
         // 1. Création de l'entité
         Certification certification = mapper.toEntity(dto);
+        // L'auteur vient du profil MS1 validé, pas d'un identifiant fourni par Angular.
+        certification.setIdResponsable(userVerificationService.getVerifiedResponsableId());
 
         // 2. Définition du statut par défaut
         if (certification.getStatut() == null) {
@@ -72,7 +83,7 @@ public class CertificationService implements ICertificationService {
 
 
     @Override
-
+    @Transactional
     public CertificationDTO update(Long id, CertificationDTO dto) {
 
         Certification existing = repo.findById(id)
@@ -125,7 +136,6 @@ public class CertificationService implements ICertificationService {
         existing.setDateExpiration(dto.getDateExpiration());
         existing.setDocumentCertificat(dto.getDocumentCertificat());
         existing.setRecolteId(dto.getRecolteId());
-        existing.setIdResponsable(dto.getIdResponsable());
 
         // Synchroniser le statut avec la date d'expiration
         if (dto.getDateExpiration().isBefore(LocalDate.now())) {
@@ -163,6 +173,7 @@ public class CertificationService implements ICertificationService {
 
 
     @Override
+    @Transactional
     public void archive(Long id) {
 
         Certification certification = repo.findById(id)
@@ -186,6 +197,7 @@ public class CertificationService implements ICertificationService {
 
 
     @Override
+    @Transactional
     public CertificationDTO changerStatut(
             Long id,
             StatutCertification statut) {

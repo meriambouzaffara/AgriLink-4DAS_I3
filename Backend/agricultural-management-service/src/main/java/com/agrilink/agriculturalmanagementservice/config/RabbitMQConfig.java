@@ -8,11 +8,13 @@ import org.springframework.amqp.core.DirectExchange;
 import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.core.QueueBuilder;
 import org.springframework.amqp.core.TopicExchange;
+import org.springframework.amqp.rabbit.config.SimpleRabbitListenerContainerFactory;
 import org.springframework.amqp.rabbit.connection.ConnectionFactory;
 import org.springframework.amqp.rabbit.core.RabbitAdmin;
 import org.springframework.amqp.support.converter.JacksonJavaTypeMapper;
 import org.springframework.amqp.support.converter.JacksonJsonMessageConverter;
 import org.springframework.amqp.support.converter.MessageConverter;
+import org.springframework.amqp.support.converter.SimpleMessageConverter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.amqp.autoconfigure.RabbitTemplateCustomizer;
 import org.springframework.context.annotation.Bean;
@@ -28,6 +30,7 @@ public class RabbitMQConfig {
     public static final String EXCHANGE_NAME = "agrilink.exchange";
     public static final String ROUTING_KEY_RECOLTE_DECLARED = "recolte.declared";
     public static final String QUEUE_RECOLTE_DECLARED = "recolte.declared.queue";
+    public static final String CERTIFICATION_QUEUE = "certificationQueue";
     public static final String DLX_EXCHANGE_NAME = "agrilink.dlx.exchange";
     public static final String DLQ_RECOLTE_DECLARED = "recolte.declared.dlq";
     public static final String DLQ_ROUTING_KEY_RECOLTE_DECLARED = "recolte.declared.dlq";
@@ -72,6 +75,24 @@ public class RabbitMQConfig {
     public Queue recolteDeclaredDlq() {
         return QueueBuilder.durable(dlqName).build();
     }
+
+    // MS2 consomme les notifications texte publiées par MS6 dans cette file durable.
+    @Bean
+    public Queue certificationQueue() {
+        return QueueBuilder.durable(CERTIFICATION_QUEUE).build();
+    }
+
+    // Le convertisseur simple conserve le message envoyé par MS6 comme String.
+    @Bean
+    public SimpleRabbitListenerContainerFactory certificationListenerFactory(
+            ConnectionFactory connectionFactory) {
+        SimpleRabbitListenerContainerFactory factory = new SimpleRabbitListenerContainerFactory();
+        factory.setConnectionFactory(connectionFactory);
+        factory.setMessageConverter(new SimpleMessageConverter());
+        return factory;
+    }
+
+
 
     @Bean
     public Binding recolteDeclaredBinding() {

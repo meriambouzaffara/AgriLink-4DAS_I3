@@ -29,7 +29,6 @@ services:
         condition: service_healthy
       keycloak:
         condition: service_healthy
-
   # MS5 - Gestion cooperative
   ms5-database:
     image: mysql:8.4
@@ -77,6 +76,29 @@ services:
       keycloak:
         condition: service_healthy
 
+  # MS2 - Agricultural Management: Gestion agricole
+  agricultural-management-service:
+    build:
+      context: ./agricultural-management-service
+    image: agrilink-agricultural-management-service:latest
+    ports:
+      - "8082:8082"
+    environment:
+      SERVER_PORT: "8082"
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka
+      SPRING_DATASOURCE_URL: "jdbc:h2:file:/data/agrilinkdb;DB_CLOSE_ON_EXIT=FALSE"
+      SPRING_H2_CONSOLE_SETTINGS_WEB_ALLOW_OTHERS: "true"
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USERNAME: guest
+      RABBITMQ_PASSWORD: guest
+    volumes:
+      - ms2-database:/data
+    depends_on:
+      eureka:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
   # MS6 - Quality and Certification
   quality-certification-service:
     build:
@@ -177,6 +199,7 @@ services:
 
 volumes:
   ms5-database:
+  ms2-database:
   ms6-database:
   ms6-uploads:
   rabbitmq_data:

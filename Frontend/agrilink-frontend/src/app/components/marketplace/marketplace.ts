@@ -1,9 +1,10 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { ProductService } from '../../services/product.service';
 import { CartService } from '../../services/cart.service';
+import { AuthService } from '../../services/auth.service';
 import { formatMillis } from '../../services/cart-state';
 import { Product } from '../../models/product.model';
 
@@ -14,29 +15,43 @@ import { Product } from '../../models/product.model';
   templateUrl: './marketplace.html',
   styleUrl: './marketplace.css'
 })
-export class Marketplace {
+export class Marketplace implements OnInit {
   private productService = inject(ProductService);
   readonly cart = inject(CartService);
+  readonly auth = inject(AuthService);
   readonly formatMillis = formatMillis;
 
+  readonly isLoading = this.productService.isLoading;
+  readonly lastError = this.productService.lastError;
+
   // Filters & State
-  selectedCategory = signal<string>('Fruits');
+  selectedCategory = signal<string>('Tous les produits');
   searchQuery = signal<string>('');
   onlyBio = signal<boolean>(false);
   onlyNonTraite = signal<boolean>(false);
   sortBy = signal<string>('popular');
 
-  categories = [
-    { id: 'Tous les produits', label: 'Tous les produits', icon: '✨', count: 8 },
-    { id: 'Bio / Non Traité', label: 'Bio / Non Traité', icon: '🌱', count: 7 },
-    { id: 'Recettes', label: 'Paniers de Saison', icon: '🧺', count: 3 },
-    { id: 'Fruits', label: 'Fruits', icon: '🍎', count: 5 },
-    { id: 'Legumes', label: 'Légumes', icon: '🥬', count: 2 },
-    { id: 'Herbes', label: 'Herbes Aromatiques', icon: '🌿', count: 2 },
-    { id: 'Epicerie', label: 'Épicerie Fermière', icon: '🍯', count: 2 }
-  ];
-
   allProducts = computed(() => this.productService.getProducts());
+
+  categories = computed(() => {
+    const prods = this.allProducts();
+    return [
+      { id: 'Tous les produits', label: 'Tous les produits', icon: '✨', count: prods.length },
+      { id: 'Bio / Non Traité', label: 'Bio / Non Traité', icon: '🌱', count: prods.filter(p => p.isBio || p.isNonTraite).length },
+      { id: 'Fruits', label: 'Fruits', icon: '🍎', count: prods.filter(p => p.category === 'Fruits').length },
+      { id: 'Legumes', label: 'Légumes', icon: '🥬', count: prods.filter(p => p.category === 'Legumes').length },
+      { id: 'Herbes', label: 'Herbes Aromatiques', icon: '🌿', count: prods.filter(p => p.category === 'Herbes').length },
+      { id: 'Epicerie', label: 'Épicerie Fermière', icon: '🍯', count: prods.filter(p => p.category === 'Epicerie').length }
+    ];
+  });
+
+  ngOnInit(): void {
+    this.productService.loadCatalogFromBackend();
+  }
+
+  refreshCatalog(): void {
+    this.productService.loadCatalogFromBackend();
+  }
 
   filteredProducts = computed(() => {
     let list = this.allProducts();
