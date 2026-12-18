@@ -32,18 +32,32 @@ export class ProductDetails implements OnInit {
   ngOnInit() {
     this.route.paramMap.subscribe(params => {
       const id = params.get('id') || 'orange-maltaise-succulente';
-      const prod = this.productService.getProductById(id) || this.productService.getProductById('orange-maltaise-succulente');
-      if (prod) {
-        this.product.set(prod);
-        this.selectedImage.set(prod.image);
-        // Default select first offer (often the best price or primary farmer)
-        if (prod.offers && prod.offers.length > 0) {
-          const best = prod.offers.find(o => o.isBestPrice) || prod.offers[0];
-          this.selectedOffer.set(best);
-        }
+      const localProd = this.productService.getProductById(id);
+      if (localProd) {
+        this.applyProduct(localProd);
+      } else if (this.productService.isUuid(id)) {
+        this.productService.fetchProductByIdFromBackend(id).subscribe({
+          next: (prod) => this.applyProduct(prod),
+          error: () => {
+            const fallback = this.productService.getProductById('orange-maltaise-succulente');
+            if (fallback) this.applyProduct(fallback);
+          },
+        });
+      } else {
+        const fallback = this.productService.getProductById('orange-maltaise-succulente');
+        if (fallback) this.applyProduct(fallback);
       }
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
+  }
+
+  private applyProduct(prod: Product) {
+    this.product.set(prod);
+    this.selectedImage.set(prod.image);
+    if (prod.offers && prod.offers.length > 0) {
+      const best = prod.offers.find(o => o.isBestPrice) || prod.offers[0];
+      this.selectedOffer.set(best);
+    }
   }
 
   setImage(img: string) {

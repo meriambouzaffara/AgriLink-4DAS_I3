@@ -10,15 +10,26 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const isPublicRegister = req.url.endsWith('/api/ms1/users/register');
   const isKeycloakToken = req.url === MS1_API_CONFIG.keycloak.tokenUrl;
   const isMs1Request = req.url.startsWith(MS1_API_CONFIG.usersBaseUrl);
+  const isMs2Request = req.url.startsWith('/api/ms2');
 
   let authReq = req;
-  if (isMs1Request && !isPublicRegister && !isKeycloakToken) {
+  if ((isMs1Request || isMs2Request) && !isPublicRegister && !isKeycloakToken) {
     const token = authService.getAccessToken();
+    const session = authService.session();
     if (token) {
+      const headers: Record<string, string> = {
+        Authorization: `Bearer ${token}`,
+      };
+      if (isMs2Request && session) {
+        if (session.keycloakId) {
+          headers['X-User-Id'] = session.keycloakId;
+        }
+        if (session.primaryRole) {
+          headers['X-User-Role'] = session.primaryRole;
+        }
+      }
       authReq = req.clone({
-        setHeaders: {
-          Authorization: `Bearer ${token}`,
-        },
+        setHeaders: headers,
       });
     }
   }
