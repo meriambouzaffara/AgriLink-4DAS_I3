@@ -33,26 +33,73 @@
       </p>
     </div>
 
-    @if (authService.initializationError(); as message) {
+    @if (errorMessage()) {
       <div class="ms1-alert ms1-alert-error" role="alert">
         <i class="fa fa-exclamation-circle"></i>
-        <span>{{ message }}</span>
-      </div>
-    }
-    @if (registrationComplete()) {
-      <div class="ms1-alert ms1-alert-success" role="status">
-        <i class="fa fa-check-circle"></i>
-        <span>Compte créé. Connectez-vous avec Keycloak pour continuer.</span>
+        <span>{{ errorMessage() }}</span>
       </div>
     }
 
-    <div class="ms1-form">
-      <p>AgriLink vous redirige vers Keycloak pour une connexion sécurisée.</p>
-      <button type="button" class="btn-primary btn-full" (click)="onSubmit()">
-        <span>Se connecter avec Keycloak</span>
-        <span class="btn-icon"><i class="fa fa-arrow-right"></i></span>
+    @if (registrationComplete()) {
+      <div class="ms1-alert ms1-alert-success" role="status">
+        <i class="fa fa-check-circle"></i>
+        <span>Compte créé avec succès. Connectez-vous pour accéder à votre espace.</span>
+      </div>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="onSubmit()" class="ms1-form">
+      <div class="form-group">
+        <label for="login-username">Nom d'utilisateur *</label>
+        <div class="input-with-icon">
+          <i class="fa fa-user"></i>
+          <input
+            id="login-username"
+            type="text"
+            formControlName="username"
+            placeholder="Ex: yosr_agri"
+            autocomplete="username"
+          />
+        </div>
+        @if (form.controls.username.touched && form.controls.username.invalid) {
+          <small class="field-error">Le nom d'utilisateur est obligatoire.</small>
+        }
+      </div>
+
+      <div class="form-group">
+        <label for="login-password">Mot de passe *</label>
+        <div class="input-with-icon">
+          <i class="fa fa-key"></i>
+          <input
+            id="login-password"
+            [type]="showPassword() ? 'text' : 'password'"
+            formControlName="password"
+            placeholder="Votre mot de passe"
+            autocomplete="current-password"
+          />
+          <button
+            type="button"
+            class="toggle-pw-btn"
+            (click)="togglePassword()"
+            [attr.aria-label]="showPassword() ? 'Masquer' : 'Afficher'"
+          >
+            <i class="fa" [class.fa-eye]="!showPassword()" [class.fa-eye-slash]="showPassword()"></i>
+          </button>
+        </div>
+        @if (form.controls.password.touched && form.controls.password.invalid) {
+          <small class="field-error">Le mot de passe est obligatoire.</small>
+        }
+      </div>
+
+      <button type="submit" class="btn-primary btn-full" [disabled]="loading()">
+        @if (loading()) {
+          <i class="fa fa-spinner fa-spin"></i>
+          <span>Connexion en cours...</span>
+        } @else {
+          <span>Se connecter</span>
+          <span class="btn-icon"><i class="fa fa-arrow-right"></i></span>
+        }
       </button>
-    </div>
+    </form>
 
     <div class="auth-footer-switch">
       <span>Pas encore de compte ?</span>
