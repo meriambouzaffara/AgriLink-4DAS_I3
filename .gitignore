@@ -1,3 +1,10 @@
+# Environment variables
+.env
+**/.env
+
+# IDE
 .idea/
 *.iml
-.DS_Store
+
+# Maven generated files
+**/target/

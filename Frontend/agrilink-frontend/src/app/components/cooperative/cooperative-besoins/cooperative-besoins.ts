@@ -21,10 +21,7 @@ export class CooperativeBesoins {
   showCreateModal = signal<boolean>(false);
 
   newBesoin = {
-    clientId: 104,
-    clientNom: 'Centrale d\'Achat des Épiceries Fines',
-    productId: 201,
-    productNom: 'Huile d\'Olive Extra Vierge de Terroir',
+    productId: '',
     quantiteDemandee: 5000,
     dateSouhaitee: '2026-12-28',
     description: 'Bouteilles et bidons alimentaires pour réseau de distribution national.'
@@ -46,10 +43,8 @@ export class CooperativeBesoins {
 
   submitNewBesoin() {
     this.coopService.createBesoin({
-      clientId: Number(this.newBesoin.clientId),
-      productId: Number(this.newBesoin.productId),
-      productNom: this.newBesoin.productNom,
-      quantiteDemandee: Number(this.newBesoin.quantiteDemandee),
+      productId: this.newBesoin.productId.trim(),
+      quantiteDemandee: this.newBesoin.quantiteDemandee,
       dateSouhaitee: this.newBesoin.dateSouhaitee,
       description: this.newBesoin.description
     });
@@ -68,7 +63,6 @@ export class CooperativeBesoins {
         quantiteInitiale: besoin.quantiteDemandee
       }
     });
-    alert(`Campagne de collecte créée avec succès pour ${besoin.productNom} !`);
   }
 
   annuler(id: number) {

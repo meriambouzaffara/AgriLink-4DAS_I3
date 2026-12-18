@@ -8,7 +8,9 @@ public record PageResponse<T>(
         int page,
         int size,
         long totalElements,
-        int totalPages
+        int totalPages,
+        boolean first,
+        boolean last
 ) {
 
     public static <T> PageResponse<T> from(Page<T> p) {
@@ -17,7 +19,9 @@ public record PageResponse<T>(
                 p.getNumber(),
                 p.getSize(),
                 p.getTotalElements(),
-                p.getTotalPages()
+                p.getTotalPages(),
+                p.isFirst(),
+                p.isLast()
         );
     }
 }

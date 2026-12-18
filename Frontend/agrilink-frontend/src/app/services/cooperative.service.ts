@@ -1,5 +1,5 @@
 import { Injectable, signal, computed, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { 
   BesoinClient, 
   AnnonceCollecte, 
@@ -9,14 +9,18 @@ import {
   StatutAnnonce,
   StatutProposition
 } from '../models/cooperative.model';
-import { catchError, of, tap } from 'rxjs';
+import { MS1_API_CONFIG } from '../config/ms1-api.config';
+import { AuthService } from './auth.service';
+import { EMPTY, catchError, tap } from 'rxjs';
 
 @Injectable({
   providedIn: 'root'
 })
 export class CooperativeService {
   private http = inject(HttpClient);
-  private readonly baseUrl = 'http://localhost:9000/api/ms5';
+  private authService = inject(AuthService);
+  private readonly baseUrl = `${MS1_API_CONFIG.gatewayBaseUrl}/api/ms5`;
+  readonly apiError = signal<string | null>(null);
 
   // Liste de toutes les coopératives disponibles sur le réseau
   allCooperatives = signal<CooperativeProfile[]>([
@@ -385,13 +389,12 @@ export class CooperativeService {
 
   // Annonces filtrées pour la coopérative active
   activeAnnonces = computed(() => {
-    return this.annonces().filter(a => a.responsableId === this.currentCoopId());
+    return this.annonces();
   });
 
   // Propositions filtrées pour les annonces de la coopérative active
   activePropositions = computed(() => {
-    const myAnnonceIds = new Set(this.activeAnnonces().map(a => a.id));
-    return this.propositions().filter(p => myAnnonceIds.has(p.annonceId));
+    return this.propositions();
   });
 
   // KPIs calculés dynamiquement pour la coopérative active
@@ -423,132 +426,154 @@ export class CooperativeService {
   });
 
   constructor() {
+    this.besoins.set([]);
+    this.annonces.set([]);
+    this.propositions.set([]);
     this.refreshFromBackend();
   }
 
-  /**
-   * Tente de récupérer les données réelles du backend Spring Boot MS5 via l'API Gateway
-   */
   refreshFromBackend(): void {
+    this.apiError.set(null);
+    const role = this.authService.currentRole();
+    if (!role) {
+      this.apiError.set('Connectez-vous avec un compte AgriLink pour accéder aux données coopératives.');
+      return;
+    }
+
+    if (['CLIENT', 'RESPONSABLE_COOPERATIVE', 'ADMIN'].includes(role)) {
+      this.loadBesoins();
+    }
+    if (['CLIENT', 'AGRICULTEUR', 'RESPONSABLE_COOPERATIVE', 'ADMIN'].includes(role)) {
+      this.loadAnnonces();
+    }
+    if (['AGRICULTEUR', 'RESPONSABLE_COOPERATIVE', 'ADMIN'].includes(role)) {
+      this.loadPropositions();
+    }
+    if (!['CLIENT', 'AGRICULTEUR', 'RESPONSABLE_COOPERATIVE', 'ADMIN'].includes(role)) {
+      this.apiError.set('Votre rôle ne permet pas d’accéder aux fonctionnalités coopératives.');
+    }
+  }
+
+  private loadBesoins(): void {
     this.http.get<any[]>(`${this.baseUrl}/besoins`).pipe(
-      catchError(() => of(null)),
-      tap(backendBesoins => {
-        if (backendBesoins && Array.isArray(backendBesoins) && backendBesoins.length > 0) {
-          this.besoins.set(backendBesoins.map(b => ({
-            id: b.id,
-            clientId: b.clientId,
-            clientNom: `Client Réf. ${b.clientId}`,
-            productId: b.productId,
-            productNom: `Produit Réf. ${b.productId}`,
-            quantiteDemandee: Number(b.quantiteDemandee),
-            dateSouhaitee: b.dateSouhaitee,
-            description: b.description,
-            statut: (b.statut === 'EN_ATTENTE' || b.statut === 'PRIS_EN_CHARGE' ? 'SOUMIS' : b.statut) as StatutBesoin,
-            dateCreation: b.dateCreation
-          })));
-        }
-      })
+      tap(items => this.besoins.set(items.map(b => ({
+        id: b.id,
+        clientId: b.clientId,
+        clientNom: `Client Réf. ${b.clientId}`,
+        productId: String(b.productId),
+        productNom: `Produit Réf. ${b.productId}`,
+        quantiteDemandee: Number(b.quantiteDemandee),
+        dateSouhaitee: b.dateSouhaitee,
+        description: b.description,
+        statut: (b.statut === 'EN_ATTENTE' || b.statut === 'PRIS_EN_CHARGE' ? 'SOUMIS' : b.statut) as StatutBesoin,
+        dateCreation: b.dateCreation
+      })))),
+      catchError(error => this.handleApiError(error))
     ).subscribe();
+  }
 
+  private loadAnnonces(): void {
     this.http.get<any[]>(`${this.baseUrl}/annonces-collecte`).pipe(
-      catchError(() => of(null)),
-      tap(backendAnnonces => {
-        if (backendAnnonces && Array.isArray(backendAnnonces) && backendAnnonces.length > 0) {
-          this.annonces.set(backendAnnonces.map(a => ({
-            id: a.id,
-            besoinId: a.besoinId,
-            responsableId: a.responsableId,
-            quantiteObjectif: Number(a.quantiteObjectif),
-            quantiteAcceptee: Number(a.quantiteAcceptee || 0),
-            datePublication: a.datePublication,
-            dateLimite: a.dateLimite,
-            description: a.description,
-            statut: a.statut,
-            propositionsCount: a.nombrePropositions ?? (a.propositions ? a.propositions.length : 0)
-          })));
-        }
-      })
+      tap(items => this.annonces.set(items.map(a => ({
+        id: a.id,
+        besoinId: a.besoinId,
+        responsableId: a.responsableId,
+        quantiteObjectif: Number(a.quantiteObjectif),
+        quantiteAcceptee: Number(a.quantiteAcceptee || 0),
+        datePublication: a.datePublication,
+        dateLimite: a.dateLimite,
+        description: a.description,
+        statut: a.statut,
+        propositionsCount: a.nombrePropositions ?? (a.propositions ? a.propositions.length : 0)
+      })))),
+      catchError(error => this.handleApiError(error))
     ).subscribe();
+  }
 
+  private loadPropositions(): void {
     this.http.get<any[]>(`${this.baseUrl}/propositions`).pipe(
-      catchError(() => of(null)),
-      tap(backendProps => {
-        if (backendProps && Array.isArray(backendProps) && backendProps.length > 0) {
-          this.propositions.set(backendProps.map(p => ({
-            id: p.id,
-            annonceId: p.annonceId,
-            annonceTitre: `Annonce ${p.annonceId}`,
-            agriculteurId: p.agriculteurId,
-            agriculteurNom: `Agriculteur ${p.agriculteurId}`,
-            recolteId: p.recolteId,
-            quantiteProposee: Number(p.quantiteProposee),
-            quantiteAcceptee: p.quantiteAcceptee != null ? Number(p.quantiteAcceptee) : undefined,
-            quantiteRecue: p.quantiteRecue != null ? Number(p.quantiteRecue) : undefined,
-            dateProposition: p.dateProposition,
-            dateReception: p.dateReception,
-            statut: p.statut,
-            commentaire: p.commentaire
-          })));
-        }
-      })
+      tap(items => this.propositions.set(items.map(p => ({
+        id: p.id,
+        annonceId: p.annonceId,
+        annonceTitre: `Annonce ${p.annonceId}`,
+        agriculteurId: p.agriculteurId,
+        agriculteurNom: `Agriculteur ${p.agriculteurId}`,
+        recolteId: String(p.recolteId),
+        quantiteProposee: Number(p.quantiteProposee),
+        quantiteAcceptee: p.quantiteAcceptee != null ? Number(p.quantiteAcceptee) : undefined,
+        quantiteRecue: p.quantiteRecue != null ? Number(p.quantiteRecue) : undefined,
+        dateProposition: p.dateProposition,
+        dateReception: p.dateReception,
+        statut: p.statut,
+        commentaire: p.commentaire
+      })))),
+      catchError(error => this.handleApiError(error))
     ).subscribe();
+  }
+
+  private handleApiError(error: unknown) {
+    if (error instanceof HttpErrorResponse) {
+      const detail = typeof error.error?.detail === 'string' ? error.error.detail : null;
+      const message = error.status === 0
+        ? 'Impossible de joindre MS5 via le Gateway. Vérifiez que les services sont démarrés.'
+        : error.status === 401
+          ? 'Votre session a expiré. Reconnectez-vous.'
+          : error.status === 403
+            ? (detail || 'Votre rôle ne permet pas cette opération.')
+            : detail || `MS5 a refusé la requête (HTTP ${error.status}).`;
+      this.apiError.set(message);
+    } else {
+      this.apiError.set('Une erreur inattendue est survenue pendant la communication avec MS5.');
+    }
+    return EMPTY;
   }
 
   // ==========================================
   // ACTIONS BESOINS CLIENTS
   // ==========================================
   createBesoin(data: {
-    clientId: number;
-    productId: number;
-    productNom?: string;
+    productId: string;
     quantiteDemandee: number;
     dateSouhaitee: string;
     description?: string;
   }): void {
     const payload = {
-      clientId: data.clientId,
       productId: data.productId,
       quantiteDemandee: data.quantiteDemandee,
       dateSouhaitee: data.dateSouhaitee,
       description: data.description
     };
 
+    this.apiError.set(null);
     this.http.post<any>(`${this.baseUrl}/besoins`, payload).pipe(
-      catchError(() => {
-        // En cas d'indisponibilité backend, mise à jour du state local
-        return of({
-          id: Date.now(),
-          ...payload,
-          statut: 'SOUMIS' as StatutBesoin
-        });
-      }),
       tap(saved => {
         const newBesoin: BesoinClient = {
           id: saved.id,
           clientId: saved.clientId,
-          clientNom: `Client Partenaire ${saved.clientId}`,
-          clientEntreprise: 'Société Achat B2B',
-          productId: saved.productId,
-          productNom: data.productNom || `Produit Réf. ${saved.productId}`,
+          clientNom: `Client Réf. ${saved.clientId}`,
+          productId: String(saved.productId),
+          productNom: `Produit Réf. ${saved.productId}`,
           quantiteDemandee: saved.quantiteDemandee,
           dateSouhaitee: saved.dateSouhaitee,
           description: saved.description,
           statut: (saved.statut === 'EN_ATTENTE' ? 'SOUMIS' : (saved.statut || 'SOUMIS')) as StatutBesoin,
-          dateCreation: new Date().toISOString().split('T')[0]
+          dateCreation: saved.dateCreation
         };
         this.besoins.update(list => [newBesoin, ...list]);
-      })
+      }),
+      catchError(error => this.handleApiError(error))
     ).subscribe();
   }
 
   annulerBesoin(id: number): void {
+    this.apiError.set(null);
     this.http.patch(`${this.baseUrl}/besoins/${id}/annuler`, {}).pipe(
-      catchError(() => of(null)),
       tap(() => {
         this.besoins.update(list => 
           list.map(b => b.id === id ? { ...b, statut: 'ANNULE' as StatutBesoin } : b)
         );
-      })
+      }),
+      catchError(error => this.handleApiError(error))
     ).subscribe();
   }
 
@@ -557,7 +582,6 @@ export class CooperativeService {
   // ==========================================
   createAnnonce(data: {
     besoinId: number;
-    responsableId?: number;
     quantiteObjectif: number;
     dateLimite: string;
     description: string;
@@ -565,22 +589,13 @@ export class CooperativeService {
   }): void {
     const payload = {
       besoinId: data.besoinId,
-      responsableId: data.responsableId || this.cooperativeProfile().id,
       quantiteObjectif: data.quantiteObjectif,
       dateLimite: data.dateLimite,
       description: data.description
     };
 
+    this.apiError.set(null);
     this.http.post<any>(`${this.baseUrl}/annonces-collecte`, payload).pipe(
-      catchError(() => {
-        return of({
-          id: Date.now(),
-          ...payload,
-          quantiteAcceptee: 0,
-          statut: 'OUVERTE' as StatutAnnonce,
-          datePublication: new Date().toISOString()
-        });
-      }),
       tap(saved => {
         const newAnnonce: AnnonceCollecte = {
           id: saved.id,
@@ -594,7 +609,7 @@ export class CooperativeService {
           datePublication: saved.datePublication || new Date().toISOString().split('T')[0],
           dateLimite: saved.dateLimite,
           description: saved.description,
-          statut: saved.statut || 'OUVERTE',
+          statut: saved.statut,
           propositionsCount: 0
         };
         this.annonces.update(list => [newAnnonce, ...list]);
@@ -603,18 +618,20 @@ export class CooperativeService {
         this.besoins.update(list =>
           list.map(b => b.id === data.besoinId ? { ...b, statut: 'EN_COLLECTE' as StatutBesoin } : b)
         );
-      })
+      }),
+      catchError(error => this.handleApiError(error))
     ).subscribe();
   }
 
   cloturerAnnonce(id: number): void {
+    this.apiError.set(null);
     this.http.patch(`${this.baseUrl}/annonces-collecte/${id}/cloturer`, {}).pipe(
-      catchError(() => of(null)),
       tap(() => {
         this.annonces.update(list =>
           list.map(a => a.id === id ? { ...a, statut: 'CLOTUREE' as StatutAnnonce } : a)
         );
-      })
+      }),
+      catchError(error => this.handleApiError(error))
     ).subscribe();
   }
 
@@ -623,29 +640,19 @@ export class CooperativeService {
   // ==========================================
   submitProposition(data: {
     annonceId: number;
-    agriculteurId: number;
     agriculteurNom?: string;
-    recolteId: number;
+    recolteId: string;
     quantiteProposee: number;
     commentaire?: string;
   }): void {
     const payload = {
-      annonceId: data.annonceId,
-      agriculteurId: data.agriculteurId,
       recolteId: data.recolteId,
       quantiteProposee: data.quantiteProposee,
       commentaire: data.commentaire
     };
 
+    this.apiError.set(null);
     this.http.post<any>(`${this.baseUrl}/annonces-collecte/${data.annonceId}/propositions`, payload).pipe(
-      catchError(() => {
-        return of({
-          id: Date.now(),
-          ...payload,
-          statut: 'EN_ATTENTE' as StatutProposition,
-          dateProposition: new Date().toISOString()
-        });
-      }),
       tap(saved => {
         const annonce = this.annonces().find(a => a.id === data.annonceId);
         const newProp: PropositionRecolte = {
@@ -654,14 +661,15 @@ export class CooperativeService {
           annonceTitre: annonce ? `Annonce ${annonce.id} (${annonce.quantiteObjectif} Kg)` : `Annonce ${saved.annonceId}`,
           agriculteurId: saved.agriculteurId,
           agriculteurNom: data.agriculteurNom || `Agriculteur ${saved.agriculteurId}`,
-          recolteId: saved.recolteId,
+          recolteId: String(saved.recolteId),
           quantiteProposee: saved.quantiteProposee,
           statut: saved.statut || 'EN_ATTENTE',
           dateProposition: saved.dateProposition || new Date().toISOString(),
           commentaire: saved.commentaire
         };
         this.propositions.update(list => [newProp, ...list]);
-      })
+      }),
+      catchError(error => this.handleApiError(error))
     ).subscribe();
   }
 
@@ -676,8 +684,8 @@ export class CooperativeService {
         : statut;
     const payload = { statut: resolvedStatut, quantiteAcceptee: resolvedQty };
 
+    this.apiError.set(null);
     this.http.patch<any>(`${this.baseUrl}/propositions/${id}/decision`, payload).pipe(
-      catchError(() => of({ id, statut: resolvedStatut, quantiteAcceptee: resolvedQty })),
       tap(saved => {
         this.propositions.update(list =>
           list.map(p => {
@@ -694,35 +702,33 @@ export class CooperativeService {
           })
         );
         this.recalculerAnnonceQuantite(id);
-      })
+      }),
+      catchError(error => this.handleApiError(error))
     ).subscribe();
   }
 
   enregistrerReception(id: number, quantiteRecue: number): void {
     const payload = { quantiteRecue };
 
+    this.apiError.set(null);
     this.http.patch<any>(`${this.baseUrl}/propositions/${id}/reception`, payload).pipe(
-      catchError(() => of({ id, quantiteRecue })),
       tap(saved => {
         this.propositions.update(list =>
           list.map(p => {
             if (p.id === id) {
-              const fallbackStatut: StatutProposition =
-                p.quantiteAcceptee != null && quantiteRecue < p.quantiteAcceptee
-                  ? 'RECUE_PARTIELLEMENT'
-                  : 'RECUE';
               return {
                 ...p,
-                statut: (saved?.statut || fallbackStatut) as StatutProposition,
+                statut: saved.statut as StatutProposition,
                 quantiteRecue: saved?.quantiteRecue != null ? Number(saved.quantiteRecue) : quantiteRecue,
-                dateReception: saved?.dateReception || new Date().toISOString()
+                dateReception: saved.dateReception
               };
             }
             return p;
           })
         );
         this.verifierSatisfactionBesoin(id);
-      })
+      }),
+      catchError(error => this.handleApiError(error))
     ).subscribe();
   }
 

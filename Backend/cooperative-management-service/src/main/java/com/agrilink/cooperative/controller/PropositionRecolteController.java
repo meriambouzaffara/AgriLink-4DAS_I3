@@ -9,6 +9,7 @@ import com.agrilink.cooperative.service.PropositionRecolteService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
@@ -23,6 +24,7 @@ public class PropositionRecolteController {
     private final PropositionRecolteService propositionRecolteService;
 
     @PostMapping("/annonce/{annonceId}")
+    @PreAuthorize("hasAnyRole('ADMIN','AGRICULTEUR')")
     public ResponseEntity<PropositionRecolteResponse> createProposition(
             @PathVariable Long annonceId,
             @Valid @RequestBody PropositionRecolteRequest request) {
@@ -47,6 +49,7 @@ public class PropositionRecolteController {
     }
 
     @PatchMapping("/{id}/decision")
+    @PreAuthorize("hasAnyRole('ADMIN','RESPONSABLE_COOPERATIVE')")
     public PropositionRecolteResponse traiterDecision(
             @PathVariable Long id,
             @Valid @RequestBody TraiterPropositionRequest request) {
@@ -54,6 +57,7 @@ public class PropositionRecolteController {
     }
 
     @PatchMapping("/{id}/reception")
+    @PreAuthorize("hasAnyRole('ADMIN','RESPONSABLE_COOPERATIVE','AGRICULTEUR')")
     public PropositionRecolteResponse enregistrerReception(
             @PathVariable Long id,
             @Valid @RequestBody ReceptionRecolteRequest request) {
@@ -61,6 +65,7 @@ public class PropositionRecolteController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> deleteProposition(
             @PathVariable Long id) {
         propositionRecolteService.deleteProposition(id);

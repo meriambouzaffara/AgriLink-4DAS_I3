@@ -1,7 +1,16 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { Observable, map, tap } from 'rxjs';
+import {
+  Observable,
+  catchError,
+  finalize,
+  map,
+  of,
+  shareReplay,
+  tap,
+  throwError,
+} from 'rxjs';
 import { MS1_API_CONFIG } from '../config/ms1-api.config';
 import { AuthSession, UserRole } from '../models/user.model';
 
@@ -31,6 +40,7 @@ export class AuthService {
   private readonly router = inject(Router);
 
   private readonly sessionSignal = signal<AuthSession | null>(this.restoreSession());
+  private refreshRequest: Observable<AuthSession> | null = null;
 
   readonly session = this.sessionSignal.asReadonly();
   readonly isAuthenticated = computed(() => {
@@ -74,14 +84,29 @@ export class AuthService {
 
   getAccessToken(): string | null {
     const s = this.sessionSignal();
-    if (!s) {
-      return null;
+    return s && s.expiresAt > Date.now() ? s.accessToken : null;
+  }
+
+  getValidAccessToken(): Observable<string | null> {
+    const session = this.sessionSignal();
+    if (!session) {
+      return of(null);
     }
-    if (s.expiresAt <= Date.now()) {
+    if (session.expiresAt > Date.now() + 30_000) {
+      return of(session.accessToken);
+    }
+    if (!session.refreshToken) {
       this.logout(false);
-      return null;
+      return of(null);
     }
-    return s.accessToken;
+
+    return this.refreshAccessToken(session).pipe(
+      map((refreshedSession) => refreshedSession.accessToken),
+      catchError((error: unknown) => {
+        this.logout(false);
+        return throwError(() => error);
+      })
+    );
   }
 
   hasAnyRole(allowedRoles: UserRole[]): boolean {
@@ -111,7 +136,50 @@ export class AuthService {
     }
   }
 
-  private buildSession(tokenRes: KeycloakTokenResponse): AuthSession {
+  private refreshAccessToken(session: AuthSession): Observable<AuthSession> {
+    if (this.refreshRequest) {
+      return this.refreshRequest;
+    }
+    if (!session.refreshToken) {
+      return throwError(() => new Error('No refresh token is available.'));
+    }
+
+    const body = new HttpParams()
+      .set('grant_type', 'refresh_token')
+      .set('client_id', MS1_API_CONFIG.keycloak.clientId)
+      .set('refresh_token', session.refreshToken);
+
+    const headers = new HttpHeaders({
+      'Content-Type': 'application/x-www-form-urlencoded',
+    });
+
+    const request = this.http
+      .post<KeycloakTokenResponse>(
+        MS1_API_CONFIG.keycloak.tokenUrl,
+        body.toString(),
+        { headers }
+      )
+      .pipe(
+        map((res) => this.buildSession(res, session.refreshToken)),
+        tap((refreshedSession) => {
+          if (this.sessionSignal() === session) {
+            this.persistSession(refreshedSession);
+          }
+        }),
+        finalize(() => {
+          this.refreshRequest = null;
+        }),
+        shareReplay({ bufferSize: 1, refCount: false })
+      );
+
+    this.refreshRequest = request;
+    return request;
+  }
+
+  private buildSession(
+    tokenRes: KeycloakTokenResponse,
+    previousRefreshToken?: string
+  ): AuthSession {
     const payload = this.decodeJwtPayload(tokenRes.access_token);
     const realmRoles: string[] = Array.isArray(payload?.realm_access?.roles)
       ? payload.realm_access.roles
@@ -131,7 +199,7 @@ export class AuthService {
 
     return {
       accessToken: tokenRes.access_token,
-      refreshToken: tokenRes.refresh_token,
+      refreshToken: tokenRes.refresh_token ?? previousRefreshToken,
       expiresAt: expMs,
       keycloakId: String(payload?.sub ?? ''),
       username: String(payload?.preferred_username ?? ''),

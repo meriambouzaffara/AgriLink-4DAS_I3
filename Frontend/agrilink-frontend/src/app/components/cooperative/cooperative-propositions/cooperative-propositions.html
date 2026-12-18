@@ -5,6 +5,9 @@
 
 <main class="props-page-body">
   <div class="container">
+    @if (coopService.apiError(); as apiError) {
+      <div class="cooperative-api-error" role="alert">{{ apiError }}</div>
+    }
 
     <!-- TOOLBAR -->
     <div class="page-toolbar">
@@ -161,7 +164,8 @@
             </div>
             <div class="form-group">
               <label for="recolteId">Référence Récolte Producteur * :</label>
-              <input type="number" id="recolteId" [(ngModel)]="newProp.recolteId" name="recolteId" required />
+              <input type="text" id="recolteId" [(ngModel)]="newProp.recolteId" name="recolteId" required
+                placeholder="UUID de la récolte MS2" />
             </div>
           </div>
 

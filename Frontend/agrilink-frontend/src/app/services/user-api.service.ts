@@ -87,7 +87,9 @@ export class UserApiService {
     const backendMessage =
       typeof err.error === 'object' && err.error?.message
         ? String(err.error.message)
-        : '';
+        : typeof err.error === 'object' && err.error?.detail
+          ? String(err.error.detail)
+          : '';
 
     switch (err.status) {
       case 0:
@@ -106,6 +108,8 @@ export class UserApiService {
         return backendMessage || "Erreur de synchronisation avec le service d'authentification Keycloak.";
       case 503:
         return backendMessage || 'Service dépendant temporairement indisponible. Réessayez plus tard.';
+      case 500:
+        return backendMessage || "Erreur interne pendant l'inscription. Vérifiez la configuration Keycloak/MS1 ou consultez les journaux du service.";
       default:
         return backendMessage || fallback;
     }

@@ -10,6 +10,7 @@ import com.agrilink.cooperative.service.PropositionRecolteService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
@@ -25,6 +26,7 @@ public class AnnonceCollecteController {
     private final PropositionRecolteService propositionRecolteService;
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN','RESPONSABLE_COOPERATIVE')")
     public ResponseEntity<AnnonceCollecteResponse> createAnnonce(@Valid @RequestBody AnnonceCollecteRequest request) {
         AnnonceCollecteResponse created = annonceCollecteService.createAnnonce(request);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
@@ -53,6 +55,7 @@ public class AnnonceCollecteController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN','RESPONSABLE_COOPERATIVE')")
     public AnnonceCollecteResponse updateAnnonce(
             @PathVariable Long id,
             @Valid @RequestBody AnnonceCollecteRequest request) {
@@ -60,18 +63,21 @@ public class AnnonceCollecteController {
     }
 
     @PatchMapping("/{id}/cloturer")
+    @PreAuthorize("hasAnyRole('ADMIN','RESPONSABLE_COOPERATIVE')")
     public AnnonceCollecteResponse cloturerAnnonce(
             @PathVariable Long id) {
         return annonceCollecteService.cloturerAnnonce(id);
     }
 
     @PatchMapping("/{id}/annuler")
+    @PreAuthorize("hasAnyRole('ADMIN','RESPONSABLE_COOPERATIVE')")
     public AnnonceCollecteResponse annulerAnnonce(
             @PathVariable Long id) {
         return annonceCollecteService.annulerAnnonce(id);
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> deleteAnnonce(
             @PathVariable Long id) {
         annonceCollecteService.deleteAnnonce(id);
@@ -79,6 +85,7 @@ public class AnnonceCollecteController {
     }
 
     @PostMapping("/{id}/propositions")
+    @PreAuthorize("hasAnyRole('ADMIN','AGRICULTEUR')")
     public ResponseEntity<PropositionRecolteResponse> submitProposition(
             @PathVariable Long id,
             @Valid @RequestBody PropositionRecolteRequest request) {

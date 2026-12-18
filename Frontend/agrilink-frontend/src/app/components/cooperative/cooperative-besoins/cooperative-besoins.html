@@ -2,6 +2,9 @@
 
 <main class="besoins-page-body">
   <div class="container">
+    @if (coopService.apiError(); as apiError) {
+      <div class="cooperative-api-error" role="alert">{{ apiError }}</div>
+    }
 
     <!-- TOOLBAR -->
     <div class="page-toolbar">
@@ -114,31 +117,15 @@
 
       <div class="modal-body">
         <form (ngSubmit)="submitNewBesoin()" #besoinForm="ngForm">
-          <div class="form-row">
-            <div class="form-group">
-              <label for="clientId">Nom du client * :</label>
-              <input type="number" id="clientId" [(ngModel)]="newBesoin.clientId" name="clientId" required />
-            </div>
-            <div class="form-group">
-              <label for="clientNom">Nom de l'Entreprise / Commerçant * :</label>
-              <input type="text" id="clientNom" [(ngModel)]="newBesoin.clientNom" name="clientNom" required />
-            </div>
-          </div>
           <div class="form-group">
-            <label for="clientNom">Nom de l'Entreprise / Commerçant * :</label>
-            <input type="text" id="clientNom" [(ngModel)]="newBesoin.clientNom" name="clientNom" required />
+            <p>Votre compte client sera identifié automatiquement depuis votre session Keycloak.</p>
           </div>
 
-        <div class="form-row">
           <div class="form-group">
-            <label for="productId">Code Produit Catalogue * :</label>
-            <input type="number" id="productId" [(ngModel)]="newBesoin.productId" name="productId" required />
+            <label for="productId">UUID du produit MS2 * :</label>
+            <input type="text" id="productId" [(ngModel)]="newBesoin.productId" name="productId" required
+              placeholder="Ex. 018f3c2a-8f5b-7a13-8b12-9b1d8a7f0301" />
           </div>
-          <div class="form-group">
-            <label for="productNom">Désignation du Produit * :</label>
-            <input type="text" id="productNom" [(ngModel)]="newBesoin.productNom" name="productNom" required />
-          </div>
-        </div>
 
         <div class="form-row">
           <div class="form-group">

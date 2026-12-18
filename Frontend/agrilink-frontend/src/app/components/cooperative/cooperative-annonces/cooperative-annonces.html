@@ -5,6 +5,9 @@
 
 <main class="annonces-page-body">
   <div class="container">
+    @if (coopService.apiError(); as apiError) {
+      <div class="cooperative-api-error" role="alert">{{ apiError }}</div>
+    }
 
     <!-- TOP TOOLBAR -->
     <div class="page-toolbar">

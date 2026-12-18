@@ -35,6 +35,16 @@
       "key": "complaintId",
       "value": "665f1f77bcf86cd799439022",
       "type": "string"
+    },
+    {
+      "key": "keycloakId",
+      "value": "1d61a4a5-b24b-4ef4-87e6-d9125c60f74c",
+      "type": "string"
+    },
+    {
+      "key": "bearerToken",
+      "value": "",
+      "type": "string"
     }
   ],
   "item": [
@@ -400,6 +410,84 @@
               "path": ["api", "ms7", "complaints", "{{complaintId}}", "messages"]
             },
             "description": "Récupère tous les messages associés à la réclamation triés chronologiquement."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Users (MS1 Sync via Eureka)",
+      "item": [
+        {
+          "name": "Récupérer un utilisateur MS1 par keycloakId (Admin JWT)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bearerToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/ms7/users/keycloak/{{keycloakId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "ms7", "users", "keycloak", "{{keycloakId}}"]
+            },
+            "description": "Appelle MS1 (GET /api/ms1/users/keycloak/{keycloakId}) via Eureka Service Discovery. Requiert un jeton Keycloak ADMIN."
+          }
+        },
+        {
+          "name": "Récupérer son propre profil depuis MS1 (User JWT)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bearerToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/ms7/users/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "ms7", "users", "me"]
+            },
+            "description": "Appelle MS1 (GET /api/ms1/users/me) via Eureka avec le jeton Keycloak de l'utilisateur connecté."
+          }
+        },
+        {
+          "name": "Consulter une réclamation enrichie avec le profil MS1",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-utilisateur-id",
+                "value": "{{clientId}}",
+                "type": "text"
+              },
+              {
+                "key": "x-utilisateur-role",
+                "value": "ADMIN",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bearerToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/ms7/complaints/{{complaintId}}?includeUsers=true",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "ms7", "complaints", "{{complaintId}}"],
+              "query": [
+                {
+                  "key": "includeUsers",
+                  "value": "true"
+                }
+              ]
+            },
+            "description": "Retourne la réclamation enrichie de l'objet client récupéré de façon synchrone depuis MS1."
           }
         }
       ]

@@ -124,15 +124,30 @@ export class AdminDashboard implements OnInit {
     this.loadUsers(0);
   }
 
+  isFirstPage(): boolean {
+    const p = this.pageData();
+    if (!p) {
+      return true;
+    }
+    return p.first ?? p.page <= 0;
+  }
+
+  isLastPage(): boolean {
+    const p = this.pageData();
+    if (!p) {
+      return true;
+    }
+    return p.last ?? (p.totalPages <= 0 || p.page + 1 >= p.totalPages);
+  }
+
   prevPage(): void {
-    if (this.currentPage() > 0) {
+    if (!this.isFirstPage()) {
       this.loadUsers(this.currentPage() - 1);
     }
   }
 
   nextPage(): void {
-    const p = this.pageData();
-    if (p && !p.last) {
+    if (!this.isLastPage()) {
       this.loadUsers(this.currentPage() + 1);
     }
   }
