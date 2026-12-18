@@ -30,6 +30,7 @@ public class RabbitMQConfig {
     public static final String EXCHANGE_NAME = "agrilink.exchange";
     public static final String ROUTING_KEY_RECOLTE_DECLARED = "recolte.declared";
     public static final String QUEUE_RECOLTE_DECLARED = "recolte.declared.queue";
+    public static final String CERTIFICATION_QUEUE = "certificationQueue";
     public static final String DLX_EXCHANGE_NAME = "agrilink.dlx.exchange";
     public static final String DLQ_RECOLTE_DECLARED = "recolte.declared.dlq";
     public static final String DLQ_ROUTING_KEY_RECOLTE_DECLARED = "recolte.declared.dlq";
@@ -90,6 +91,11 @@ public class RabbitMQConfig {
         factory.setConnectionFactory(connectionFactory);
         factory.setMessageConverter(new SimpleMessageConverter());
         return factory;
+    }
+
+    @Bean
+    public Queue certificationQueue() {
+        return QueueBuilder.durable(CERTIFICATION_QUEUE).build();
     }
 
     @Bean

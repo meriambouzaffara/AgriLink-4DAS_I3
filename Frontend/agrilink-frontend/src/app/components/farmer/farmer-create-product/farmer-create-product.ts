@@ -2,8 +2,10 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { of, switchMap } from 'rxjs';
 import { ProductService } from '../../../services/product.service';
 import { Product, FarmerOffer, Harvest } from '../../../models/product.model';
+import { toMs2Categorie } from '../../../models/ms2.model';
 import { FarmerHeader } from '../farmer-header/farmer-header';
 
 @Component({
@@ -20,6 +22,8 @@ export class FarmerCreateProduct {
   farmer = computed(() => this.productService.getCurrentFarmer());
 
   toastMessage = signal<string>('');
+  isSubmitting = signal<boolean>(false);
+  selectedImageFile = signal<File | null>(null);
 
   // Product Fields
   prodName = signal<string>('');
@@ -73,6 +77,12 @@ export class FarmerCreateProduct {
     this.offerFarmerNote.set(`Produit cultivé avec fierté à ${this.farmer().location} par ${this.farmer().farmName}. Fraîcheur garantie.`);
   }
 
+  onImageFileSelected(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    this.selectedImageFile.set(file);
+  }
+
   submitProduct() {
     if (!this.prodName().trim()) {
       alert('Veuillez renseigner le nom du nouveau produit.');
@@ -81,6 +91,86 @@ export class FarmerCreateProduct {
 
     if (!this.attachOffer() && !this.attachHarvest()) {
       alert('Veuillez affecter au moins une offre de vente ou une récolte à ce nouveau produit.');
+      return;
+    }
+
+    const farmerUuid = this.productService.getActiveFarmerUuid();
+    if (farmerUuid) {
+      this.isSubmitting.set(true);
+      const todayIso = new Date().toISOString().split('T')[0];
+      const dateRecolte = /^\d{4}-\d{2}-\d{2}$/.test(this.harvestDate())
+        ? this.harvestDate()
+        : todayIso;
+
+      this.productService
+        .createProductApi(
+          {
+            designation: this.prodName().trim(),
+            description:
+              this.prodDesc().trim() ||
+              `Produit frais et authentique issu du terroir de ${this.farmer().location}.`,
+            categorie: toMs2Categorie(this.prodCategory()),
+            creeParAgriculteurId: farmerUuid,
+          },
+          this.selectedImageFile()
+        )
+        .pipe(
+          switchMap((createdProd) => {
+            const needHarvest = this.attachHarvest() || this.attachOffer();
+            const harvest$ = needHarvest
+              ? this.productService.declareHarvestApi({
+                  produitId: createdProd.id,
+                  agriculteurId: farmerUuid,
+                  quantiteTotale: this.attachHarvest()
+                    ? this.harvestQty()
+                    : this.offerStock(),
+                  dateRecolte,
+                  dateDisponibilite: dateRecolte,
+                  description:
+                    this.harvestNotes() ||
+                    this.harvestParcel() ||
+                    'Récolte déclarée à la création du produit',
+                })
+              : of(null);
+
+            return harvest$.pipe(
+              switchMap(() =>
+                this.attachOffer()
+                  ? this.productService.createOfferApi(
+                      {
+                        produitId: createdProd.id,
+                        agriculteurId: farmerUuid,
+                        prix: this.offerPrice(),
+                        quantite: this.offerStock(),
+                        dateDisponibilite: todayIso,
+                      },
+                      true
+                    )
+                  : of(null)
+              ),
+              switchMap(() => of(createdProd))
+            );
+          })
+        )
+        .subscribe({
+          next: (createdProd) => {
+            this.isSubmitting.set(false);
+            this.toastMessage.set(
+              `🎉 Produit "${createdProd.name}" enregistré dans MS2 avec succès !`
+            );
+            setTimeout(() => {
+              if (this.attachOffer()) {
+                this.router.navigate(['/espace-agriculteur/offres']);
+              } else {
+                this.router.navigate(['/espace-agriculteur/recoltes']);
+              }
+            }, 1000);
+          },
+          error: (err: Error) => {
+            this.isSubmitting.set(false);
+            this.toastMessage.set(`❌ ${err.message}`);
+          },
+        });
       return;
     }
 
