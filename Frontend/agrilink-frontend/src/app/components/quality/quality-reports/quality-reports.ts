@@ -50,7 +50,6 @@ export class QualityReports implements OnInit {
   // Formulaire de génération
   showGenerator = signal(false);
   generationType = signal<TypeRapport>('CONTROLE_QUALITE');
-  generationResponsibleId = signal<number | null>(null);
   selectedIds = signal<number[]>([]);
   sourcesError = signal('');
 
@@ -180,22 +179,13 @@ export class QualityReports implements OnInit {
     this.errorMessage.set('');
     this.successMessage.set('');
 
-    const respId = this.generationResponsibleId();
-    if (!respId || !Number.isInteger(respId) || respId < 1) {
-      this.errorMessage.set('Veuillez saisir un ID responsable valide pour générer le rapport.');
-      return;
-    }
-
     const ids = this.selectedIds();
     if (ids.length === 0) {
       this.errorMessage.set('Veuillez sélectionner au moins un élément à inclure dans le rapport.');
       return;
     }
 
-    const dto: GenererRapportDTO = {
-      idResponsable: respId,
-      ids
-    };
+    const dto: GenererRapportDTO = { ids };
 
     this.generating.set(true);
 

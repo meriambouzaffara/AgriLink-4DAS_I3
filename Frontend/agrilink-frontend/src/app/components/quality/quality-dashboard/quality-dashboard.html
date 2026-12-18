@@ -1,9 +1,9 @@
 <app-quality-header
   pageTitle="TABLEAU DE BORD QUALITÉ & CERTIFICATION"
   currentPage="Tableau de bord"
-  [controlsCount]="totalControls()"
-  [certificationsCount]="totalCertifications()"
-  [reportsCount]="totalReports()"
+  [controlsCount]="sectionFailed('controls') ? null : totalControls()"
+  [certificationsCount]="sectionFailed('certifications') ? null : totalCertifications()"
+  [reportsCount]="sectionFailed('reports') ? null : totalReports()"
 />
 
 <main class="quality-page-body">
@@ -27,7 +27,7 @@
       <div class="q-alert q-alert-warning" role="alert">
         <div class="q-alert-main">
           <i class="fa fa-exclamation-triangle"></i>
-          <span>Certaines données n'ont pas pu être chargées. Vérifiez que le microservice MS6 (port 8086) est démarré.</span>
+          <span>Chargement incomplet. {{ failureDetails() || 'Le tableau de bord est indisponible.' }}</span>
         </div>
       </div>
     }
@@ -52,6 +52,9 @@
           <a routerLink="/espace-qualite/controles" class="section-link">Gérer les contrôles →</a>
         </div>
 
+        @if (sectionFailed('controls')) {
+          <p class="empty-state-inline">Indicateurs des contrôles indisponibles.</p>
+        } @else {
         <div class="kpi-grid">
           <div class="kpi-card kpi-total">
             <div class="kpi-icon"><i class="fa fa-list"></i></div>
@@ -77,6 +80,7 @@
             <strong class="kpi-value">{{ cancelledControls() }}</strong>
           </div>
         </div>
+        }
       </section>
 
       <!-- CERTIFICATIONS KPI -->
@@ -92,6 +96,9 @@
           <a routerLink="/espace-qualite/certifications" class="section-link">Gérer les certifications →</a>
         </div>
 
+        @if (sectionFailed('certifications')) {
+          <p class="empty-state-inline">Indicateurs des certifications indisponibles.</p>
+        } @else {
         <div class="kpi-grid">
           <div class="kpi-card kpi-total">
             <div class="kpi-icon"><i class="fa fa-certificate"></i></div>
@@ -117,6 +124,7 @@
             <strong class="kpi-value">{{ archivedCertifications() }}</strong>
           </div>
         </div>
+        }
       </section>
 
       <!-- QUICK NAVIGATION CARDS -->
@@ -146,7 +154,7 @@
         <div class="quick-nav-card">
           <div class="qnc-icon qnc-blue"><i class="fa fa-file-pdf"></i></div>
           <div class="qnc-body">
-            <h4>Rapports PDF ({{ totalReports() }})</h4>
+            <h4>Rapports PDF ({{ sectionFailed('reports') ? 'indisponibles' : totalReports() }})</h4>
             <p>Générez des rapports officiels de contrôles ou certifications et téléchargez-les en PDF.</p>
           </div>
           <a routerLink="/espace-qualite/rapports" class="btn-q-secondary">
@@ -166,7 +174,9 @@
             <a routerLink="/espace-qualite/controles">Voir tout →</a>
           </div>
 
-          @if (recentControls().length > 0) {
+          @if (sectionFailed('controls')) {
+            <p class="empty-state-inline">Contrôles indisponibles.</p>
+          } @else if (recentControls().length > 0) {
             @for (control of recentControls(); track control.idControle) {
               <div class="data-row">
                 <div class="data-info">
@@ -197,7 +207,9 @@
             <a routerLink="/espace-qualite/certifications">Voir tout →</a>
           </div>
 
-          @if (recentCertifications().length > 0) {
+          @if (sectionFailed('certifications')) {
+            <p class="empty-state-inline">Certifications indisponibles.</p>
+          } @else if (recentCertifications().length > 0) {
             @for (cert of recentCertifications(); track cert.idCertification) {
               <div class="data-row">
                 <div class="data-info">

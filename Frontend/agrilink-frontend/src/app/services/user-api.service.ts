@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import { MS1_API_CONFIG } from '../config/ms1-api.config';
 import {
   AdminCreateUserRequest,
+  AdminSynchronizeUserRequest,
   CreateProfileRequest,
   PageResponse,
   PublicRegisterRequest,
@@ -38,6 +39,10 @@ export class UserApiService {
 
   adminCreateUser(payload: AdminCreateUserRequest): Observable<UserResponse> {
     return this.http.post<UserResponse>(`${this.baseUrl}/admin/create`, payload);
+  }
+
+  synchronizeExistingUser(payload: AdminSynchronizeUserRequest): Observable<UserResponse> {
+    return this.http.post<UserResponse>(`${this.baseUrl}/admin/synchronize-existing`, payload);
   }
 
   searchUsers(
