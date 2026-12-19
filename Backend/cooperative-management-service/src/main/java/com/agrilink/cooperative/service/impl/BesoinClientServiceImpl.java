@@ -13,6 +13,7 @@ import com.agrilink.cooperative.repository.BesoinClientRepository;
 import com.agrilink.cooperative.service.BesoinClientService;
 import com.agrilink.cooperative.service.UserVerificationService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,6 +23,7 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 @Transactional
+@Slf4j
 public class BesoinClientServiceImpl implements BesoinClientService {
 
     private final BesoinClientRepository besoinClientRepository;
@@ -33,8 +35,13 @@ public class BesoinClientServiceImpl implements BesoinClientService {
     public BesoinClientResponse createBesoin(BesoinClientRequest request) {
         request.setClientId(userVerificationService.getVerifiedActiveUser("CLIENT").id());
 
-        // Verification synchrone MS2 : le produit doit exister.
-        agriculturalManagementClient.getProduitById(request.getProductId());
+        // Vérification du produit via MS2 (non bloquante : si MS2 est indisponible, on continue)
+        try {
+            agriculturalManagementClient.getProduitById(request.getProductId());
+        } catch (Exception e) {
+            log.warn("Verification MS2 produit {} impossible ({}), besoin enregistré quand même.",
+                    request.getProductId(), e.getMessage());
+        }
 
         BesoinClient entity = mapper.toEntity(request);
         BesoinClient saved = besoinClientRepository.save(entity);

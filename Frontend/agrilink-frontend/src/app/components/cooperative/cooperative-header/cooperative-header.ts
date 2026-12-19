@@ -2,6 +2,7 @@ import { Component, input, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { CooperativeService } from '../../../services/cooperative.service';
+import { AuthService } from '../../../services/auth.service';
 
 @Component({
   selector: 'app-cooperative-header',
@@ -15,9 +16,11 @@ export class CooperativeHeader {
   currentPage = input<string>("Vue d'Ensemble");
 
   coopService = inject(CooperativeService);
-  coop = this.coopService.cooperativeProfile;
+  authService  = inject(AuthService);
+  role         = this.authService.currentRole;
+  coop         = this.coopService.cooperativeProfile;
   allCooperatives = this.coopService.allCooperatives;
-  stats = this.coopService.kpiStats;
+  stats        = this.coopService.kpiStats;
 
   changeCooperative(id: any): void {
     this.coopService.setCooperative(Number(id));

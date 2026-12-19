@@ -1,54 +1,37 @@
-<app-cooperative-header 
-  pageTitle="PROPOSITIONS PRODUCTEURS &amp; DÉPÔT DE PESÉE" 
-  currentPage="Propositions &amp; Dépôt" 
+<app-cooperative-header
+  pageTitle="PROPOSITIONS PRODUCTEURS &amp; DÉPÔT DE PESÉE"
+  currentPage="Propositions &amp; Dépôt"
 />
-
 <main class="props-page-body">
   <div class="container">
     @if (coopService.apiError(); as apiError) {
       <div class="cooperative-api-error" role="alert">{{ apiError }}</div>
     }
-
     <!-- TOOLBAR -->
     <div class="page-toolbar">
       <div class="filters-pills">
-        <button 
-          class="pill-btn" 
-          [class.active]="filterStatut() === 'TOUTES'"
-          (click)="filterStatut.set('TOUTES')"
-        >
+        <button class="pill-btn" [class.active]="filterStatut() === 'TOUTES'" (click)="filterStatut.set('TOUTES')">
           Toutes ({{ propositions().length }})
         </button>
-        <button 
-          class="pill-btn" 
-          [class.active]="filterStatut() === 'EN_ATTENTE'"
-          (click)="filterStatut.set('EN_ATTENTE')"
-        >
+        <button class="pill-btn" [class.active]="filterStatut() === 'EN_ATTENTE'" (click)="filterStatut.set('EN_ATTENTE')">
           <span class="status-dot dot-gold"></span> À statuer (En attente)
         </button>
-        <button 
-          class="pill-btn" 
-          [class.active]="filterStatut() === 'ACCEPTEE'"
-          (click)="filterStatut.set('ACCEPTEE')"
-        >
+        <button class="pill-btn" [class.active]="filterStatut() === 'ACCEPTEE'" (click)="filterStatut.set('ACCEPTEE')">
           <span class="status-dot dot-green"></span> Acceptées (En attente livraison)
         </button>
-        <button 
-          class="pill-btn" 
-          [class.active]="filterStatut() === 'RECUE'"
-          (click)="filterStatut.set('RECUE')"
-        >
+        <button class="pill-btn" [class.active]="filterStatut() === 'RECUE'" (click)="filterStatut.set('RECUE')">
           <span class="status-dot dot-blue"></span> Pesées &amp; Reçues au Dépôt
         </button>
       </div>
-
-      <button class="btn-farmer-propose" (click)="openProposalModal()">
-        <i class="fa fa-tractor"></i>
-        <span>Proposer une Récolte (Agriculteur)</span>
-      </button>
+      <!-- Bouton "Proposer une Récolte" : AGRICULTEUR uniquement -->
+      @if (role() === 'AGRICULTEUR') {
+        <button class="btn-farmer-propose" (click)="openProposalModal()">
+          <i class="fa fa-tractor"></i>
+          <span>Proposer une Récolte</span>
+        </button>
+      }
     </div>
-
-    <!-- TABLE / CARDS OF PROPOSITIONS -->
+    <!-- CARDS -->
     <div class="props-grid">
       @for (p of filteredPropositions(); track p.id) {
         <div class="prop-card" [class.received-card]="p.statut === 'RECUE'">
@@ -58,18 +41,13 @@
               <h4 class="pc-farmer-name"><i class="fa fa-user-circle"></i> {{ p.agriculteurNom }}</h4>
               <span class="pc-farm-name">{{ p.agriculteurFerme || 'Producteur Partenaire' }}</span>
             </div>
-            <span class="status-pill" [class]="'status-' + p.statut.toLowerCase()">
-              {{ p.statut }}
-            </span>
+            <span class="status-pill" [class]="'status-' + p.statut.toLowerCase()">{{ p.statut }}</span>
           </div>
-
           <div class="pc-body">
             <div class="pc-camp-ref">
               <i class="fa fa-bullhorn"></i>
               <span>Pour : <strong>{{ p.annonceTitre }}</strong> (Campagne {{ p.annonceId }})</span>
             </div>
-
-            <!-- QUANTITIES 3-TIER COMPARISON -->
             <div class="pc-quantities-bar">
               <div class="qty-block">
                 <span class="qb-title">1. Proposé</span>
@@ -86,11 +64,9 @@
                 <strong class="qb-value val-blue">{{ (p.quantiteRecue || 0) | number }} Kg</strong>
               </div>
             </div>
-
             <p class="pc-comment">
               <i class="fa fa-quote-left"></i> {{ p.commentaire || 'Aucun commentaire spécifié.' }}
             </p>
-
             @if (p.statut === 'RECUE') {
               <div class="verified-weighing">
                 <i class="fa fa-check-double"></i>
@@ -98,10 +74,10 @@
               </div>
             }
           </div>
-
-          <!-- ACTIONS BAR -->
+          <!-- ACTIONS : selon rôle -->
           <div class="pc-footer">
-            @if (p.statut === 'EN_ATTENTE') {
+            <!-- Accepter / Refuser : RESPONSABLE uniquement -->
+            @if (p.statut === 'EN_ATTENTE' && role() === 'RESPONSABLE_COOPERATIVE') {
               <div class="decision-buttons">
                 <button class="btn-decision btn-accept" (click)="accepter(p)">
                   <i class="fa fa-check"></i>
@@ -112,12 +88,15 @@
                   <span>Refuser</span>
                 </button>
               </div>
-            } @else if (p.statut === 'ACCEPTEE' || p.statut === 'ACCEPTEE_PARTIELLEMENT') {
+            }
+            <!-- Enregistrer Pesée : RESPONSABLE uniquement -->
+            @if ((p.statut === 'ACCEPTEE' || p.statut === 'ACCEPTEE_PARTIELLEMENT') && role() === 'RESPONSABLE_COOPERATIVE') {
               <button class="btn-action-weigh" (click)="openReceptionModal(p)">
                 <i class="fa fa-balance-scale"></i>
                 <span>Enregistrer la Pesée &amp; Réception au Dépôt</span>
               </button>
-            } @else if (p.statut === 'RECUE') {
+            }
+            @if (p.statut === 'RECUE') {
               <span class="received-status-tag">
                 <i class="fa fa-warehouse"></i> Stocké en dépôt
               </span>
@@ -126,23 +105,24 @@
         </div>
       }
     </div>
-
   </div>
 </main>
 
-<!-- MODAL NOUVELLE PROPOSITION (AGRICULTEUR) -->
-@if (showProposalModal()) {
+<!-- MODAL NOUVELLE PROPOSITION — AGRICULTEUR uniquement -->
+@if (showProposalModal() && role() === 'AGRICULTEUR') {
   <div class="modal-backdrop" (click)="closeProposalModal()">
     <div class="modal-dialog" (click)="$event.stopPropagation()">
       <div class="modal-header">
         <div class="mh-title">
           <i class="fa fa-tractor"></i>
-          <h3>Proposer une Quantité de Récolte (Agriculteur)</h3>
+          <h3>Proposer une Quantité de Récolte</h3>
         </div>
         <button class="modal-close-btn" (click)="closeProposalModal()">×</button>
       </div>
-
       <div class="modal-body">
+        @if (uuidError()) {
+          <div class="cooperative-api-error">{{ uuidError() }}</div>
+        }
         <form (ngSubmit)="submitNewProposal()" #propForm="ngForm">
           <div class="form-group">
             <label for="annonceSelect">Campagne de Collecte visée * :</label>
@@ -156,29 +136,29 @@
               }
             </select>
           </div>
-
-          <div class="form-row">
-            <div class="form-group">
-              <label for="agriculteurNom">Nom de l'Agriculteur / Producteur * :</label>
-              <input type="text" id="agriculteurNom" [(ngModel)]="newProp.agriculteurNom" name="agriculteurNom" required />
-            </div>
-            <div class="form-group">
-              <label for="recolteId">Référence Récolte Producteur * :</label>
-              <input type="text" id="recolteId" [(ngModel)]="newProp.recolteId" name="recolteId" required
-                placeholder="UUID de la récolte MS2" />
-            </div>
+          <div class="form-group">
+            <label for="recolteId">Ma Récolte * :</label>
+            @if (recoltes().length === 0) {
+              <p class="no-products-msg">⏳ Chargement de vos récoltes...</p>
+            } @else {
+              <select id="recolteId" [(ngModel)]="newProp.recolteId" name="recolteId" required>
+                <option value="" disabled selected>-- Sélectionnez une récolte --</option>
+                @for (r of recoltes(); track r.id) {
+                  <option [value]="r.id">
+                    {{ r.description }} — {{ r.quantiteDisponible | number }} Kg dispo ({{ r.dateDisponibilite }})
+                  </option>
+                }
+              </select>
+            }
           </div>
-
           <div class="form-group">
             <label for="quantiteProposee">Quantité Proposée (Kg) * :</label>
             <input type="number" id="quantiteProposee" [(ngModel)]="newProp.quantiteProposee" name="quantiteProposee" min="1" required />
           </div>
-
           <div class="form-group">
             <label for="commentaire">Commentaire (variété, calibrage, date disponibilité) :</label>
             <textarea id="commentaire" [(ngModel)]="newProp.commentaire" name="commentaire" rows="3"></textarea>
           </div>
-
           <div class="modal-actions">
             <button type="button" class="btn-cancel" (click)="closeProposalModal()">Annuler</button>
             <button type="submit" class="btn-submit" [disabled]="!propForm.form.valid">
@@ -192,8 +172,8 @@
   </div>
 }
 
-<!-- MODAL PESÉE & RÉCEPTION AU DÉPÔT -->
-@if (showReceptionModal()) {
+<!-- MODAL PESÉE & RÉCEPTION — RESPONSABLE uniquement -->
+@if (showReceptionModal() && role() === 'RESPONSABLE_COOPERATIVE') {
   <div class="modal-backdrop" (click)="closeReceptionModal()">
     <div class="modal-dialog" (click)="$event.stopPropagation()">
       <div class="modal-header">
@@ -203,33 +183,29 @@
         </div>
         <button class="modal-close-btn" (click)="closeReceptionModal()">×</button>
       </div>
-
       <div class="modal-body">
         <div class="weigh-info-box">
           <p><strong>Producteur :</strong> {{ selectedPropForReception?.agriculteurNom }}</p>
           <p><strong>Campagne :</strong> {{ selectedPropForReception?.annonceTitre }}</p>
           <p><strong>Quantité Acceptée :</strong> {{ selectedPropForReception?.quantiteAcceptee | number }} Kg</p>
         </div>
-
         <div class="form-group">
           <label for="receptionKg">Poids Réel Reçu et Pesé au Dépôt (Kg) * :</label>
-          <input 
-            type="number" 
-            id="receptionKg" 
-            [ngModel]="receptionQuantiteKg()" 
+          <input
+            type="number"
+            id="receptionKg"
+            [ngModel]="receptionQuantiteKg()"
             (ngModelChange)="receptionQuantiteKg.set($event)"
-            min="1" 
-            required 
+            min="1"
+            required
             class="input-weigh-bold"
           />
         </div>
-
         <p class="weigh-note">
-          <i class="fa fa-info-circle"></i> 
-          Dès que la somme des pesées effectives couvre la quantité du besoin client, 
+          <i class="fa fa-info-circle"></i>
+          Dès que la somme des pesées effectives couvre la quantité du besoin client,
           le système passera automatiquement le statut du besoin à <strong>SATISFAIT</strong>.
         </p>
-
         <div class="modal-actions">
           <button type="button" class="btn-cancel" (click)="closeReceptionModal()">Annuler</button>
           <button type="button" class="btn-submit btn-confirm-weigh" (click)="enregistrerPesee()">
