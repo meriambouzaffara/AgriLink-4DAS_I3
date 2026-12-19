@@ -9,7 +9,10 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const authService = inject(AuthService);
 
   const isPublicRegister = req.url.endsWith('/api/ms1/users/register');
-  const isKeycloakToken = req.url.startsWith(MS1_API_CONFIG.keycloak.baseUrl);
+  const isKeycloakToken =
+    req.url.startsWith(MS1_API_CONFIG.keycloak.baseUrl) ||
+    req.url.startsWith('/realms/') ||
+    req.url === MS1_API_CONFIG.keycloak.tokenUrl;
   const isMs1Request = req.url.startsWith(MS1_API_CONFIG.usersBaseUrl);
   const isMs2Request = req.url.startsWith('/api/ms2') || req.url.startsWith(`${MS1_API_CONFIG.gatewayBaseUrl}/api/ms2/`);
   const isMs5Request = req.url.startsWith('/api/ms5') || req.url.startsWith(`${MS1_API_CONFIG.gatewayBaseUrl}/api/ms5/`);
