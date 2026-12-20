@@ -6,7 +6,7 @@
     "logLevel": "debug"
   },
   "/api/ms2": {
-    "target": "http://localhost:9000",
+    "target": "http://localhost:8082",
     "secure": false,
     "changeOrigin": true,
     "logLevel": "debug"

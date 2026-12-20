@@ -100,12 +100,7 @@ export class CooperativeService {
       catchError(() => [null])
     );
     const produits$ = this.http.get<any[]>('/api/ms2/products').pipe(
-      catchError(() => {
-        // Fallback: appel direct MS2 si Gateway ne route pas MS2
-        return this.http.get<any[]>('http://localhost:8082/api/ms2/products').pipe(
-          catchError(() => [[]])
-        );
-      })
+      catchError(() => [[]])
     );
 
     forkJoin({ user: userMe$, produits: produits$ }).subscribe(({ user, produits }) => {
@@ -155,19 +150,17 @@ export class CooperativeService {
 
   loadProduits(): void {
     this.http.get<any[]>('/api/ms2/products').pipe(
-      catchError(() => this.http.get<any[]>('http://localhost:8082/api/ms2/products').pipe(catchError(() => [[]]))),
       tap(items => this.produits.set(
         (items as any[]).map(p => ({ id: p.id, designation: p.designation, categorie: p.categorie }))
-      ))
+      )),
+      catchError(() => { this.produits.set([]); return EMPTY; })
     ).subscribe();
   }
 
   loadRecoltes(): void {
     const session = this.authService.session();
     if (!session?.keycloakId) return;
-    const url = `/api/ms2/recoltes?agriculteurId=${session.keycloakId}`;
-    this.http.get<any[]>(url).pipe(
-      catchError(() => this.http.get<any[]>(`http://localhost:8082${url.replace('/api/ms2', '/api/ms2')}`).pipe(catchError(() => [[]]))),
+    this.http.get<any[]>(`/api/ms2/recoltes?agriculteurId=${session.keycloakId}`).pipe(
       tap(items => this.recoltes.set(
         (items as any[]).map(r => ({
           id: r.id,
@@ -175,7 +168,8 @@ export class CooperativeService {
           quantiteDisponible: r.quantiteDisponible,
           dateDisponibilite: r.dateDisponibilite
         }))
-      ))
+      )),
+      catchError(() => { this.recoltes.set([]); return EMPTY; })
     ).subscribe();
   }
 
