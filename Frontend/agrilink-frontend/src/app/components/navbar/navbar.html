@@ -67,6 +67,11 @@
                   <strong>{{ auth.currentUsername() }}</strong>
                   <span>{{ auth.currentRole() }}</span>
                 </div>
+                @if (auth.currentRole() === 'CLIENT') {
+                  <a routerLink="/reclamations" class="user-dropdown__item">
+                    <i class="fa fa-comments" aria-hidden="true"></i> Réclamations
+                  </a>
+                }
                 <a [routerLink]="getProfileRoute()" class="user-dropdown__item">
                   <i class="fa fa-user-edit"></i> Mon Profil
                 </a>

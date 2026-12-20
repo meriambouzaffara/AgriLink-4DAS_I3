@@ -5,6 +5,7 @@ import { MS1_API_CONFIG } from '../config/ms1-api.config';
 import { AuthService } from '../services/auth.service';
 import { QUALITY_API_CONFIG } from '../config/quality-api.config';
 import { ORDER_API_CONFIG } from '../config/order-api.config';
+import { MS7_BASE_URL } from '../config/customer-relations-api.config';
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const authService = inject(AuthService);
@@ -20,7 +21,8 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const isQualityRequest = req.url.startsWith(QUALITY_API_CONFIG.baseUrl);
   const orderBaseUrl = inject(ORDER_API_CONFIG).baseUrl.replace(/\/$/, '');
   const isMs3Request = req.url.startsWith(`${orderBaseUrl}/api/orders/`) || req.url === `${orderBaseUrl}/api/orders`;
-  const requiresAuthentication = isMs1Request || isMs2Request || isMs5Request || isQualityRequest || isMs3Request;
+  const isMs7Request = req.url === MS7_BASE_URL || req.url.startsWith(`${MS7_BASE_URL}/`);
+  const requiresAuthentication = isMs1Request || isMs2Request || isMs5Request || isQualityRequest || isMs3Request || isMs7Request;
   const requiresToken = requiresAuthentication && !isPublicRegister && !isKeycloakToken;
 
   const attachToken = (token: string | null) => {

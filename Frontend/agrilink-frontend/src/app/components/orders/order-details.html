@@ -50,6 +50,7 @@
         }
       </section>
       <aside class="summary card"><div class="summary-heading"><span class="summary-emblem"><i class="fa fa-file-text-o" aria-hidden="true"></i></span><div><small>Récapitulatif</small><h2>Votre commande</h2></div></div>
+        <a class="back-link" routerLink="/reclamations" [queryParams]="{ commandeId: current.id }">Signaler un problème</a>
         <div class="total"><span>Total officiel</span><strong>{{ money(current.montantTotal) }} TND</strong></div>
         <p>Prix enregistrés lors de la création de la commande.</p>
         @if (canConfirm(current.statut)) {

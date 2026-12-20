@@ -1,0 +1,87 @@
+<main class="container">
+  <nav><a routerLink="/">Accueil</a> / <a routerLink="/commandes">Mes commandes</a> / Réclamations</nav>
+  <h1>Mes réclamations</h1>
+  @if (!auth.isAuthenticated()) {
+    <section>
+      <p>Connectez-vous pour consulter vos réclamations.</p>
+      <a class="btn-primary" routerLink="/login">Se connecter</a>
+      <a href="/reclamations">Réessayer</a>
+    </section>
+  } @else {
+    <div class="layout">
+      <section>
+        <h2>Nouvelle réclamation</h2>
+        @if (orderError()) {
+          <p role="alert">{{ orderError() }}</p><button (click)="loadOrders()">Réessayer</button>
+        } @else if (!orders()) {
+          <p role="status">Chargement des commandes…</p>
+        } @else if (!orders()?.length) {
+          <p>Vous n’avez pas encore de commande.</p>
+        } @else {
+          <form (ngSubmit)="create()">
+            <label for="order">Commande</label>
+            <select id="order" name="commandeId" [(ngModel)]="commandeId" required>
+              <option value="">Choisir une commande</option>
+              @for (order of orders(); track order.id) {
+                <option [value]="order.id">Commande n° {{ order.id }} · {{ order.dateCommande | date:'dd/MM/yyyy' }}</option>
+              }
+            </select>
+            <label for="subject">Sujet</label>
+            <input id="subject" name="sujet" [(ngModel)]="sujet" required minlength="3" maxlength="150">
+            <label for="description">Description</label>
+            <textarea id="description" name="description" [(ngModel)]="description" rows="5" required minlength="10" maxlength="4000"></textarea>
+            @if (formError()) { <p role="alert">{{ formError() }}</p> }
+            <button class="btn-primary" [disabled]="creating() || sending() || !complaints()">
+              {{ creating() ? 'Envoi…' : 'Envoyer la réclamation' }}
+            </button>
+          </form>
+        }
+      </section>
+      <div>
+        <section>
+          <h2>Suivi des réclamations</h2>
+          @if (listError()) {
+            <p role="alert">{{ listError() }}</p><button (click)="loadList()">Réessayer</button>
+          } @else if (!complaints()) {
+            <p role="status">Chargement des réclamations…</p>
+          } @else {
+            @for (item of complaints(); track item._id) {
+              <button class="ticket" [attr.aria-pressed]="selected()?._id === item._id"
+                [disabled]="sending()" (click)="select(item)">
+                <span class="badge" [attr.data-status]="item.statut">{{ labels[item.statut] }}</span>
+                <strong>{{ item.sujet }}</strong>
+                <small>Commande n° {{ item.commandeId }} · {{ item.dateCreation | date:'dd/MM/yyyy HH:mm' }}</small>
+              </button>
+            } @empty { <p>Aucune réclamation pour le moment.</p> }
+          }
+        </section>
+        @if (selected(); as current) {
+          <section aria-live="polite">
+            <h2>{{ current.sujet }}</h2>
+            <p>{{ current.description }}</p>
+            <h3>Messages</h3>
+            @if (threadError()) {
+              <p role="alert">{{ threadError() }}</p>
+              @if (!messages()) { <button (click)="select(current)">Réessayer</button> }
+            }
+            @if (messages(); as thread) {
+              @for (message of thread; track message._id) {
+                <article>
+                  <small>{{ message.auteurId === current.clientId ? 'Vous' : 'Équipe AgriLink' }} · {{ message.dateEnvoi | date:'dd/MM/yyyy HH:mm' }}</small>
+                  <p>{{ message.contenu }}</p>
+                </article>
+              } @empty { <p>Aucun message pour le moment.</p> }
+              @if (current.statut !== 'CLOSED') {
+                <form (ngSubmit)="send(current)">
+                  <label for="message">Votre message</label>
+                  <textarea id="message" name="contenu" [(ngModel)]="contenu" required rows="3" maxlength="2000" [disabled]="sending()"></textarea>
+                  <button class="btn-primary" [disabled]="sending() || creating()">{{ sending() ? 'Envoi…' : 'Envoyer le message' }}</button>
+                </form>
+              } @else { <p>Cette réclamation est clôturée.</p> }
+            } @else if (!threadError()) { <p role="status">Chargement des messages…</p> }
+          </section>
+        }
+      </div>
+    </div>
+  }
+</main>

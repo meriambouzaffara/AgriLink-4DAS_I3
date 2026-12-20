@@ -28,6 +28,7 @@ export const routes: Routes = [
   { path: 'panier', component: Cart },
   { path: 'commandes', component: OrderHistory },
   { path: 'commandes/:id', component: OrderDetails },
+  { path: 'reclamations', loadComponent: () => import('./components/complaints/complaints').then(m => m.Complaints) },
   { path: 'shop', redirectTo: 'marketplace', pathMatch: 'full' },
   { path: 'product/:id', component: ProductDetails },
   { path: 'product', redirectTo: 'marketplace', pathMatch: 'full' },
