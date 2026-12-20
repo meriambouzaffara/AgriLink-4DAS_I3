@@ -1,5 +1,6 @@
 # docker compose -p agrilink29b -f docker-compose.yml -f compose.step29b.yml up -d --build
 services:
+  # Keycloak 26.8 : ajouter kc-admin-api aux portées par défaut du client agrilink-user-service.
   rabbitmq:
     ports: !override
       - "127.0.0.1:5673:5672"
@@ -31,6 +32,7 @@ services:
       - "8084:8084"
     environment:
       DB_HOST: ms4-database
+      DELIVERY_RABBITMQ_BUSINESS_ENABLED: "true"
       DB_USERNAME: ms4app
       DB_PASSWORD: "${MS4_DB_PASSWORD:?Set MS4_DB_PASSWORD}"
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka
