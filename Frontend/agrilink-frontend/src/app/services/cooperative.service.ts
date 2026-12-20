@@ -114,8 +114,10 @@ export class CooperativeService {
         id: p.id, designation: p.designation, categorie: p.categorie
       })));
 
-      // Charger les besoins en premier pour tous (enrichit besoinInfo des annonces)
-      this.loadBesoins();
+      // Besoins : uniquement CLIENT et RESPONSABLE (pas AGRICULTEUR — interdit par MS5)
+      if (['CLIENT', 'RESPONSABLE_COOPERATIVE', 'ADMIN'].includes(role)) {
+        this.loadBesoins();
+      }
       // Annonces chargées après les besoins
       setTimeout(() => {
         if (['CLIENT', 'AGRICULTEUR', 'RESPONSABLE_COOPERATIVE', 'ADMIN'].includes(role)) {
@@ -225,17 +227,19 @@ export class CooperativeService {
   }
 
   private mapProposition(p: any): PropositionRecolte {
-    // Chercher l'annonce pour afficher un titre lisible
     const annonce = this.annonces().find(a => a.id === p.annonceId);
-    const produitNom = annonce?.besoinInfo?.produitNom ?? `Campagne #${p.annonceId}`;
+    const produitNom = annonce?.besoinInfo?.produitNom;
+    // Titre clair : "Tomates Roma Bio — Campagne #7" ou juste "Campagne #7"
+    const annonceTitre = produitNom
+      ? `${produitNom} — Campagne #${p.annonceId}`
+      : `Campagne #${p.annonceId}`;
 
-    // Nom de l'agriculteur depuis le cache
     const agriculteurNom = this.usersCache.get(p.agriculteurId) ?? `Agriculteur #${p.agriculteurId}`;
 
     return {
       id: p.id,
       annonceId: p.annonceId,
-      annonceTitre: `${produitNom} — Campagne #${p.annonceId}`,
+      annonceTitre,
       agriculteurId: p.agriculteurId,
       agriculteurNom,
       recolteId: String(p.recolteId),

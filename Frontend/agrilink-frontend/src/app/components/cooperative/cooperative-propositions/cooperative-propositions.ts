@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -13,13 +13,18 @@ import { AuthService } from '../../../services/auth.service';
   templateUrl: './cooperative-propositions.html',
   styleUrl: './cooperative-propositions.css'
 })
-export class CooperativePropositions {
+export class CooperativePropositions implements OnInit {
   coopService = inject(CooperativeService);
   authService = inject(AuthService);
   role = this.authService.currentRole;
   propositions = this.coopService.activePropositions;
   annonces = this.coopService.activeAnnonces;
   recoltes = this.coopService.recoltes;
+
+  ngOnInit(): void {
+    // Effacer les erreurs résiduelles d'autres pages
+    this.coopService.apiError.set(null);
+  }
 
   filterStatut = signal<string>('TOUTES');
   showProposalModal = signal<boolean>(false);
