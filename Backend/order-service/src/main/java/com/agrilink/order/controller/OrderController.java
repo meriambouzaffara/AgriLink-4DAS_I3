@@ -67,7 +67,7 @@ public class OrderController {
     }
 
     @GetMapping("/{id}")
-    @Operation(summary = "Consulter une commande", description = "Renvoie une commande seulement si elle appartient au client authentifié.")
+    @Operation(summary = "Consulter une commande", description = "Renvoie une commande seulement si elle appartient au client authentifié. Pour valider une réclamation MS7, transmettre le Bearer du client et utiliser l'identifiant interne décimal Long de la commande ; l'UUID externalOrderId est réservé aux échanges MS4.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Commande trouvée", content = @Content(schema = @Schema(implementation = OrderResponse.class))),
             @ApiResponse(responseCode = "404", description = "Commande absente ou appartenant à un autre client", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
