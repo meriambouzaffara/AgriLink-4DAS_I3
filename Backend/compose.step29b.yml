@@ -1,0 +1,77 @@
+# docker compose -p agrilink29b -f docker-compose.yml -f compose.step29b.yml up -d --build
+services:
+  rabbitmq:
+    ports: !override
+      - "127.0.0.1:5673:5672"
+      - "127.0.0.1:15673:15672"
+  user-management-service:
+    volumes:
+      - ms1-database:/app/data
+
+  ms4-database:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: "${MS4_DB_ROOT_PASSWORD:?Set MS4_DB_ROOT_PASSWORD}"
+      MYSQL_DATABASE: delivery_db
+      MYSQL_USER: ms4app
+      MYSQL_PASSWORD: "${MS4_DB_PASSWORD:?Set MS4_DB_PASSWORD}"
+    volumes:
+      - ms4-database:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  delivery-service:
+    build: ./delivery-service
+    image: agrilink-delivery-service:latest
+    ports:
+      - "8084:8084"
+    environment:
+      DB_HOST: ms4-database
+      DB_USERNAME: ms4app
+      DB_PASSWORD: "${MS4_DB_PASSWORD:?Set MS4_DB_PASSWORD}"
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka
+      RABBITMQ_HOST: rabbitmq
+    depends_on:
+      ms4-database:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      eureka:
+        condition: service_started
+
+  ms7-database:
+    image: mongo:7
+    volumes:
+      - ms7-database:/data/db
+      - ms7-config:/data/configdb
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "quit(db.adminCommand('ping').ok ? 0 : 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  customer-relations-service:
+    build: ./customer-relations-service
+    image: agrilink-customer-relations-service:latest
+    ports:
+      - "3007:3007"
+    environment:
+      MONGODB_URI: mongodb://ms7-database:27017/agrilink_customer_db
+      EUREKA_HOST: eureka
+      SERVICE_HOST: customer-relations-service
+      SERVICE_NAME: customer-relations-service
+    depends_on:
+      ms7-database:
+        condition: service_healthy
+      eureka:
+        condition: service_started
+
+volumes:
+  ms1-database:
+  ms4-database:
+  ms7-database:
+  ms7-config:
