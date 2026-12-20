@@ -1,200 +1,93 @@
-# AgriLink MS7 – Customer Relations Management (Gestion de la Relation Client)
+# MS7 — Gestion de la relation client
 
-Ce microservice fait partie de la plateforme **AgriLink**, une application basée sur une architecture microservices pour le secteur agricole.
+MS7 permet aux clients de déposer une réclamation liée à une commande, de suivre les échanges et de noter un agriculteur. Le service NestJS écoute sur le port `3007` et conserve les collections `complaints`, `complaintMessages` et `reviews` dans MongoDB 7, base `agrilink_customer_db`.
 
-MS7 est responsable de la **Gestion de la Relation Client** :
-- **Gestion des avis** (Reviews) : évaluation des agriculteurs par les clients suite à des commandes livrées.
-- **Gestion des réclamations** (Complaints) : déclaration et suivi du traitement des réclamations liées aux commandes.
-- **Gestion des échanges** (Complaint Messages) : historique des messages et communication entre clients, agriculteurs et service client.
+## Architecture et authentification
 
----
+Angular utilise `http://localhost:9000/api/ms7`. La Gateway vérifie le JWT Keycloak et achemine `/api/ms7/**` vers `lb://customer-relations-service` grâce à Eureka. La configuration CORS accepte l’origine `http://localhost:4200`, les méthodes de l’API et les en-têtes `Authorization` et `Content-Type`.
 
-## 1. Technologies utilisées
+Pour chaque opération protégée, le garde asynchrone `UtilisateurGuard` transmet le Bearer à MS1 via `GET /api/ms1/users/me`. MS7 exige un profil `ACTIVE` et utilise son UUID Keycloak, son identifiant numérique MS1 et son rôle. `RolesGuard` applique ensuite les droits de l’opération. Une autorisation absente ou mal formée entraîne un `401`, un profil inactif ou un rôle interdit un `403`.
 
-- **Node.js** (v22 / v24)
-- **NestJS** (v12)
-- **TypeScript**
-- **MongoDB** & **Mongoose**
-- **class-validator** & **class-transformer**
-- **Swagger / OpenAPI** (`/api/ms7/docs`)
-- **Postman** (Collection v2.1 incluse : `agrilink-ms7.postman_collection.json`)
+Envoyer uniquement le JWT dans `Authorization` avec le schéma Bearer pour identifier l’utilisateur. Les en-têtes `x-utilisateur-*` sont ignorés. MS7 déduit `clientId` ou `auteurId` du profil vérifié. Si le corps fournit cet identifiant, il doit correspondre à l’UUID Keycloak du demandeur.
 
----
+## API REST
 
-## 2. Indépendance et Données Externes (MS1 & MS3)
+Les chemins ci-dessous sont relatifs à `/api/ms7`. Le **personnel** regroupe ici `ADMIN`, `SERVICE_CLIENT` et `AGRICULTEUR`. La mention **public** concerne l’accès direct à MS7. La Gateway exige un JWT pour toutes ces opérations, sauf les prévols CORS.
 
-Durant cette phase, MS7 est **totalement autonome et indépendant** :
-- Aucune communication HTTP, REST ou RabbitMQ vers d'autres microservices (MS1 User Management ou MS3 Order Management).
-- Pas d'intégration directe avec Keycloak pour l'instant.
-- Toutes les opérations métier fonctionnent localement avec MongoDB.
+| Méthode et chemin | Accès et données | Réponse |
+|---|---|---|
+| `POST /complaints` | `CLIENT` propriétaire de la commande. Corps avec `commandeId`, `sujet` (3–150 caractères) et `description` (10–4 000) | `201` réclamation ouverte |
+| `GET /complaints/mine` | `CLIENT` | `200` réclamations du demandeur |
+| `GET /complaints` | Personnel | `200` toutes les réclamations |
+| `GET /complaints/:id` | Client propriétaire ou personnel | `200` détail |
+| `PATCH /complaints/:id/status` | Personnel, champ `statut`. Clôture réservée à `ADMIN` et `SERVICE_CLIENT` | `200` réclamation mise à jour |
+| `POST /complaints/:complaintId/messages` | Client propriétaire ou personnel, champ `contenu` (1–2 000 caractères) | `201` message |
+| `GET /complaints/:complaintId/messages` | Client propriétaire ou personnel | `200` messages du plus ancien au plus récent |
+| `POST /reviews` | `CLIENT` propriétaire de la commande. Corps avec `agriculteurId`, `commandeId`, `note` entière de 1 à 5 et `commentaire` facultatif (1 000 caractères maximum) | `201` avis |
+| `GET /reviews/agriculteur/:id` | Public | `200` avis de l’agriculteur |
+| `GET /reviews/agriculteur/:id/average` | Public | `200` objet avec `agriculteurId`, `moyenne` et `nombreAvis` |
+| `GET /reviews/:id` | Public | `200` détail de l’avis |
+| `PATCH /reviews/:id` | `CLIENT` auteur, au moins un champ parmi `note` et `commentaire` | `200` avis modifié |
+| `DELETE /reviews/:id` | `CLIENT` auteur | `204` sans corps |
+| `GET /users/me` | Utilisateur authentifié actif | `200` profil MS1 |
+| `GET /users/keycloak/:keycloakId` | Utilisateur actif, autorisation administrateur contrôlée par MS1 | `200` résumé utilisateur |
+| `GET /health` | Public | `200` avec `{"status":"UP","service":"customer-relations-service"}` |
 
-### DTOs de Référence Externes (`src/common/dto/references/`)
+Les détails d’un avis ou d’une réclamation acceptent `?includeUsers=true` pour demander les profils associés à MS1, sous réserve des droits de consultation. Les identifiants de réclamation et d’avis sont des ObjectId MongoDB de 24 caractères hexadécimaux.
 
-Les entités appartenant à d'autres services ne possèdent **aucun schéma Mongoose** et **aucune collection** dans `agrilink_customer_db`. Elles sont représentées par des DTOs de référence :
+Une réclamation passe de `OPEN` à `IN_PROGRESS`, puis à `RESOLVED`. Le retour de `IN_PROGRESS` à `OPEN` et de `RESOLVED` à `IN_PROGRESS` est possible. La clôture depuis tout état non clôturé est définitive. Les messages restent consultables après clôture, mais aucun nouveau message ne peut être ajouté.
 
-1. `ClientReferenceDto` (`client-reference.dto.ts`) : `clientId`, `nom`, `prenom`, `email`
-2. `AgriculteurReferenceDto` (`agriculteur-reference.dto.ts`) : `agriculteurId`, `nom`, `prenom`
-3. `CommandeReferenceDto` (`commande-reference.dto.ts`) : `commandeId`, `clientId`, `agriculteurId`, `statut`, `dateCommande`
-4. `UtilisateurReferenceDto` (`utilisateur-reference.dto.ts`) : `utilisateurId`, `role`
+### Vérification des commandes par MS3
 
-Les identifiants externes persistés dans les schémas MS7 (`clientId`, `agriculteurId`, `commandeId`, `auteurId`) sont de type `string`.
+Pour les deux créations, `commandeId` est l’identifiant numérique MS3 sous forme de chaîne décimale positive, par exemple `"5"`. L’UUID `externalOrderId` sert aux livraisons et ne convient pas ici.
 
----
+Avant toute écriture, MS7 résout `ORDER-SERVICE` dans Eureka et appelle `GET /api/orders/{commandeId}` avec le Bearer d’origine. Seul un retour `200` autorise la poursuite. Un identifiant invalide donne `400`, une commande absente ou étrangère `404`, une indisponibilité ou un délai dépassé `503`. L’index unique sur `reviews.commandeId` limite les avis à un par commande et produit un `409` en cas de doublon.
 
-## 3. Base de données MongoDB (`agrilink_customer_db`)
+## Démarrage Docker et Gateway
 
-Exactement 3 collections :
+Pour une installation neuve, suivre d’abord le [guide de démarrage de la pile intégrée](../order-service/README.md) pour préparer `Backend/.env`, les services requis et le royaume Keycloak `agrilink`. MS7 utilise Eureka, MS1 et MS3. Conserver les variables locales et les volumes lors d’un redémarrage.
 
-1. **`reviews`** :
-   - `_id` : ObjectId MongoDB
-   - `clientId` : `string`
-   - `agriculteurId` : `string`
-   - `commandeId` : `string` (index unique : 1 avis par commande)
-   - `note` : `number` (entier de 1 à 5)
-   - `commentaire` : `string` (optionnel, max 1000 caractères)
-   - `dateCreation` : `Date`
-   - `dateModification` : `Date`
-   - Index : `{ commandeId: 1 }` (unique), `{ agriculteurId: 1, dateCreation: -1 }`
+Sur cette pile déjà initialisée, utiliser PowerShell depuis `Backend/`. La Gateway copie un JAR précompilé. L’option `--no-deps` limite la reconstruction aux deux applications concernées.
 
-2. **`complaints`** :
-   - `_id` : ObjectId MongoDB
-   - `clientId` : `string`
-   - `commandeId` : `string`
-   - `sujet` : `string` (3 à 150 caractères)
-   - `description` : `string` (10 à 4000 caractères)
-   - `statut` : `ComplaintStatus` (`OPEN`, `IN_PROGRESS`, `RESOLVED`, `CLOSED` ; défaut : `OPEN`)
-   - `dateCreation` : `Date`
-   - `dateModification` : `Date`
-   - Index : `{ clientId: 1, dateCreation: -1 }`, `{ statut: 1, dateCreation: -1 }`
-
-3. **`complaintMessages`** :
-   - `_id` : ObjectId MongoDB
-   - `complaintId` : `string` (identifiant de la réclamation)
-   - `auteurId` : `string`
-   - `contenu` : `string` (1 à 2000 caractères)
-   - `dateEnvoi` : `Date`
-   - Index : `{ complaintId: 1, dateEnvoi: 1 }`
-
----
-
-## 4. Authentification et Rôles (Simulation Keycloak)
-
-Pour préparer l'intégration future de Keycloak sans bloquer le développement local, l'identité et le rôle sont transmis via les en-têtes HTTP suivants :
-
-- `x-utilisateur-id` : Identifiant de l'utilisateur (ex: `client-001`, `agri-001`, `admin-001`)
-- `x-utilisateur-role` : Rôle (`CLIENT`, `ADMIN`, `AGRICULTEUR` ou `SERVICE_CLIENT`)
-
-### Matrice des autorisations métier :
-
-| Rôle | Avis (Reviews) | Réclamations (Complaints) | Messages |
-|---|---|---|---|
-| **CLIENT** | Créer, modifier, supprimer **ses propres** avis | Créer et consulter **ses propres** réclamations (`/mine`, `/:id`) | Ajouter des messages à ses réclamations ouvertes |
-| **AGRICULTEUR** | Consulter les avis et la moyenne | Consulter les réclamations, modifier le statut (`IN_PROGRESS`, `RESOLVED`) | Répondre aux clients |
-| **ADMIN** / **SERVICE_CLIENT** | Consulter | Consulter toutes les réclamations, modifier statut, **clôturer** (`CLOSED`) | Répondre aux réclamations |
-
----
-
-## 5. Endpoints de l'API REST (Préfixe `/api/ms7`)
-
-### Reviews (`/api/ms7/reviews`)
-
-| Méthode | Endpoint | Rôle requis | Description |
-|---|---|---|---|
-| `POST` | `/api/ms7/reviews` | `CLIENT` | Noter un agriculteur après commande (1 seul avis par commande) |
-| `GET` | `/api/ms7/reviews/agriculteur/:id` | Public | Liste des avis reçus par un agriculteur |
-| `GET` | `/api/ms7/reviews/agriculteur/:id/average` | Public | Moyenne des notes et nombre d'avis |
-| `GET` | `/api/ms7/reviews/:id` | Public | Détail d'un avis |
-| `PATCH` | `/api/ms7/reviews/:id` | `CLIENT` (auteur) | Modifier sa note ou son commentaire |
-| `DELETE` | `/api/ms7/reviews/:id` | `CLIENT` (auteur) | Supprimer son propre avis |
-
-### Complaints (`/api/ms7/complaints`)
-
-| Méthode | Endpoint | Rôle requis | Description |
-|---|---|---|---|
-| `POST` | `/api/ms7/complaints` | `CLIENT` | Déposer une réclamation pour une commande (statut `OPEN`) |
-| `GET` | `/api/ms7/complaints/mine` | `CLIENT` | Lister toutes ses réclamations |
-| `GET` | `/api/ms7/complaints` | `ADMIN`, `AGRICULTEUR` | Consulter l'ensemble des réclamations |
-| `GET` | `/api/ms7/complaints/:id` | `CLIENT` (auteur), `ADMIN`, `AGRICULTEUR` | Détail d'une réclamation |
-| `PATCH` | `/api/ms7/complaints/:id/status` | `ADMIN`, `AGRICULTEUR` (ou `ADMIN` pour `CLOSED`) | Modifier le statut ou clôturer |
-
-### Complaint Messages (`/api/ms7/complaints/:complaintId/messages`)
-
-| Méthode | Endpoint | Rôle requis | Description |
-|---|---|---|---|
-| `POST` | `/api/ms7/complaints/:complaintId/messages` | `CLIENT` (auteur), `ADMIN`, `AGRICULTEUR` | Ajouter un message à une réclamation ouverte |
-| `GET` | `/api/ms7/complaints/:complaintId/messages` | `CLIENT` (auteur), `ADMIN`, `AGRICULTEUR` | Historique des messages par ordre chronologique |
-
----
-
-## 6. Installation et Démarrage
-
-### Prérequis
-
-- Node.js >= 20.19 ou >= 22.12
-- MongoDB démarré localement sur le port `27017` (ou via Docker)
-
-### Configuration (`.env`)
-
-```env
-PORT=3007
-MONGODB_URI=mongodb://localhost:27017/agrilink_customer_db
+```powershell
+$dc = @('compose', '-p', 'agrilink29b', '-f', 'docker-compose.yml', '-f', 'compose.step29b.yml')
+docker @dc config --quiet
+docker @dc up -d --wait ms7-database
+mvn -B -f api-gateway/pom.xml '-Dmaven.test.skip=true' package
+if ($LASTEXITCODE -ne 0) { throw 'Échec de compilation de la Gateway' }
+docker @dc up -d --build --no-deps api-gateway customer-relations-service
+docker @dc ps customer-relations-service ms7-database api-gateway
+Invoke-RestMethod http://localhost:3007/api/ms7/health
 ```
 
-### Installation des dépendances
+La surcharge [compose.step29b.yml](../compose.step29b.yml) définit MongoDB, les volumes `ms7-database` et `ms7-config`, ainsi que le contrôle de santé HTTP de MS7. Le service utilise `MONGODB_URI=mongodb://ms7-database:27017/agrilink_customer_db`, `EUREKA_HOST=eureka` et `SERVICE_HOST` et `SERVICE_NAME` à `customer-relations-service`. Voir [.env.example](.env.example) pour les paramètres de découverte et de délai, dont `MS3_SERVICE_NAME`, `MS3_TIMEOUT_MS` et l’URL de secours facultative `MS3_BASE_URL`.
 
-```bash
-npm install
-```
+Vérifier l’état `healthy` dans Compose et `UP` dans [Eureka](http://localhost:8761/). Le [Swagger de MS7](http://localhost:3007/api/ms7/docs) est accessible directement. Le contrôle de santé confirme que le serveur HTTP répond, sans tester chaque dépendance.
 
-### Lancement de l'application
+## Utilisation dans Angular
 
-```bash
-# Mode développement avec rechargement à chaud
-npm run start:dev
+Depuis `Frontend/agrilink-frontend`, lancer `npm ci` à la première installation puis `npm start`. Se connecter avec un compte `CLIENT`. L’intercepteur ajoute le Bearer aux appels vers la Gateway.
 
-# Mode production
-npm run build
-npm run start:prod
-```
+1. Ouvrir [Réclamations](http://localhost:4200/reclamations) dans le menu du compte ou choisir **Signaler un problème** sur `/commandes/:id`. Le paramètre `?commandeId=` présélectionne la commande si elle appartient à l’historique du client.
+2. Dans **Mes réclamations**, saisir le sujet et la description, puis sélectionner la réclamation pour consulter les messages ou répondre tant qu’elle reste ouverte aux échanges.
+3. Dans **Avis agriculteurs**, choisir la commande, saisir l’UUID de l’agriculteur, donner une note et éventuellement un commentaire. La recherche affiche les avis et la moyenne. L’auteur peut modifier ou supprimer son avis.
 
-L'application écoute sur le port `3007`.
+## Vérifications réalisées aux étapes 32B et 32C
 
-- **Documentation Swagger** : [http://localhost:3007/api/ms7/docs](http://localhost:3007/api/ms7/docs)
-- **Préfixe global** : `/api/ms7`
+| Périmètre | Résultat observé |
+|---|---|
+| Tests automatisés MS7 | **58/58 réussis** — 46 tests unitaires et 12 tests HTTP avec services simulés. |
+| Docker et Eureka | MS7 sain, cinq services actifs dans Eureka. Santé directe et via Gateway avec JWT vérifiée. |
+| Gateway réelle sur le port 9000 | Prévol CORS `200`, création sans JWT `401`, profil et réclamations personnelles `200`. Aucun en-tête d’identité personnalisé. |
+| Réclamations et messages | Création sur commande détenue `201`, commande absente ou étrangère `404`, ajout de message `201`, lecture `200`, accès étranger `403`. |
+| Avis | Création `201`, doublon `409`, commande étrangère `404`, liste et moyenne `200`, modification par l’auteur `200`, suppression `204`, modification ou suppression par un tiers `403`. |
+| Angular | Compilation de production réussie après les étapes 32C-1 et 32C-2. |
 
-### Tests Unitaires
+Le cas MS3 indisponible (`503`) a été vérifié en conditions réelles pour les réclamations à l’étape 29C-A et par simulation pour les avis.
 
-```bash
-npm test
-```
+## Limites actuelles
 
-Tous les tests de services (`ReviewsService`, `ComplaintsService`, `ComplaintMessagesService`) s'exécutent avec Jest et ts-jest.
-
----
-
-## 7. Déploiement Docker
-
-### Construction de l'image Docker
-
-```bash
-docker build -t agrilink-customer-relations-service:latest .
-```
-
-### Exécution du conteneur
-
-```bash
-docker run -d -p 3007:3007 \
-  -e PORT=3007 \
-  -e MONGODB_URI=mongodb://host.docker.internal:27017/agrilink_customer_db \
-  --name agrilink-ms7 \
-  agrilink-customer-relations-service:latest
-```
-
----
-
-## 8. Test avec Postman
-
-1. Ouvrez Postman.
-2. Cliquez sur **Import**.
-3. Sélectionnez le fichier `agrilink-ms7.postman_collection.json`.
-4. Tous les dossiers (**Reviews**, **Complaints**, **Complaint Messages**) sont configurés avec les variables d'environnement et les en-têtes d'authentification prêts à l'emploi.
+- Le catalogue MS2 n’est pas connecté. L’UUID de démonstration se remplace manuellement. MS7 vérifie la propriété de la commande, sans vérifier le rattachement de l’agriculteur à ses produits.
+- Le rôle `AGRICULTEUR` donne accès à toutes les réclamations, sans filtrage par exploitation.
+- La Gateway impose une authentification même pour les lectures d’avis et la santé accessibles publiquement sur le port 3007.
+- Le parcours complet de `/reclamations` dans un navigateur reste à vérifier manuellement.
