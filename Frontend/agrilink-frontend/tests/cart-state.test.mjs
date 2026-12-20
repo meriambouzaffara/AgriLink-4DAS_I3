@@ -13,7 +13,22 @@ test('sets quantity and rejects excess',()=>{const items=addCartProduct([],tomat
 test('supports removing an item by product ID',()=>{const items=addCartProduct(addCartProduct([],tomato,1),potato,1);assert.deepEqual(items.filter(i=>i.productId!==101).map(i=>i.productId),[102]);});
 test('restores valid persisted data',()=>{const items=addCartProduct([],tomato,2);assert.deepEqual(readCart(JSON.stringify(items)),items);});
 test('rejects malformed and duplicate persisted data',()=>{const item=addCartProduct([],tomato,1)[0];assert.deepEqual(readCart('{bad'),[]);assert.deepEqual(readCart(JSON.stringify([item,item])),[]);assert.deepEqual(readCart(JSON.stringify([{...item,quantity:-2}])),[]);});
-test('maps only backend-accepted creation fields',()=>{const items=addCartProduct([],tomato,10);assert.deepEqual(toOrderRequest(items),{lignes:[{produitId:101,quantite:10}]});});
-test('rejects checkout when stock has fallen',()=>{const items=addCartProduct([],tomato,10);items[0].availableQuantity=5;assert.throws(()=>toOrderRequest(items),/stock/);});
-test('rejects empty checkout',()=>assert.throws(()=>toOrderRequest([]),/vide/));
+test('sends trimmed delivery address and only product IDs and quantities', () => {
+  const items = addCartProduct(addCartProduct([], tomato, 2), potato, 1);
+  assert.deepEqual(toOrderRequest(items, '  Midoun, Djerba, Tunisia  '), {
+    deliveryAddress: 'Midoun, Djerba, Tunisia',
+    lignes: [{ produitId: 101, quantite: 2 }, { produitId: 102, quantite: 1 }],
+  });
+});
+test('validates address length after trimming', () => {
+  const items = addCartProduct([], tomato, 1);
+  assert.throws(() => toOrderRequest(items, '   '), /adresse/);
+  assert.throws(() => toOrderRequest(items, 'a'.repeat(256)), /255/);
+  for (const n of [1, 255]) {
+    const value = 'a'.repeat(n);
+    assert.equal(toOrderRequest(items, ' ' + value + ' ').deliveryAddress, value);
+  }
+});
+test('rejects checkout when stock has fallen',()=>{const items=addCartProduct([],tomato,10);items[0].availableQuantity=5;assert.throws(()=>toOrderRequest(items,'Tunis'),/stock/);});
+test('rejects empty checkout',()=>assert.throws(()=>toOrderRequest([],'Tunis'),/vide/));
 test('enforces three decimal places',()=>{assert.equal(toMillis(1.234),1234);assert.throws(()=>toMillis(1.2345));});

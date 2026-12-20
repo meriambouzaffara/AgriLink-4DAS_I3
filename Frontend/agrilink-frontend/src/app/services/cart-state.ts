@@ -49,8 +49,21 @@ export function addCartProduct(items:CartItem[],product:DevProduct,quantity:numb
   const updated:CartItem={productId:product.id,name:product.name,unitPrice:product.unitPrice,availableQuantity:product.availableQuantity,quantity:next/1000};
   return existing?items.map(i=>i.productId===product.id?updated:i):[...items,updated];
 }
-export function toOrderRequest(items:CartItem[]):OrderRequest {
+export function validateCart(items:CartItem[]):void {
   if(!items.length)throw new Error('Le panier est vide.');
   if(items.some(i=>!validCartItem(i)||toMillis(i.quantity)>toMillis(i.availableQuantity)))throw new Error('Produit indisponible ou stock insuffisant.');
-  return {lignes:items.map(i=>({produitId:i.productId,quantite:i.quantity}))};
+}
+export function addressError(address: string): string {
+  const length = address.trim().length;
+  if (!length) return 'Saisissez une adresse de livraison.';
+  return length > 255 ? 'L’adresse de livraison ne doit pas dépasser 255 caractères.' : '';
+}
+export function toOrderRequest(items: CartItem[], address: string): OrderRequest {
+  validateCart(items);
+  const error = addressError(address);
+  if (error) throw new Error(error);
+  return {
+    deliveryAddress: address.trim(),
+    lignes: items.map(i => ({ produitId: i.productId, quantite: i.quantity })),
+  };
 }

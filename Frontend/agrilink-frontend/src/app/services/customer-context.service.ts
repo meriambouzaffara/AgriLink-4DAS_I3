@@ -10,6 +10,9 @@ export class CustomerContextService {
   private readonly users = inject(UserApiService);
   get developmentMode(): boolean { return this.config.developmentMode; }
   getCustomerId(): Observable<number> {
+    return this.getCustomer().pipe(map(user => user.id));
+  }
+  getCustomer() {
     return defer(() => from(this.auth.getAccessToken())).pipe(
       switchMap(token => token ? this.users.getMyProfile() : throwError(() => new Error('Connectez-vous pour consulter vos commandes.'))),
       map(user => {
@@ -18,7 +21,7 @@ export class CustomerContextService {
             !Number.isSafeInteger(user.id) || user.id <= 0) {
           throw new Error('Profil client MS1 invalide ou non autorisé.');
         }
-        return user.id;
+        return user;
       })
     );
   }

@@ -5,12 +5,11 @@ import { of, switchMap } from 'rxjs';
 import { CartItem } from '../../../models/cart.model';
 import { DevProduct, OrderResponse } from '../../../models/order.model';
 import { CartService } from '../../../services/cart.service';
-import { formatMillis, toMillis, toOrderRequest, validProduct } from '../../../services/cart-state';
+import { addressError, formatMillis, toMillis, toOrderRequest, validateCart, validProduct } from '../../../services/cart-state';
 import { CustomerContextService } from '../../../services/customer-context.service';
 import { OrderApiService } from '../../../services/order-api.service';
 @Component({selector:'app-cart',standalone:true,imports:[CommonModule,RouterLink],templateUrl:'./cart.html',styleUrl:'./cart.css'})
 export class Cart {
-  // Symbols are presentation only; demo product IDs come from the MS3 development API.
   private readonly productSymbols: Record<number, string> = {
     101: '🍅', 102: '🥔', 103: '🥕', 104: '🧅', 105: '🍎',
   };
@@ -24,13 +23,31 @@ export class Cart {
   readonly actionError=signal('');
   readonly actionMessage=signal('');
   readonly createdOrder=signal<OrderResponse|null>(null);
-  constructor(){if(this.customer.developmentMode)this.refreshProducts();}
+  readonly deliveryAddress = signal('');
+  readonly addressMessage = signal('');
+  private addressEdited = false;
+
+  constructor() {
+    if (this.customer.developmentMode) this.refreshProducts();
+    this.customer.getCustomer().subscribe({
+      next: user => {
+        if (!this.addressEdited) this.deliveryAddress.set(user.address?.trim() ?? '');
+      },
+      // Prefill is optional. The order API checks the customer again at checkout.
+      error: () => {},
+    });
+  }
+  editAddress(value: string): void {
+    this.addressEdited = true;
+    this.deliveryAddress.set(value);
+    this.addressMessage.set(addressError(value));
+  }
   money(value:number):string{return formatMillis(toMillis(value));}
   lineTotal(item:CartItem):string{return formatMillis(this.cart.subtotalMillis(item));}
   total():string{return formatMillis(this.cart.estimatedTotalMillis());}
   productSymbol(id:number):string{return this.productSymbols[id] ?? '🌿';}
   canSubmit():boolean{
-    try{toOrderRequest(this.cart.items());return true;}
+    try{validateCart(this.cart.items());return true;}
     catch{return false;}
   }
   refreshProducts():void{
@@ -56,10 +73,13 @@ export class Cart {
     if(this.submitting())return;
     this.actionError.set('');this.actionMessage.set('');this.createdOrder.set(null);
     if(!this.cart.lineCount()){this.actionError.set('Votre panier est vide.');return;}
+    const address = this.deliveryAddress();
+    this.addressMessage.set(addressError(address));
+    if (this.addressMessage()) return;
     this.submitting.set(true);
     (this.customer.developmentMode ? this.api.getDevelopmentProducts() : of([] as DevProduct[])).pipe(switchMap(products=>{
       if(this.customer.developmentMode){const valid=products.filter(validProduct);this.products.set(valid);this.cart.reconcileCatalog(valid);}
-      return this.api.createOrder(toOrderRequest(this.cart.items()));
+      return this.api.createOrder(toOrderRequest(this.cart.items(), address));
     })).subscribe({
       next:order=>{this.createdOrder.set(order);this.cart.clear();this.submitting.set(false);if(this.customer.developmentMode)this.refreshProducts();},
       error:error=>{this.actionError.set(error.message);this.submitting.set(false);}

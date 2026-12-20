@@ -18,6 +18,7 @@ export interface OrderResponse {
 }
 
 export interface OrderRequest {
+  deliveryAddress: string;
   lignes: { produitId: number; quantite: number }[];
 }
 

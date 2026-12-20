@@ -25,10 +25,18 @@
     <aside class="summary-panel"><div class="summary-heading"><span class="summary-emblem"><i class="fa fa-shopping-bag" aria-hidden="true"></i></span><div><small>Récapitulatif</small><h2>Votre commande</h2></div></div><div class="summary-row"><span>Articles</span><span>{{ cart.lineCount() }} ligne(s)</span></div>
       <div class="summary-row total"><span>Total estimé</span><strong>{{ total() }} TND</strong></div>
       <p class="estimate-note">Le montant final est calculé lors de la validation.</p>
+      <label for="deliveryAddress">Adresse de livraison</label>
+      <input #address id="deliveryAddress" name="deliveryAddress" type="text" required
+        autocomplete="street-address" [value]="deliveryAddress()" (input)="editAddress(address.value)"
+        [disabled]="submitting()" [attr.aria-invalid]="!!addressMessage()"
+        [attr.aria-describedby]="addressMessage() ? 'address-error' : null">
+      @if (addressMessage()) {
+        <p id="address-error" class="stock-warning" role="alert">{{ addressMessage() }}</p>
+      }
       <button class="btn-primary order-button" type="button" (click)="submit()" [disabled]="!canSubmit()||submitting()">@if(submitting()){Création en cours…}@else{Commander <i class="fa fa-arrow-right" aria-hidden="true"></i>}</button>
     </aside>
   </div>
-  @if(customer.developmentMode){<section id="catalogue" class="catalog-section"><div class="catalog-heading"><div><span class="section-tag">Sélection locale</span><h2>Sélection de produits</h2><p>Prix et disponibilités actualisés depuis notre catalogue de démonstration.</p></div>
+  @if(customer.developmentMode){<section id="catalogue" class="catalog-section"><div class="catalog-heading"><div><span class="section-tag">Démonstration MS3</span><h2>Sélection de produits</h2><p>Prix et stocks indicatifs du catalogue de démonstration.</p></div>
     <button class="refresh-btn" type="button" (click)="refreshProducts()" [disabled]="loading()"><i class="fa fa-refresh"></i> Actualiser</button></div>
     @if(loading()){<p class="catalog-status" role="status"><i class="fa fa-circle-notch fa-spin" aria-hidden="true"></i> Chargement des produits…</p>}
     @else if(catalogError()){<div class="catalog-status error" role="alert"><i class="fa fa-exclamation-circle" aria-hidden="true"></i> {{ catalogError() }} <button type="button" (click)="refreshProducts()">Réessayer</button></div>}
