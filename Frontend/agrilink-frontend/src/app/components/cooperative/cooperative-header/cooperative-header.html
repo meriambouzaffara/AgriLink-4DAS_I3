@@ -28,33 +28,22 @@
       </div>
       <div class="cpc-details">
         <div class="cpc-name-row">
-          <h2 class="cpc-name">{{ coop().nom }}</h2>
+          <h2 class="cpc-name">Coopérative AgriLink</h2>
           <span class="verified-tag">
             <i class="fa fa-shield-alt"></i> Coopérative Certifiée AgriLink
           </span>
         </div>
         <div class="cpc-info-row">
-          <strong class="coop-lead"><i class="fa fa-user-tie"></i> Resp : {{ coop().responsable }}</strong>
-          <span class="coop-dot">•</span>
-          <span class="coop-loc"><i class="fa fa-map-marker-alt"></i> {{ coop().region }}</span>
-          <span class="coop-dot">•</span>
-          <span class="coop-phone"><i class="fa fa-phone"></i> {{ coop().telephone }}</span>
-          <span class="coop-dot">•</span>
-          <span class="coop-capacity"><i class="fa fa-warehouse"></i> Capacité : {{ (coop().capaciteStockageKg / 1000) | number }} Tonnes</span>
+          <!-- Nom dynamique du responsable connecté -->
+          <strong class="coop-lead">
+            <i class="fa fa-user-tie"></i> {{ responsableNom() }}
+          </strong>
         </div>
       </div>
     </div>
 
     <!-- QUICK ACTIONS selon rôle -->
     <div class="cpc-actions">
-      <div class="profile-switcher">
-        <label for="coop-select"><i class="fa fa-landmark"></i> Coopérative active :</label>
-        <select id="coop-select" [value]="coop().id" (change)="changeCooperative($any($event.target).value)">
-          @for (c of allCooperatives(); track c.id) {
-            <option [value]="c.id">{{ c.nom }} ({{ c.region }})</option>
-          }
-        </select>
-      </div>
       <div class="cpc-cta-buttons">
         <!-- "Lancer une Collecte" : RESPONSABLE uniquement -->
         @if (role() === 'RESPONSABLE_COOPERATIVE') {

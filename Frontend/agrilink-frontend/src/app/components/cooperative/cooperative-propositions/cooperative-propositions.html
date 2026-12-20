@@ -130,7 +130,7 @@
               @for (a of annonces(); track a.id) {
                 @if (a.statut === 'OUVERTE') {
                   <option [value]="a.id">
-                    {{ a.besoinInfo?.produitNom }} (Objectif : {{ a.quantiteObjectif | number }} Kg)
+                    {{ a.description || ('Campagne #' + a.id) }} — {{ a.quantiteObjectif | number }} Kg (limite : {{ a.dateLimite }})
                   </option>
                 }
               }
