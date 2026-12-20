@@ -99,6 +99,52 @@ services:
         condition: service_started
       rabbitmq:
         condition: service_healthy
+
+  # MS3 - Order Management. Fresh schema is initialized only on an empty volume.
+  ms3-database:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: "${MS3_DB_ROOT_PASSWORD:?Set MS3_DB_ROOT_PASSWORD}"
+      MYSQL_DATABASE: agrilink_orders
+      MYSQL_USER: "${MS3_DB_USERNAME:-ms3app}"
+      MYSQL_PASSWORD: "${MS3_DB_PASSWORD:?Set MS3_DB_PASSWORD}"
+    volumes:
+      - ms3-database:/var/lib/mysql
+      - ./order-service/db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  order-service:
+    build:
+      context: ./order-service
+    image: agrilink-order-service:latest
+    ports:
+      - "8087:8087"
+    environment:
+      SPRING_PROFILES_ACTIVE: integration,integration-demo,rabbitmq
+      MS3_INTEGRATION_PORT: "8087"
+      SPRING_DATASOURCE_URL: "jdbc:mysql://ms3-database:3306/agrilink_orders?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
+      SPRING_DATASOURCE_USERNAME: "${MS3_DB_USERNAME:-ms3app}"
+      SPRING_DATASOURCE_PASSWORD: "${MS3_DB_PASSWORD:?Set MS3_DB_PASSWORD}"
+      EUREKA_URL: http://eureka:8761/eureka
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USERNAME: guest
+      RABBITMQ_PASSWORD: "${MS3_RABBITMQ_PASSWORD:?Set MS3_RABBITMQ_PASSWORD}"
+    depends_on:
+      ms3-database:
+        condition: service_healthy
+      eureka:
+        condition: service_started
+      user-management-service:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+
   # MS6 - Quality and Certification
   quality-certification-service:
     build:
@@ -197,6 +243,7 @@ services:
       start_period: 60s
 
 volumes:
+  ms3-database:
   ms5-database:
   ms2-database:
   ms6-database:

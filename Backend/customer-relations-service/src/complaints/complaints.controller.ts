@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
+  ApiBearerAuth,
   ApiOkResponse,
   ApiOperation,
   ApiQuery,
@@ -44,11 +45,13 @@ export class ComplaintsController {
   @Roles(UserRole.CLIENT)
   @ApiOperation({ summary: 'Créer une réclamation associée à une commande' })
   @ApiCreatedResponse({ description: 'Réclamation créée avec le statut OPEN' })
+  @ApiBearerAuth('bearer')
   creerReclamation(
     @Body() dto: CreateComplaintDto,
     @CurrentUser() utilisateur: UtilisateurReferenceDto,
+    @Headers('authorization') authorization?: string,
   ) {
-    return this.complaintsService.creerReclamation(dto, utilisateur);
+    return this.complaintsService.creerReclamation(dto, utilisateur, authorization);
   }
 
   @Get('mine')

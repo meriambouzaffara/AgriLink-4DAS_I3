@@ -14,10 +14,6 @@
         <div class="overview-tile"><span class="overview-icon"><i class="fa fa-check-circle" aria-hidden="true"></i></span><div><small>Livrées</small><strong>{{ deliveredCount() }}</strong></div></div>
       </div>
     }
-    <p class="dev-note" role="note"><i class="fa fa-info-circle" aria-hidden="true"></i>
-      @if (customer.developmentMode) { Identité client simulée pour la démo : client {{ customer.customerId }}. }
-      @else { L’identité client de démonstration est désactivée. }
-    </p>
 
     <div class="toolbar">
       <div class="filter-tabs" role="group" aria-label="Filtrer par statut">
@@ -32,6 +28,7 @@
     @if (loading()) { <p class="state" role="status"><i class="fa fa-circle-notch fa-spin" aria-hidden="true"></i> Chargement de vos commandes…</p> }
     @else if (error()) {
       <div class="state error" role="alert">{{ error() }}
+        <a routerLink="/login">Se connecter</a>
         <button type="button" (click)="refresh()">Réessayer</button>
       </div>
     }

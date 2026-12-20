@@ -31,6 +31,8 @@ public class ApiGatewayApplication {
                         .uri("http://localhost:3007"))
                 .route("user-management-service", r -> r.path("/api/ms1/**")
                         .uri("lb://user-management-service"))
+                .route("order-service", r -> r.path("/api/orders", "/api/orders/**")
+                        .uri("lb://order-service"))
                 //microservice6
                 .route("quality-certification-service", r -> r
                         .path("/api/qualite-agricole/**")

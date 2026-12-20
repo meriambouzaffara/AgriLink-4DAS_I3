@@ -4,6 +4,7 @@ import { catchError, from, switchMap, throwError } from 'rxjs';
 import { MS1_API_CONFIG } from '../config/ms1-api.config';
 import { AuthService } from '../services/auth.service';
 import { QUALITY_API_CONFIG } from '../config/quality-api.config';
+import { ORDER_API_CONFIG } from '../config/order-api.config';
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const authService = inject(AuthService);
@@ -17,7 +18,9 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const isMs2Request = req.url.startsWith('/api/ms2') || req.url.startsWith(`${MS1_API_CONFIG.gatewayBaseUrl}/api/ms2/`);
   const isMs5Request = req.url.startsWith('/api/ms5') || req.url.startsWith(`${MS1_API_CONFIG.gatewayBaseUrl}/api/ms5/`);
   const isQualityRequest = req.url.startsWith(QUALITY_API_CONFIG.baseUrl);
-  const requiresAuthentication = isMs1Request || isMs2Request || isMs5Request || isQualityRequest;
+  const orderBaseUrl = inject(ORDER_API_CONFIG).baseUrl.replace(/\/$/, '');
+  const isMs3Request = req.url.startsWith(`${orderBaseUrl}/api/orders/`) || req.url === `${orderBaseUrl}/api/orders`;
+  const requiresAuthentication = isMs1Request || isMs2Request || isMs5Request || isQualityRequest || isMs3Request;
   const requiresToken = requiresAuthentication && !isPublicRegister && !isKeycloakToken;
 
   const attachToken = (token: string | null) => {

@@ -2,7 +2,8 @@
   <nav class="breadcrumb"><a routerLink="/">Accueil</a> / Mon panier</nav>
   <header class="page-heading"><div><span class="section-tag">Commandes AgriLink</span><h1>Mon panier</h1><p>Retrouvez vos produits et préparez votre commande.</p></div><span class="header-count"><i class="fa fa-shopping-basket" aria-hidden="true"></i> {{ cart.lineCount() }} produit(s)</span></header>
   <nav class="checkout-steps" aria-label="Progression de la commande"><span class="step active"><b>01</b> Panier</span><span class="step-line"></span><span class="step"><b>02</b> Commande</span><span class="step-line"></span><span class="step"><b>03</b> Confirmation</span></nav>
-  <div class="dev-note" role="note"><i class="fa fa-info-circle" aria-hidden="true"></i><span>Démo locale : catalogue et identité client simulés. Les offres de la marketplace ne sont pas encore connectées. @if(customer.developmentMode){Client {{ customer.customerId }}.}@else{Mode développement désactivé.}</span></div>
+  @if(customer.developmentMode){<div class="dev-note" role="note"><i class="fa fa-info-circle" aria-hidden="true"></i><span>Catalogue de démonstration MS3 : produits distincts des offres MS2. Une connexion client est requise pour commander.</span></div>}
+  @else{<div class="dev-note" role="note"><i class="fa fa-info-circle" aria-hidden="true"></i><span>Les offres MS2 utilisent des identifiants distincts. La commande de ces offres attend un contrat produit MS3 compatible.</span></div>}
   @if(actionError()){<div class="feedback error" role="alert"><i class="fa fa-exclamation-circle" aria-hidden="true"></i> {{ actionError() }}</div>}
   @if(actionMessage()){<div class="feedback success" role="status"><i class="fa fa-check-circle" aria-hidden="true"></i> {{ actionMessage() }}</div>}
   @if(createdOrder();as order){<div class="order-success" role="status"><i class="fa fa-check-circle" aria-hidden="true"></i><div><h2>Commande n° {{ order.id }} créée</h2><p>Statut : en attente · Montant officiel : <strong>{{ money(order.montantTotal) }} TND</strong></p><p>En attente de confirmation ; aucun stock réservé.</p><div class="success-actions"><a [routerLink]="['/commandes', order.id]">Voir ma commande <i class="fa fa-arrow-right" aria-hidden="true"></i></a><a routerLink="/commandes">Mes commandes</a></div></div></div>}
@@ -27,7 +28,7 @@
       <button class="btn-primary order-button" type="button" (click)="submit()" [disabled]="!canSubmit()||submitting()">@if(submitting()){Création en cours…}@else{Commander <i class="fa fa-arrow-right" aria-hidden="true"></i>}</button>
     </aside>
   </div>
-  <section id="catalogue" class="catalog-section"><div class="catalog-heading"><div><span class="section-tag">Sélection locale</span><h2>Sélection de produits</h2><p>Prix et disponibilités actualisés depuis notre catalogue de démonstration.</p></div>
+  @if(customer.developmentMode){<section id="catalogue" class="catalog-section"><div class="catalog-heading"><div><span class="section-tag">Sélection locale</span><h2>Sélection de produits</h2><p>Prix et disponibilités actualisés depuis notre catalogue de démonstration.</p></div>
     <button class="refresh-btn" type="button" (click)="refreshProducts()" [disabled]="loading()"><i class="fa fa-refresh"></i> Actualiser</button></div>
     @if(loading()){<p class="catalog-status" role="status"><i class="fa fa-circle-notch fa-spin" aria-hidden="true"></i> Chargement des produits…</p>}
     @else if(catalogError()){<div class="catalog-status error" role="alert"><i class="fa fa-exclamation-circle" aria-hidden="true"></i> {{ catalogError() }} <button type="button" (click)="refreshProducts()">Réessayer</button></div>}
@@ -41,5 +42,5 @@
           <button class="btn-primary" type="button" (click)="addProduct(product,qty.value)" [disabled]="product.availableQuantity<=0"><i class="fa fa-plus"></i> Ajouter</button>
         </div></div></article>
     }</div>}
-  </section>
+  </section>}
 </div></main>

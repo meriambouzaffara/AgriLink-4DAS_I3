@@ -1,0 +1,12 @@
+# Additive local Gateway route for the MS3 integration demonstration.
+# Load with spring.config.additional-location; keep the team's Java routes intact.
+spring:
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: order-service-local
+              uri: http://localhost:${MS3_INTEGRATION_PORT:8087}
+              predicates:
+                - Path=/api/orders,/api/orders/**

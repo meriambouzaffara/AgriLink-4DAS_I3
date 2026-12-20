@@ -63,11 +63,6 @@ export class OrderDetails {
     this.loading.set(true);
     this.error.set('');
     this.actionError.set('');
-    if (!this.customer.developmentMode) {
-      this.error.set('Identité client indisponible. Connectez-vous pour consulter vos commandes.');
-      this.loading.set(false);
-      return;
-    }
     this.api.getOrder(id).subscribe({
       next: order => { this.order.set(order); this.loading.set(false); },
       error: error => {

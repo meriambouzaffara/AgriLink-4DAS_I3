@@ -1,18 +1,23 @@
 import { computed, effect, inject, Injectable, signal } from '@angular/core';
 import { CartItem } from '../models/cart.model';
 import { DevProduct } from '../models/order.model';
-import { CustomerContextService } from './customer-context.service';
+import { AuthService } from './auth.service';
 import { addCartProduct, readCart, setCartQuantity, subtotalMillis, toMillis, totalMillis } from './cart-state';
 @Injectable({ providedIn: 'root' })
 export class CartService {
-  private readonly customer=inject(CustomerContextService);
-  private readonly key=this.customer.developmentMode?`agrilink.ms3.dev-cart.v1.customer-${this.customer.customerId}`:'agrilink.ms3.cart.v1.disabled';
-  private readonly state=signal<CartItem[]>(this.restore());
+  private readonly auth=inject(AuthService);
+  private activeKey='';
+  private readonly state=signal<CartItem[]>([]);
   readonly items=this.state.asReadonly();
   readonly lineCount=computed(()=>this.state().length);
   readonly estimatedTotalMillis=computed(()=>totalMillis(this.state()));
-  constructor(){effect(()=>{try{if(this.customer.developmentMode&&typeof localStorage!=='undefined')localStorage.setItem(this.key,JSON.stringify(this.state()));}catch{/* in-memory fallback */}});}
-  private restore():CartItem[]{try{return this.customer.developmentMode&&typeof localStorage!=='undefined'?readCart(localStorage.getItem(this.key)):[];}catch{return [];}}
+  constructor(){effect(()=>{
+    const id=this.auth.session()?.keycloakId;
+    const key=id?`agrilink.ms3.cart.v2.${id}`:'';
+    if(key!==this.activeKey){this.activeKey=key;this.state.set(this.restore(key));}
+    try{if(key&&typeof localStorage!=='undefined')localStorage.setItem(key,JSON.stringify(this.state()));}catch{/* in-memory fallback */}
+  });}
+  private restore(key:string):CartItem[]{try{return key&&typeof localStorage!=='undefined'?readCart(localStorage.getItem(key)):[];}catch{return [];}}
   subtotalMillis(item:CartItem):number{return subtotalMillis(item);}
   add(product:DevProduct,quantity:number):void{this.state.set(addCartProduct(this.state(),product,quantity));}
   remove(id:number):void{this.state.update(items=>items.filter(i=>i.productId!==id));}
