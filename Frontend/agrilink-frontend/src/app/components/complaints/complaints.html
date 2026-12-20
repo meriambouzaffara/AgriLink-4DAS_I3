@@ -1,6 +1,6 @@
 <main class="container">
   <nav><a routerLink="/">Accueil</a> / <a routerLink="/commandes">Mes commandes</a> / Réclamations</nav>
-  <h1>Mes réclamations</h1>
+  <h1>{{ reviewsTab() ? 'Avis agriculteurs' : 'Mes réclamations' }}</h1>
   @if (!auth.isAuthenticated()) {
     <section>
       <p>Connectez-vous pour consulter vos réclamations.</p>
@@ -8,6 +8,87 @@
       <a href="/reclamations">Réessayer</a>
     </section>
   } @else {
+    <div class="tabs" role="group" aria-label="Relation client">
+      <button [attr.aria-pressed]="!reviewsTab()" (click)="reviewsTab.set(false)">Mes réclamations</button>
+      <button [attr.aria-pressed]="reviewsTab()" (click)="reviewsTab.set(true)">Avis agriculteurs</button>
+    </div>
+    @if (reviewsTab()) {
+      <div class="layout">
+        <section>
+          <h2>Donner mon avis</h2>
+          @if (orderError()) {
+            <p role="alert">{{ orderError() }}</p><button (click)="loadOrders()">Réessayer</button>
+          } @else if (!orders()) {
+            <p role="status">Chargement des commandes…</p>
+          } @else if (!orders()?.length) {
+            <p>Vous n’avez pas encore de commande.</p>
+          } @else {
+            <form (ngSubmit)="publish()">
+              <label for="review-order">Commande</label>
+              <select id="review-order" name="order" [(ngModel)]="reviewOrder" required>
+                <option value="">Choisir une commande</option>
+                @for (order of orders(); track order.id) {
+                  <option [value]="order.id">Commande n° {{ order.id }} · {{ order.dateCommande | date:'dd/MM/yyyy' }}</option>
+                }
+              </select>
+              <label for="farmer">Identifiant de l’agriculteur</label>
+              <input id="farmer" name="farmer" [(ngModel)]="farmerId" required aria-describedby="demo-note">
+              <small id="demo-note">Identifiant de démonstration modifiable. La sélection des agriculteurs via MS2 n’est pas encore disponible.</small>
+              <label for="rating">Note</label>
+              <select id="rating" name="rating" [(ngModel)]="rating">
+                @for (n of ratings; track n) { <option [ngValue]="n">{{ n }} / 5</option> }
+              </select>
+              <label for="comment">Commentaire (facultatif)</label>
+              <textarea id="comment" name="comment" rows="4" maxlength="1000" [(ngModel)]="comment"></textarea>
+              @if (reviewError()) { <p role="alert">{{ reviewError() }}</p> }
+              <button class="btn-primary" [disabled]="busy()">Publier mon avis</button>
+            </form>
+          }
+        </section>
+        <section>
+          <h2>Consulter les avis</h2>
+          <form (ngSubmit)="lookup()">
+            <label for="lookup">Identifiant de l’agriculteur</label>
+            <input id="lookup" name="lookup" [(ngModel)]="searchId" required>
+            <button class="btn-primary" [disabled]="busy()">Rechercher</button>
+          </form>
+          @if (feedback()) { <p class="result" role="status">{{ feedback() }}</p> }
+          @if (lookupError()) { <p role="alert">{{ lookupError() }}</p> }
+          @if (busy()) { <p role="status">Chargement…</p> }
+          @if (results(); as data) {
+            <h3 class="result">{{ data.average.moyenne }} / 5 · {{ data.average.nombreAvis }} avis</h3>
+            @for (review of data.reviews; track review._id) {
+              <article>
+                <strong>{{ review.note }} / 5</strong>
+                <small>{{ review.dateCreation | date:'dd/MM/yyyy HH:mm' }}</small>
+                <p>{{ review.commentaire }}</p>
+                @if (review.clientId === auth.session()?.keycloakId) {
+                  @if (editingId === review._id) {
+                    <form (ngSubmit)="save(review)">
+                      <label for="edit-rating">Note</label>
+                      <select id="edit-rating" name="rating" [(ngModel)]="editRating">
+                        @for (n of ratings; track n) { <option [ngValue]="n">{{ n }} / 5</option> }
+                      </select>
+                      <label for="edit-comment">Commentaire (facultatif)</label>
+                      <textarea id="edit-comment" name="comment" rows="3" maxlength="1000" [(ngModel)]="editComment"></textarea>
+                      <div class="actions">
+                        <button [disabled]="busy()">Enregistrer</button>
+                        <button type="button" [disabled]="busy()" (click)="editingId = ''">Annuler</button>
+                      </div>
+                    </form>
+                  } @else {
+                    <div class="actions">
+                      <button [disabled]="busy()" (click)="edit(review)">Modifier</button>
+                      <button class="remove" [disabled]="busy()" (click)="remove(review)">Supprimer</button>
+                    </div>
+                  }
+                }
+              </article>
+            } @empty { <p>Aucun avis pour cet agriculteur.</p> }
+          }
+        </section>
+      </div>
+    } @else {
     <div class="layout">
       <section>
         <h2>Nouvelle réclamation</h2>
@@ -83,5 +164,6 @@
         }
       </div>
     </div>
+    }
   }
 </main>

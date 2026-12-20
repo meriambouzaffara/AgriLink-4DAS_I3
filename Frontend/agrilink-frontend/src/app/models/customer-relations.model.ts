@@ -1,5 +1,30 @@
 export type ComplaintStatus = 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED';
 
+export interface CreateReviewRequest {
+  agriculteurId: string;
+  commandeId: string;
+  note: number;
+  commentaire?: string;
+}
+
+export interface UpdateReviewRequest {
+  note?: number;
+  commentaire?: string;
+}
+
+export interface Review extends CreateReviewRequest {
+  _id: string;
+  clientId: string;
+  dateCreation: string;
+  dateModification: string;
+}
+
+export interface FarmerAverage {
+  agriculteurId: string;
+  moyenne: number;
+  nombreAvis: number;
+}
+
 export interface CreateComplaint {
   commandeId: string;
   sujet: string;

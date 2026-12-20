@@ -3,8 +3,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Subscription } from 'rxjs';
-import { Complaint, ComplaintMessage, ComplaintStatus } from '../../models/customer-relations.model';
+import { forkJoin, Observable, Subscription } from 'rxjs';
+import { Complaint, ComplaintMessage, ComplaintStatus, FarmerAverage, Review } from '../../models/customer-relations.model';
 import { OrderResponse } from '../../models/order.model';
 import { AuthService } from '../../services/auth.service';
 import { CustomerRelationsApiService } from '../../services/customer-relations-api.service';
@@ -31,6 +31,21 @@ function errorText(error: unknown): string {
   styleUrl: './complaints.css',
 })
 export class Complaints {
+  readonly reviewsTab = signal(false);
+  readonly ratings = [1, 2, 3, 4, 5];
+  readonly results = signal<{ average: FarmerAverage; reviews: Review[] } | null>(null);
+  readonly busy = signal(false);
+  readonly reviewError = signal('');
+  readonly lookupError = signal('');
+  readonly feedback = signal('');
+  farmerId = '11111111-1111-4111-8111-111111111111';
+  searchId = this.farmerId;
+  reviewOrder = '';
+  rating = 5;
+  comment = '';
+  editingId = '';
+  editRating = 5;
+  editComment = '';
   readonly auth = inject(AuthService);
   private readonly api = inject(CustomerRelationsApiService);
   private readonly ordersApi = inject(OrderApiService);
@@ -69,12 +84,104 @@ export class Complaints {
         this.orders.set(orders);
         if (this.requestedId && orders.some(o => String(o.id) === this.requestedId)) {
           this.commandeId = this.requestedId;
+          this.reviewOrder = this.requestedId;
         } else if (this.requestedId) {
           this.formError.set('Cette commande ne figure pas dans votre historique.');
         }
       },
       error: e => this.orderError.set(errorText(e)),
     });
+  }
+
+  lookup(id = this.searchId.trim()) {
+    if (this.busy()) return;
+    this.feedback.set('');
+    this.refreshReviews(id);
+  }
+
+  private refreshReviews(id: string) {
+    this.lookupError.set('');
+    this.results.set(null);
+    this.editingId = '';
+    if (!id) return this.lookupError.set('Indiquez l’identifiant de l’agriculteur.');
+    this.searchId = id;
+    this.busy.set(true);
+    forkJoin({
+      reviews: this.api.getFarmerReviews(id),
+      average: this.api.getFarmerAverage(id),
+    }).subscribe({
+      next: result => {
+        this.results.set(result);
+        this.busy.set(false);
+      },
+      error: e => {
+        this.busy.set(false);
+        this.lookupError.set(this.reviewErrorText(e));
+      },
+    });
+  }
+
+  publish() {
+    const agriculteurId = this.farmerId.trim();
+    if (!this.orders()?.some(o => String(o.id) === this.reviewOrder)) {
+      return this.reviewError.set('Sélectionnez une de vos commandes.');
+    }
+    if (!agriculteurId) return this.reviewError.set('Indiquez l’identifiant de l’agriculteur.');
+    this.changeReview(this.api.createReview({
+      agriculteurId, commandeId: this.reviewOrder, note: this.rating,
+      commentaire: this.comment.trim() || undefined,
+    }), agriculteurId, 'Avis publié.', true);
+  }
+
+  edit(review: Review) {
+    this.editingId = review._id;
+    this.editRating = review.note;
+    this.editComment = review.commentaire ?? '';
+    this.feedback.set('');
+    this.lookupError.set('');
+  }
+
+  save(review: Review) {
+    this.changeReview(this.api.updateReview(review._id, {
+      note: this.editRating, commentaire: this.editComment.trim(),
+    }), review.agriculteurId, 'Avis modifié.');
+  }
+
+  remove(review: Review) {
+    if (confirm('Supprimer définitivement cet avis ?')) {
+      this.changeReview(this.api.deleteReview(review._id), review.agriculteurId, 'Avis supprimé.');
+    }
+  }
+
+  private changeReview(request: Observable<unknown>, farmer: string, message: string, creating = false) {
+    if (this.busy()) return;
+    this.reviewError.set('');
+    this.lookupError.set('');
+    this.feedback.set('');
+    this.busy.set(true);
+    request.subscribe({
+      next: () => {
+        if (creating) {
+          this.reviewOrder = this.comment = '';
+          this.rating = 5;
+        }
+        this.feedback.set(message);
+        this.refreshReviews(farmer);
+      },
+      error: e => {
+        this.busy.set(false);
+        (creating ? this.reviewError : this.lookupError).set(this.reviewErrorText(e));
+      },
+    });
+  }
+
+  private reviewErrorText(error: HttpErrorResponse): string {
+    switch (error.status) {
+      case 409: return 'Un avis existe déjà pour cette commande.';
+      case 404: return 'Commande ou avis introuvable pour ce compte.';
+      case 400: return 'Vérifiez les identifiants, la note et la longueur du commentaire.';
+      default: return errorText(error);
+    }
   }
 
   loadList() {
