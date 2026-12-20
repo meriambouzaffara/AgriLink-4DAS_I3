@@ -34,11 +34,6 @@ export class OrderHistory {
     if (this.loading() && this.orders().length) return;
     this.loading.set(true);
     this.error.set('');
-    if (!this.customer.developmentMode) {
-      this.error.set('Identité client indisponible. Connectez-vous pour consulter vos commandes.');
-      this.loading.set(false);
-      return;
-    }
     this.api.getCustomerOrders().subscribe({
       next: orders => {
         this.orders.set([...orders].sort((a, b) =>

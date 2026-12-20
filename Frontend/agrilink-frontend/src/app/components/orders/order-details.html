@@ -13,9 +13,6 @@
       <button class="refresh" type="button" (click)="refresh()" [disabled]="loading() || pending()">
         <i class="fa fa-refresh" aria-hidden="true"></i> Actualiser</button>
     </header>
-    <p class="dev-note" role="note"><i class="fa fa-info-circle" aria-hidden="true"></i>
-      Identité client simulée pour la démo : client {{ customer.customerId }}. Les étapes de livraison sont affichées depuis MS3.
-    </p>
     @if (error()) { <div class="feedback error" role="alert">{{ error() }}</div> }
     @if (actionError()) { <div class="feedback error" role="alert">{{ actionError() }}</div> }
 
