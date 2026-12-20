@@ -1,0 +1,14 @@
+# Only Maven metadata and application sources are needed by the image build.
+**
+!pom.xml
+!src/
+!src/**
+
+# Never send local environment files or key material in the build context.
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.jks
+**/application-secrets.*
