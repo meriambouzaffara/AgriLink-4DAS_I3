@@ -127,10 +127,11 @@
           <div class="form-group">
             <label for="annonceSelect">Campagne de Collecte visée * :</label>
             <select id="annonceSelect" [(ngModel)]="newProp.annonceId" name="annonceId" required>
+              <option value="" disabled selected>-- Sélectionnez une campagne --</option>
               @for (a of annonces(); track a.id) {
                 @if (a.statut === 'OUVERTE') {
                   <option [value]="a.id">
-                    {{ a.description || ('Campagne #' + a.id) }} — {{ a.quantiteObjectif | number }} Kg (limite : {{ a.dateLimite }})
+                    {{ a.besoinInfo?.produitNom || ('Campagne #' + a.id) }} — {{ a.quantiteObjectif | number }} Kg — limite {{ a.dateLimite }}
                   </option>
                 }
               }

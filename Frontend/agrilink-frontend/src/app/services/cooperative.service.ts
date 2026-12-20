@@ -114,15 +114,16 @@ export class CooperativeService {
         id: p.id, designation: p.designation, categorie: p.categorie
       })));
 
-      // Maintenant charger les données MS5 avec cache prêt
-      if (['CLIENT', 'RESPONSABLE_COOPERATIVE', 'ADMIN'].includes(role)) {
-        this.loadBesoins();
-      }
-      if (['CLIENT', 'AGRICULTEUR', 'RESPONSABLE_COOPERATIVE', 'ADMIN'].includes(role)) {
-        setTimeout(() => this.loadAnnonces(), 200);
-      }
+      // Charger les besoins en premier pour tous (enrichit besoinInfo des annonces)
+      this.loadBesoins();
+      // Annonces chargées après les besoins
+      setTimeout(() => {
+        if (['CLIENT', 'AGRICULTEUR', 'RESPONSABLE_COOPERATIVE', 'ADMIN'].includes(role)) {
+          this.loadAnnonces();
+        }
+      }, 300);
       if (['AGRICULTEUR', 'RESPONSABLE_COOPERATIVE', 'ADMIN'].includes(role)) {
-        setTimeout(() => this.loadPropositions(), 400);
+        setTimeout(() => this.loadPropositions(), 500);
       }
     });
   }
@@ -162,12 +163,14 @@ export class CooperativeService {
     if (!session?.keycloakId) return;
     this.http.get<any[]>(`/api/ms2/recoltes?agriculteurId=${session.keycloakId}`).pipe(
       tap(items => this.recoltes.set(
-        (items as any[]).map(r => ({
-          id: r.id,
-          description: r.description || 'Récolte sans description',
-          quantiteDisponible: r.quantiteDisponible,
-          dateDisponibilite: r.dateDisponibilite
-        }))
+        (items as any[])
+          .filter(r => r.quantiteDisponible > 0) // Seulement les récoltes avec stock dispo
+          .map(r => ({
+            id: r.id,
+            description: r.description || 'Récolte sans description',
+            quantiteDisponible: r.quantiteDisponible,
+            dateDisponibilite: r.dateDisponibilite
+          }))
       )),
       catchError(() => { this.recoltes.set([]); return EMPTY; })
     ).subscribe();
