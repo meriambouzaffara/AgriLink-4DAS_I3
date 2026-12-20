@@ -12,46 +12,42 @@ import {
   ForbiddenException,
   NotFoundException,
   ServiceUnavailableException,
-  UnauthorizedException,
 } from '@nestjs/common';
 
 const client: UtilisateurReferenceDto = {
-  utilisateurId: 'b92eaa21-f963-4934-923d-80d35f861234',
+  id: 'b92eaa21-f963-4934-923d-80d35f861234',
+  ms1UserId: 12,
+  authorizationHeader: 'Bearer valid.jwt.token',
   role: UserRole.CLIENT,
 };
 
 const agriculteur: UtilisateurReferenceDto = {
-  utilisateurId: 'agri-001',
+  id: 'agri-001',
+  ms1UserId: 12,
+  authorizationHeader: 'Bearer valid.jwt.token',
   role: UserRole.AGRICULTEUR,
 };
 
 const admin: UtilisateurReferenceDto = {
-  utilisateurId: 'admin-001',
+  id: 'admin-001',
+  ms1UserId: 12,
+  authorizationHeader: 'Bearer valid.jwt.token',
   role: UserRole.ADMIN,
 };
 
 describe('ComplaintsService', () => {
   let service: ComplaintsService;
   let complaintModel: jest.Mock & { findById: jest.Mock; find: jest.Mock };
-  let users: { getCurrentUserProfile: jest.Mock };
   let orders: { verifyCustomerOrder: jest.Mock };
   const bearer = 'Bearer valid.jwt.token';
   const request = {
-    clientId: client.utilisateurId,
+    clientId: client.id,
     commandeId: '42',
     sujet: 'Colis incomplet',
     description: 'Il manque une caisse de tomates dans la livraison.',
   };
 
   beforeEach(async () => {
-    users = {
-      getCurrentUserProfile: jest.fn().mockResolvedValue({
-        id: 12,
-        keycloakId: client.utilisateurId,
-        userRole: 'CLIENT',
-        status: 'ACTIVE',
-      }),
-    };
     orders = { verifyCustomerOrder: jest.fn().mockResolvedValue(undefined) };
     complaintModel = Object.assign(
       jest.fn().mockImplementation((data: Record<string, unknown>) => {
@@ -72,7 +68,7 @@ describe('ComplaintsService', () => {
       providers: [
         ComplaintsService,
         { provide: getModelToken(Complaint.name), useValue: complaintModel },
-        { provide: UserManagementService, useValue: users },
+        { provide: UserManagementService, useValue: {} },
         { provide: OrderManagementService, useValue: orders },
       ],
     }).compile();
@@ -81,11 +77,10 @@ describe('ComplaintsService', () => {
   });
 
   it('crée une réclamation au statut OPEN', async () => {
-    const created = await service.creerReclamation(request, client, bearer);
+    const created = await service.creerReclamation({ ...request, clientId: undefined }, client);
 
     expect(created.statut).toBe(ComplaintStatus.OPEN);
-    expect(created.clientId).toBe(client.utilisateurId);
-    expect(users.getCurrentUserProfile).toHaveBeenCalledWith(bearer);
+    expect(created.clientId).toBe(client.id);
     expect(orders.verifyCustomerOrder).toHaveBeenCalledWith('42', bearer);
   });
 
@@ -93,32 +88,9 @@ describe('ComplaintsService', () => {
     orders.verifyCustomerOrder.mockRejectedValue(
       new NotFoundException('Commande introuvable'),
     );
-    await expect(service.creerReclamation(request, client, bearer)).rejects.toBeInstanceOf(
+    await expect(service.creerReclamation(request, client)).rejects.toBeInstanceOf(
       NotFoundException,
     );
-    expect(complaintModel).not.toHaveBeenCalled();
-  });
-
-  it('refuse un Bearer absent ou invalide sans sauvegarde', async () => {
-    for (const authorization of [undefined, 'Basic abc', 'Bearer one two']) {
-      await expect(
-        service.creerReclamation(request, client, authorization),
-      ).rejects.toBeInstanceOf(UnauthorizedException);
-    }
-    expect(users.getCurrentUserProfile).not.toHaveBeenCalled();
-    expect(complaintModel).not.toHaveBeenCalled();
-  });
-
-  it('refuse des en-têtes client falsifiés même avec un Bearer valide', async () => {
-    const forged = { utilisateurId: '11111111-1111-4111-8111-111111111111', role: UserRole.CLIENT };
-    await expect(
-      service.creerReclamation(
-        { ...request, clientId: forged.utilisateurId },
-        forged,
-        bearer,
-      ),
-    ).rejects.toBeInstanceOf(ForbiddenException);
-    expect(orders.verifyCustomerOrder).not.toHaveBeenCalled();
     expect(complaintModel).not.toHaveBeenCalled();
   });
 
@@ -127,22 +99,8 @@ describe('ComplaintsService', () => {
       service.creerReclamation(
         { ...request, clientId: '11111111-1111-4111-8111-111111111111' },
         client,
-        bearer,
       ),
     ).rejects.toBeInstanceOf(ForbiddenException);
-    expect(complaintModel).not.toHaveBeenCalled();
-  });
-
-  it('refuse un profil MS1 inactif', async () => {
-    users.getCurrentUserProfile.mockResolvedValue({
-      keycloakId: client.utilisateurId,
-      userRole: 'CLIENT',
-      status: 'INACTIVE',
-    });
-    await expect(service.creerReclamation(request, client, bearer)).rejects.toBeInstanceOf(
-      UnauthorizedException,
-    );
-    expect(orders.verifyCustomerOrder).not.toHaveBeenCalled();
     expect(complaintModel).not.toHaveBeenCalled();
   });
 
@@ -152,7 +110,7 @@ describe('ComplaintsService', () => {
       new ServiceUnavailableException('MS3 indisponible'),
     ]) {
       orders.verifyCustomerOrder.mockRejectedValueOnce(failure);
-      await expect(service.creerReclamation(request, client, bearer)).rejects.toBeInstanceOf(
+      await expect(service.creerReclamation(request, client)).rejects.toBeInstanceOf(
         failure.constructor,
       );
     }

@@ -1,12 +1,13 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsNotEmpty, IsString, MaxLength, MinLength } from 'class-validator';
+import { ValidateIf, IsNotEmpty, IsString, MaxLength, MinLength } from 'class-validator';
 import { IsExternalId } from '../../common/decorators/is-external-id.decorator';
 
 export class CreateComplaintMessageDto {
-  @ApiProperty({ example: 'client-001' })
+  @ApiProperty({ required: false, description: 'UUID Keycloak du demandeur, déduit du profil MS1 si absent' })
+  @ValidateIf((_, value) => value !== undefined)
   @IsExternalId()
-  auteurId: string;
+  auteurId?: string;
 
   @ApiProperty({
     example: 'Le colis est arrivé incomplet, pouvez-vous vérifier ?',

@@ -4,8 +4,6 @@ import {
   Injectable,
   NotFoundException,
   Optional,
-  ServiceUnavailableException,
-  UnauthorizedException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -53,54 +51,25 @@ export class ComplaintsService {
   async creerReclamation(
     dto: CreateComplaintDto,
     utilisateur: UtilisateurReferenceDto,
-    authorization?: string,
   ): Promise<ComplaintDocument> {
     if (utilisateur.role !== UserRole.CLIENT) {
       throw new ForbiddenException('Seul un client peut créer une réclamation');
     }
 
-    if (dto.clientId !== utilisateur.utilisateurId) {
+    if (dto.clientId !== undefined && dto.clientId !== utilisateur.id) {
       throw new ForbiddenException(
         'Un client ne peut créer une réclamation que pour son propre compte',
       );
     }
 
-    if (!this.userManagementService) {
-      throw new ServiceUnavailableException('Validation MS1–MS3 non configurée');
-    }
-    if (!authorization || !/^Bearer\s+\S+$/i.test(authorization.trim())) {
-      throw new UnauthorizedException('Authorization Bearer requis');
-    }
-    const profile = await this.userManagementService.getCurrentUserProfile(
-      authorization,
-    );
-    if (
-      profile.userRole !== UserRole.CLIENT ||
-      profile.status !== 'ACTIVE' ||
-      !profile.keycloakId ||
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-        profile.keycloakId,
-      )
-    ) {
-      throw new UnauthorizedException('Profil client MS1 actif requis');
-    }
-    if (
-      dto.clientId !== profile.keycloakId ||
-      utilisateur.utilisateurId !== profile.keycloakId ||
-      utilisateur.role !== profile.userRole
-    ) {
-      throw new ForbiddenException(
-        'Identité client différente du profil MS1 authentifié',
-      );
-    }
     await this.orderManagementService.verifyCustomerOrder(
       dto.commandeId,
-      authorization,
+      utilisateur.authorizationHeader,
     );
 
     const now = new Date();
     const complaint = new this.complaintModel({
-      clientId: dto.clientId,
+      clientId: utilisateur.id,
       commandeId: dto.commandeId,
       sujet: dto.sujet,
       description: dto.description,
@@ -122,7 +91,7 @@ export class ComplaintsService {
     }
 
     return this.complaintModel
-      .find({ clientId: utilisateur.utilisateurId })
+      .find({ clientId: utilisateur.id })
       .sort({ dateCreation: -1 })
       .exec();
   }
@@ -151,7 +120,7 @@ export class ComplaintsService {
 
     if (
       utilisateur.role === UserRole.CLIENT &&
-      complaint.clientId !== utilisateur.utilisateurId
+      complaint.clientId !== utilisateur.id
     ) {
       throw new ForbiddenException(
         'Vous ne pouvez consulter que vos propres réclamations',

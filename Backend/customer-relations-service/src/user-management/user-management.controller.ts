@@ -1,4 +1,4 @@
-import { Controller, Get, Headers, Param } from '@nestjs/common';
+import { Controller, Get, Headers, Param, Req, UseGuards } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiForbiddenResponse,
@@ -9,6 +9,8 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import { UtilisateurGuard } from '../common/guards/utilisateur.guard';
+import type { RequestWithUtilisateur } from '../common/interfaces/request-with-utilisateur';
 import { ParseExternalIdPipe } from '../common/pipes/parse-external-id.pipe';
 import {
   Ms1UserProfileDto,
@@ -18,6 +20,7 @@ import { UserManagementService } from './user-management.service';
 
 @ApiTags('users (MS1)')
 @ApiBearerAuth('bearer')
+@UseGuards(UtilisateurGuard)
 @Controller('users')
 export class UserManagementController {
   constructor(private readonly userManagementService: UserManagementService) {}
@@ -36,8 +39,8 @@ export class UserManagementController {
   @ApiServiceUnavailableResponse({
     description: 'MS1 introuvable dans Eureka ou indisponible',
   })
-  getCurrentUserProfile(@Headers('authorization') authorization?: string) {
-    return this.userManagementService.getCurrentUserProfile(authorization);
+  getCurrentUserProfile(@Req() request: RequestWithUtilisateur) {
+    return request.ms1Profile;
   }
 
   @Get('keycloak/:keycloakId')

@@ -1,3 +1,4 @@
+import { OrderManagementService } from '../order-management/order-management.service';
 import {
   BadRequestException,
   ConflictException,
@@ -31,6 +32,7 @@ export interface ReviewWithUsers extends Record<string, unknown> {
 @Injectable()
 export class ReviewsService {
   constructor(
+    private readonly orderManagementService: OrderManagementService,
     @InjectModel(Review.name) private readonly reviewModel: Model<Review>,
     @Optional() private readonly userManagementService?: UserManagementService,
   ) {}
@@ -41,17 +43,22 @@ export class ReviewsService {
   ): Promise<ReviewDocument> {
     this.ensureClient(utilisateur);
 
-    if (dto.clientId !== utilisateur.utilisateurId) {
+    if (dto.clientId !== undefined && dto.clientId !== utilisateur.id) {
       throw new ForbiddenException(
         'Un client ne peut créer un avis que pour son propre compte',
       );
     }
 
+    await this.orderManagementService.verifyCustomerOrder(
+      dto.commandeId,
+      utilisateur.authorizationHeader,
+    );
+
     const now = new Date();
 
     try {
       const review = new this.reviewModel({
-        clientId: dto.clientId,
+        clientId: utilisateur.id,
         agriculteurId: dto.agriculteurId,
         commandeId: dto.commandeId,
         note: dto.note,
@@ -193,7 +200,7 @@ export class ReviewsService {
     review: ReviewDocument,
     utilisateur: UtilisateurReferenceDto,
   ): void {
-    if (review.clientId !== utilisateur.utilisateurId) {
+    if (review.clientId !== utilisateur.id) {
       throw new ForbiddenException(
         'Vous ne pouvez gérer que vos propres avis',
       );

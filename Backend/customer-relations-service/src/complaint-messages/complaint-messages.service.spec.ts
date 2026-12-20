@@ -8,7 +8,9 @@ import { ComplaintMessagesService } from './complaint-messages.service';
 import { ComplaintMessage } from './schemas/complaint-message.schema';
 
 const client: UtilisateurReferenceDto = {
-  utilisateurId: 'client-001',
+  id: 'client-001',
+  ms1UserId: 12,
+  authorizationHeader: 'Bearer valid.jwt.token',
   role: UserRole.CLIENT,
 };
 
@@ -76,7 +78,7 @@ describe('ComplaintMessagesService', () => {
 
     const message = await service.ajouterMessage(
       '665f1f77bcf86cd799439011',
-      { auteurId: 'client-001', contenu: 'Le colis est incomplet.' },
+      { contenu: 'Le colis est incomplet.' },
       client,
     );
 

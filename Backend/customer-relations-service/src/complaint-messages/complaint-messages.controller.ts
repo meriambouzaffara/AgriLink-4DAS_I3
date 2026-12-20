@@ -12,7 +12,7 @@ import {
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
-  ApiSecurity,
+  ApiBearerAuth,
   ApiTags,
 } from '@nestjs/swagger';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
@@ -26,8 +26,7 @@ import { ComplaintMessagesService } from './complaint-messages.service';
 import { CreateComplaintMessageDto } from './dto/create-complaint-message.dto';
 
 @ApiTags('complaint-messages')
-@ApiSecurity('utilisateur-id')
-@ApiSecurity('utilisateur-role')
+@ApiBearerAuth('bearer')
 @UseGuards(UtilisateurGuard, RolesGuard)
 @Controller('complaints/:complaintId/messages')
 export class ComplaintMessagesController {

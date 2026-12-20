@@ -1,3 +1,5 @@
+import { OrderManagementService } from '../order-management/order-management.service';
+import { BadRequestException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { getModelToken } from '@nestjs/mongoose';
 import { Test, TestingModule } from '@nestjs/testing';
 import { UserRole } from '../common/enums/user-role.enum';
@@ -7,11 +9,14 @@ import { ReviewsService } from './reviews.service';
 import { Review } from './schemas/review.schema';
 
 const client: UtilisateurReferenceDto = {
-  utilisateurId: 'client-001',
+  id: 'client-001',
+  ms1UserId: 12,
+  authorizationHeader: 'Bearer valid.jwt.token',
   role: UserRole.CLIENT,
 };
 
 describe('ReviewsService', () => {
+  const orders = { verifyCustomerOrder: jest.fn() };
   let service: ReviewsService;
   let reviewModel: jest.Mock & {
     findById: jest.Mock;
@@ -20,6 +25,7 @@ describe('ReviewsService', () => {
   };
 
   beforeEach(async () => {
+    orders.verifyCustomerOrder.mockReset();
     reviewModel = Object.assign(
       jest.fn().mockImplementation((data: Record<string, unknown>) => {
         const document = {
@@ -40,6 +46,7 @@ describe('ReviewsService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ReviewsService,
+        { provide: OrderManagementService, useValue: orders },
         { provide: getModelToken(Review.name), useValue: reviewModel },
       ],
     }).compile();
@@ -51,18 +58,34 @@ describe('ReviewsService', () => {
     const dto: CreateReviewDto = {
       clientId: 'client-001',
       agriculteurId: 'agri-001',
-      commandeId: 'cmd-001',
+      commandeId: '42',
       note: 5,
       commentaire: 'Très bien',
     };
 
     const created = await service.creerAvis(dto, client);
 
+    expect(orders.verifyCustomerOrder).toHaveBeenCalledWith('42', client.authorizationHeader);
     expect(created).toMatchObject(dto);
     expect(reviewModel).toHaveBeenCalledWith(
-      expect.objectContaining({ note: 5, commandeId: 'cmd-001' }),
+      expect.objectContaining({ note: 5, commandeId: '42' }),
     );
   });
+
+  it('déduit le client du profil MS1', async () => {
+    const review = await service.creerAvis({ commandeId: '42', agriculteurId: 'agri-001', note: 4 }, client);
+    expect(review.clientId).toBe(client.id);
+  });
+
+  it.each([BadRequestException, NotFoundException, ServiceUnavailableException])(
+    'ne persiste rien si MS3 refuse la commande (%p)',
+    async (Failure) => {
+      orders.verifyCustomerOrder.mockRejectedValueOnce(new Failure());
+      await expect(service.creerAvis({ commandeId: '42', agriculteurId: 'agri-001', note: 4 }, client))
+        .rejects.toBeInstanceOf(Failure);
+      expect(reviewModel).not.toHaveBeenCalled();
+    },
+  );
 
   it('refuse un avis créé pour un autre client', async () => {
     await expect(
@@ -70,7 +93,7 @@ describe('ReviewsService', () => {
         {
           clientId: 'client-999',
           agriculteurId: 'agri-001',
-          commandeId: 'cmd-001',
+          commandeId: '42',
           note: 4,
         },
         client,
@@ -88,7 +111,7 @@ describe('ReviewsService', () => {
         {
           clientId: 'client-001',
           agriculteurId: 'agri-001',
-          commandeId: 'cmd-001',
+          commandeId: '42',
           note: 3,
         },
         client,

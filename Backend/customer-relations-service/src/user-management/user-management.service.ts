@@ -56,7 +56,7 @@ export class UserManagementService {
     );
   }
 
-  async getCurrentUserProfile(
+  async getAuthenticatedProfile(
     authorizationHeader?: string,
   ): Promise<Ms1UserProfileDto> {
     const authHeader = await this.resolveAuthorizationHeader(

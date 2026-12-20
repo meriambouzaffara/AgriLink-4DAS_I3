@@ -17,7 +17,6 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiQuery,
-  ApiSecurity,
   ApiTags,
 } from '@nestjs/swagger';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
@@ -33,8 +32,7 @@ import { UpdateComplaintStatusDto } from './dto/update-complaint-status.dto';
 import { ComplaintStatus } from './enums/complaint-status.enum';
 
 @ApiTags('complaints')
-@ApiSecurity('utilisateur-id')
-@ApiSecurity('utilisateur-role')
+@ApiBearerAuth('bearer')
 @UseGuards(UtilisateurGuard, RolesGuard)
 @Controller('complaints')
 export class ComplaintsController {
@@ -45,13 +43,11 @@ export class ComplaintsController {
   @Roles(UserRole.CLIENT)
   @ApiOperation({ summary: 'Créer une réclamation associée à une commande' })
   @ApiCreatedResponse({ description: 'Réclamation créée avec le statut OPEN' })
-  @ApiBearerAuth('bearer')
   creerReclamation(
     @Body() dto: CreateComplaintDto,
     @CurrentUser() utilisateur: UtilisateurReferenceDto,
-    @Headers('authorization') authorization?: string,
   ) {
-    return this.complaintsService.creerReclamation(dto, utilisateur, authorization);
+    return this.complaintsService.creerReclamation(dto, utilisateur);
   }
 
   @Get('mine')

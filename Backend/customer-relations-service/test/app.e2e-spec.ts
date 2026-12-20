@@ -1,3 +1,4 @@
+import { HealthController } from '../src/health.controller';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
@@ -47,20 +48,21 @@ describe('Customer relations API (e2e)', () => {
       userRole: 'AGRICULTEUR',
       status: 'ACTIVE',
     }),
-    getCurrentUserProfile: jest.fn().mockResolvedValue({
+    getAuthenticatedProfile: jest.fn().mockImplementation(async (auth: string) => ({
       id: 10,
-      keycloakId: '1d61a4a5-b24b-4ef4-87e6-d9125c60f74c',
+      keycloakId: 'b92eaa21-f963-4934-923d-80d35f861234',
       firstName: 'Sami',
       lastName: 'Khelifi',
-      userRole: 'AGRICULTEUR',
+      userRole: auth === 'Bearer admin-jwt' ? 'ADMIN' : 'CLIENT',
       status: 'ACTIVE',
-    }),
+    })),
   };
 
   beforeEach(async () => {
     jest.clearAllMocks();
     const moduleFixture: TestingModule = await Test.createTestingModule({
       controllers: [
+        HealthController,
         ReviewsController,
         ComplaintsController,
         ComplaintMessagesController,
@@ -92,13 +94,23 @@ describe('Customer relations API (e2e)', () => {
     await app.close();
   });
 
+  it('expose la santé sans authentification', () =>
+    request(app.getHttpServer()).get('/api/ms7/health')
+      .expect(200, { status: 'UP', service: 'customer-relations-service' }));
+
+  it('refuse un client sur la liste du personnel même avec un rôle déclaré', () =>
+    request(app.getHttpServer()).get('/api/ms7/complaints')
+      .set('Authorization', 'Bearer customer.jwt.token')
+      .set('x-utilisateur-role', 'ADMIN')
+      .expect(403));
+
   it('POST /api/ms7/reviews refuse une requête sans identité', () => {
     return request(app.getHttpServer())
       .post('/api/ms7/reviews')
       .send({
-        clientId: 'client-001',
+        clientId: 'b92eaa21-f963-4934-923d-80d35f861234',
         agriculteurId: 'agri-001',
-        commandeId: 'cmd-001',
+        commandeId: '42',
         note: 5,
       })
       .expect(401);
@@ -107,12 +119,11 @@ describe('Customer relations API (e2e)', () => {
   it('POST /api/ms7/reviews refuse une note hors limites', () => {
     return request(app.getHttpServer())
       .post('/api/ms7/reviews')
-      .set('x-utilisateur-id', 'client-001')
-      .set('x-utilisateur-role', 'CLIENT')
+      .set('Authorization', 'Bearer customer.jwt.token')
       .send({
-        clientId: 'client-001',
+        clientId: 'b92eaa21-f963-4934-923d-80d35f861234',
         agriculteurId: 'agri-001',
-        commandeId: 'cmd-001',
+        commandeId: '42',
         note: 9,
       })
       .expect(400);
@@ -121,12 +132,11 @@ describe('Customer relations API (e2e)', () => {
   it('POST /api/ms7/reviews crée un avis pour un client', () => {
     return request(app.getHttpServer())
       .post('/api/ms7/reviews')
-      .set('x-utilisateur-id', 'client-001')
-      .set('x-utilisateur-role', 'CLIENT')
+      .set('Authorization', 'Bearer customer.jwt.token')
       .send({
-        clientId: 'client-001',
+        clientId: 'b92eaa21-f963-4934-923d-80d35f861234',
         agriculteurId: 'agri-001',
-        commandeId: 'cmd-001',
+        commandeId: '42',
         note: 5,
         commentaire: 'Produits frais',
       })
@@ -146,14 +156,12 @@ describe('Customer relations API (e2e)', () => {
   it('GET /api/ms7/complaints/mine est réservé au client', async () => {
     await request(app.getHttpServer())
       .get('/api/ms7/complaints/mine')
-      .set('x-utilisateur-id', 'admin-001')
-      .set('x-utilisateur-role', 'ADMIN')
+      .set('Authorization', 'Bearer admin-jwt')
       .expect(403);
 
     await request(app.getHttpServer())
       .get('/api/ms7/complaints/mine')
-      .set('x-utilisateur-id', 'client-001')
-      .set('x-utilisateur-role', 'CLIENT')
+      .set('Authorization', 'Bearer customer.jwt.token')
       .expect(200);
 
     expect(complaintsService.obtenirMesReclamations).toHaveBeenCalled();
@@ -168,23 +176,19 @@ describe('Customer relations API (e2e)', () => {
     };
     await request(app.getHttpServer())
       .post('/api/ms7/complaints')
-      .set('x-utilisateur-id', payload.clientId)
-      .set('x-utilisateur-role', 'CLIENT')
       .set('Authorization', 'Bearer customer.jwt.token')
       .send(payload)
       .expect(201);
     expect(complaintsService.creerReclamation).toHaveBeenCalledWith(
       payload,
-      { utilisateurId: payload.clientId, role: 'CLIENT' },
-      'Bearer customer.jwt.token',
+      { id: payload.clientId, role: 'CLIENT', ms1UserId: 10, authorizationHeader: 'Bearer customer.jwt.token' },
     );
   });
 
   it('PATCH /api/ms7/complaints/:id/status clôture via le service dédié', () => {
     return request(app.getHttpServer())
       .patch('/api/ms7/complaints/665f1f77bcf86cd799439011/status')
-      .set('x-utilisateur-id', 'admin-001')
-      .set('x-utilisateur-role', 'ADMIN')
+      .set('Authorization', 'Bearer admin-jwt')
       .send({ statut: 'CLOSED' })
       .expect(200)
       .expect(() => {
@@ -196,9 +200,8 @@ describe('Customer relations API (e2e)', () => {
   it('POST /api/ms7/complaints/:id/messages valide le contenu', () => {
     return request(app.getHttpServer())
       .post('/api/ms7/complaints/665f1f77bcf86cd799439011/messages')
-      .set('x-utilisateur-id', 'client-001')
-      .set('x-utilisateur-role', 'CLIENT')
-      .send({ auteurId: 'client-001', contenu: '' })
+      .set('Authorization', 'Bearer customer.jwt.token')
+      .send({ auteurId: 'b92eaa21-f963-4934-923d-80d35f861234', contenu: '' })
       .expect(400);
   });
 
@@ -221,7 +224,7 @@ describe('Customer relations API (e2e)', () => {
       .set('Authorization', 'Bearer user-jwt')
       .expect(200)
       .expect(() => {
-        expect(userManagementService.getCurrentUserProfile).toHaveBeenCalledWith(
+        expect(userManagementService.getAuthenticatedProfile).toHaveBeenCalledWith(
           'Bearer user-jwt',
         );
       });

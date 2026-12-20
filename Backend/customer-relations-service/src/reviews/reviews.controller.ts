@@ -18,7 +18,7 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiQuery,
-  ApiSecurity,
+  ApiBearerAuth,
   ApiTags,
 } from '@nestjs/swagger';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
@@ -42,8 +42,7 @@ export class ReviewsController {
   @HttpCode(HttpStatus.CREATED)
   @UseGuards(UtilisateurGuard, RolesGuard)
   @Roles(UserRole.CLIENT)
-  @ApiSecurity('utilisateur-id')
-  @ApiSecurity('utilisateur-role')
+  @ApiBearerAuth('bearer')
   @ApiOperation({ summary: 'Noter un agriculteur après une commande' })
   @ApiCreatedResponse({ description: 'Avis créé' })
   creerAvis(
@@ -100,8 +99,7 @@ export class ReviewsController {
   @Patch(':id')
   @UseGuards(UtilisateurGuard, RolesGuard)
   @Roles(UserRole.CLIENT)
-  @ApiSecurity('utilisateur-id')
-  @ApiSecurity('utilisateur-role')
+  @ApiBearerAuth('bearer')
   @ApiOperation({ summary: 'Modifier son propre avis' })
   @ApiOkResponse({ description: 'Avis modifié' })
   modifierAvis(
@@ -116,8 +114,7 @@ export class ReviewsController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @UseGuards(UtilisateurGuard, RolesGuard)
   @Roles(UserRole.CLIENT)
-  @ApiSecurity('utilisateur-id')
-  @ApiSecurity('utilisateur-role')
+  @ApiBearerAuth('bearer')
   @ApiOperation({ summary: 'Supprimer son propre avis' })
   @ApiNoContentResponse({ description: 'Avis supprimé' })
   supprimerAvis(

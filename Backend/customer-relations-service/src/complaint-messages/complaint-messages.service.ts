@@ -27,7 +27,7 @@ export class ComplaintMessagesService {
     dto: CreateComplaintMessageDto,
     utilisateur: UtilisateurReferenceDto,
   ): Promise<ComplaintMessageDocument> {
-    if (dto.auteurId !== utilisateur.utilisateurId) {
+    if (dto.auteurId !== undefined && dto.auteurId !== utilisateur.id) {
       throw new ForbiddenException(
         "L'auteur du message doit correspondre à l'utilisateur connecté",
       );
@@ -46,7 +46,7 @@ export class ComplaintMessagesService {
 
     const message = new this.messageModel({
       complaintId,
-      auteurId: dto.auteurId,
+      auteurId: utilisateur.id,
       contenu: dto.contenu,
       dateEnvoi: new Date(),
     });

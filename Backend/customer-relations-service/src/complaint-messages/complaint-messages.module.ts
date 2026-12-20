@@ -1,3 +1,4 @@
+import { UserManagementModule } from '../user-management/user-management.module';
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { ComplaintsModule } from '../complaints/complaints.module';
@@ -10,6 +11,7 @@ import {
 
 @Module({
   imports: [
+    UserManagementModule,
     MongooseModule.forFeature([
       { name: ComplaintMessage.name, schema: ComplaintMessageSchema },
     ]),

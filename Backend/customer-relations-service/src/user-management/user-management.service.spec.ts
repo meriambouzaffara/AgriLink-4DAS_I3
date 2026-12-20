@@ -89,7 +89,7 @@ describe('UserManagementService', () => {
     global.fetch = fetchMock as unknown as typeof fetch;
 
     const { service } = createService();
-    const result = await service.getCurrentUserProfile('Bearer user-jwt');
+    const result = await service.getAuthenticatedProfile('Bearer user-jwt');
 
     expect(fetchMock).toHaveBeenCalledWith(
       'http://localhost:8083/api/ms1/users/me',
