@@ -4,6 +4,8 @@ import {
   Injectable,
   NotFoundException,
   Optional,
+  ServiceUnavailableException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -11,6 +13,7 @@ import { UtilisateurReferenceDto } from '../common/dto/references/utilisateur-re
 import { UserRole } from '../common/enums/user-role.enum';
 import { Ms1UserSummaryDto } from '../user-management/dto/ms1-user-summary.dto';
 import { UserManagementService } from '../user-management/user-management.service';
+import { OrderManagementService } from '../order-management/order-management.service';
 import { CreateComplaintDto } from './dto/create-complaint.dto';
 import { UpdateComplaintStatusDto } from './dto/update-complaint-status.dto';
 import { ComplaintStatus } from './enums/complaint-status.enum';
@@ -43,12 +46,14 @@ export class ComplaintsService {
   constructor(
     @InjectModel(Complaint.name)
     private readonly complaintModel: Model<Complaint>,
+    private readonly orderManagementService: OrderManagementService,
     @Optional() private readonly userManagementService?: UserManagementService,
   ) {}
 
   async creerReclamation(
     dto: CreateComplaintDto,
     utilisateur: UtilisateurReferenceDto,
+    authorization?: string,
   ): Promise<ComplaintDocument> {
     if (utilisateur.role !== UserRole.CLIENT) {
       throw new ForbiddenException('Seul un client peut créer une réclamation');
@@ -59,6 +64,39 @@ export class ComplaintsService {
         'Un client ne peut créer une réclamation que pour son propre compte',
       );
     }
+
+    if (!this.userManagementService) {
+      throw new ServiceUnavailableException('Validation MS1–MS3 non configurée');
+    }
+    if (!authorization || !/^Bearer\s+\S+$/i.test(authorization.trim())) {
+      throw new UnauthorizedException('Authorization Bearer requis');
+    }
+    const profile = await this.userManagementService.getCurrentUserProfile(
+      authorization,
+    );
+    if (
+      profile.userRole !== UserRole.CLIENT ||
+      profile.status !== 'ACTIVE' ||
+      !profile.keycloakId ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        profile.keycloakId,
+      )
+    ) {
+      throw new UnauthorizedException('Profil client MS1 actif requis');
+    }
+    if (
+      dto.clientId !== profile.keycloakId ||
+      utilisateur.utilisateurId !== profile.keycloakId ||
+      utilisateur.role !== profile.userRole
+    ) {
+      throw new ForbiddenException(
+        'Identité client différente du profil MS1 authentifié',
+      );
+    }
+    await this.orderManagementService.verifyCustomerOrder(
+      dto.commandeId,
+      authorization,
+    );
 
     const now = new Date();
     const complaint = new this.complaintModel({

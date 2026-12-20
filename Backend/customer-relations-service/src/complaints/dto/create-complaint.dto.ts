@@ -4,11 +4,11 @@ import { IsNotEmpty, IsString, MaxLength, MinLength } from 'class-validator';
 import { IsExternalId } from '../../common/decorators/is-external-id.decorator';
 
 export class CreateComplaintDto {
-  @ApiProperty({ example: 'client-001' })
+  @ApiProperty({ example: 'b92eaa21-f963-4934-923d-80d35f861234', description: 'UUID Keycloak du client vérifié par MS1' })
   @IsExternalId()
   clientId: string;
 
-  @ApiProperty({ example: 'cmd-001' })
+  @ApiProperty({ example: '42', description: 'Identifiant Long décimal de la commande MS3' })
   @IsExternalId()
   commandeId: string;
 

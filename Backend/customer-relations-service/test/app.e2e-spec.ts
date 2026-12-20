@@ -159,6 +159,27 @@ describe('Customer relations API (e2e)', () => {
     expect(complaintsService.obtenirMesReclamations).toHaveBeenCalled();
   });
 
+  it('POST /api/ms7/complaints transmet le Bearer à la validation de commande', async () => {
+    const payload = {
+      clientId: 'b92eaa21-f963-4934-923d-80d35f861234',
+      commandeId: '42',
+      sujet: 'Colis incomplet',
+      description: 'Il manque une caisse de tomates dans la livraison.',
+    };
+    await request(app.getHttpServer())
+      .post('/api/ms7/complaints')
+      .set('x-utilisateur-id', payload.clientId)
+      .set('x-utilisateur-role', 'CLIENT')
+      .set('Authorization', 'Bearer customer.jwt.token')
+      .send(payload)
+      .expect(201);
+    expect(complaintsService.creerReclamation).toHaveBeenCalledWith(
+      payload,
+      { utilisateurId: payload.clientId, role: 'CLIENT' },
+      'Bearer customer.jwt.token',
+    );
+  });
+
   it('PATCH /api/ms7/complaints/:id/status clôture via le service dédié', () => {
     return request(app.getHttpServer())
       .patch('/api/ms7/complaints/665f1f77bcf86cd799439011/status')
