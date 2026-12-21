@@ -17,13 +17,22 @@ import java.time.LocalDateTime;
 public class AnnonceCollecteResponse {
 
     private Long id;
+
     private Long besoinId;
+
     private Long responsableId;
+
     private BigDecimal quantiteObjectif;
+
     private BigDecimal quantiteAcceptee;
+
     private LocalDateTime datePublication;
+
     private LocalDate dateLimite;
+
     private String description;
+
     private StatutAnnonce statut;
+
     private int nombrePropositions;
 }

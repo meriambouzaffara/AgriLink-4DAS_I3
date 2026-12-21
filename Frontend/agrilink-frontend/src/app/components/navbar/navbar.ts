@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { RouterModule, Router, NavigationEnd } from '@angular/router';
 import { filter } from 'rxjs';
 import { CartService } from '../../services/cart.service';
+import { AuthService } from '../../services/auth.service';
 
 @Component({
   selector: 'app-navbar',
@@ -14,9 +15,11 @@ import { CartService } from '../../services/cart.service';
 export class Navbar {
   private router = inject(Router);
   readonly cart = inject(CartService);
+  readonly auth = inject(AuthService);
 
   isScrolled = signal(false);
   mobileMenuOpen = signal(false);
+  userMenuOpen = signal(false);
   isHomePage = signal(true);
 
   navLinks = [
@@ -25,9 +28,8 @@ export class Navbar {
     { label: 'Espace Agriculteur', href: '/espace-agriculteur', isFarmer: true, isCoop: false },
     { label: 'Espace Coopérative', href: '/espace-cooperative', isFarmer: false, isCoop: true },
     { label: 'Offres Producteurs', href: '/product/orange-maltaise-succulente', isFarmer: false, isCoop: false },
-    { label: 'Services', href: '/#services', isFarmer: false, isCoop: false },
-    { label: 'Contact', href: '/#contact', isFarmer: false, isCoop: false },
-    {label: 'Qualité & Certifications',href: '/espace-qualite',isFarmer: false,isCoop: false},
+    { label: 'Admin', href: '/admin/users', isFarmer: false, isCoop: false, isAdmin: true },
+    { label: 'Qualité & Certifications', href: '/espace-qualite', isFarmer: false, isCoop: false },
   ];
 
   constructor() {
@@ -37,6 +39,7 @@ export class Navbar {
         const url = event.urlAfterRedirects || event.url;
         this.isHomePage.set(url === '/' || url === '');
         this.mobileMenuOpen.set(false);
+        this.userMenuOpen.set(false);
       });
   }
 
@@ -47,5 +50,31 @@ export class Navbar {
 
   toggleMobile() {
     this.mobileMenuOpen.update(v => !v);
+  }
+
+  toggleUserMenu() {
+    this.userMenuOpen.update(v => !v);
+  }
+
+  getProfileRoute(): string {
+    switch (this.auth.currentRole()) {
+      case 'CLIENT':
+        return '/profil/client';
+      case 'AGRICULTEUR':
+        return '/profil/agriculteur';
+      case 'TRANSPORTEUR':
+        return '/profil/transporteur';
+      case 'RESPONSABLE_COOPERATIVE':
+        return '/profil/responsable-cooperative';
+      case 'RESPONSABLE_QUALITE':
+        return '/profil/responsable-qualite';
+      default:
+        return '/profil';
+    }
+  }
+
+  logout() {
+    this.userMenuOpen.set(false);
+    this.auth.logout(true);
   }
 }

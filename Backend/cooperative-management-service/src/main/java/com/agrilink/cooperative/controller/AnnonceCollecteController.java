@@ -9,98 +9,89 @@ import com.agrilink.cooperative.service.AnnonceCollecteService;
 import com.agrilink.cooperative.service.PropositionRecolteService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+import java.net.URI;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/annonces-collecte")
+@RequestMapping("/api/ms5/annonces-collecte")
 @RequiredArgsConstructor
 public class AnnonceCollecteController {
 
     private final AnnonceCollecteService annonceCollecteService;
     private final PropositionRecolteService propositionRecolteService;
 
-    /**
-     * POST /api/annonces-collecte
-     * Prendre en charge un besoin et publier une annonce de collecte.
-     */
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN','RESPONSABLE_COOPERATIVE')")
     public ResponseEntity<AnnonceCollecteResponse> createAnnonce(@Valid @RequestBody AnnonceCollecteRequest request) {
-        AnnonceCollecteResponse response = annonceCollecteService.createAnnonce(request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+        AnnonceCollecteResponse created = annonceCollecteService.createAnnonce(request);
+        URI location = ServletUriComponentsBuilder.fromCurrentRequest()
+                .path("/{id}").buildAndExpand(created.getId()).toUri();
+        return ResponseEntity.created(location).body(created);
     }
 
-    /**
-     * GET /api/annonces-collecte
-     * Consulter les annonces de collecte (filtres optionnels par statut et responsableId).
-     */
     @GetMapping
-    public ResponseEntity<List<AnnonceCollecteResponse>> getAllAnnonces(
+    public List<AnnonceCollecteResponse> getAllAnnonces(
             @RequestParam(required = false) StatutAnnonce statut,
             @RequestParam(required = false) Long responsableId) {
-        return ResponseEntity.ok(annonceCollecteService.getAllAnnonces(statut, responsableId));
+        return annonceCollecteService.getAllAnnonces(statut, responsableId);
     }
 
-    /**
-     * GET /api/annonces-collecte/{id}
-     * Consulter les details d'une annonce.
-     */
     @GetMapping("/{id}")
-    public ResponseEntity<AnnonceCollecteResponse> getAnnonceById(@PathVariable Long id) {
-        return ResponseEntity.ok(annonceCollecteService.getAnnonceById(id));
+    public AnnonceCollecteResponse getAnnonceById(
+            @PathVariable Long id) {
+        return annonceCollecteService.getAnnonceById(id);
     }
 
-    /**
-     * PUT /api/annonces-collecte/{id}
-     * Modifier les informations d'une annonce.
-     */
+    @GetMapping("/{id}/propositions")
+    public List<PropositionRecolteResponse> findPropositions(
+            @PathVariable Long id) {
+        annonceCollecteService.getAnnonceById(id);
+        return propositionRecolteService.getAllPropositions(id, null, null);
+    }
+
     @PutMapping("/{id}")
-    public ResponseEntity<AnnonceCollecteResponse> updateAnnonce(
+    @PreAuthorize("hasAnyRole('ADMIN','RESPONSABLE_COOPERATIVE')")
+    public AnnonceCollecteResponse updateAnnonce(
             @PathVariable Long id,
             @Valid @RequestBody AnnonceCollecteRequest request) {
-        return ResponseEntity.ok(annonceCollecteService.updateAnnonce(id, request));
+        return annonceCollecteService.updateAnnonce(id, request);
     }
 
-    /**
-     * PATCH /api/annonces-collecte/{id}/cloturer
-     * Cloturer une annonce.
-     */
     @PatchMapping("/{id}/cloturer")
-    public ResponseEntity<AnnonceCollecteResponse> cloturerAnnonce(@PathVariable Long id) {
-        return ResponseEntity.ok(annonceCollecteService.cloturerAnnonce(id));
+    @PreAuthorize("hasAnyRole('ADMIN','RESPONSABLE_COOPERATIVE')")
+    public AnnonceCollecteResponse cloturerAnnonce(
+            @PathVariable Long id) {
+        return annonceCollecteService.cloturerAnnonce(id);
     }
 
-    /**
-     * PATCH /api/annonces-collecte/{id}/annuler
-     * Annuler une annonce.
-     */
     @PatchMapping("/{id}/annuler")
-    public ResponseEntity<AnnonceCollecteResponse> annulerAnnonce(@PathVariable Long id) {
-        return ResponseEntity.ok(annonceCollecteService.annulerAnnonce(id));
+    @PreAuthorize("hasAnyRole('ADMIN','RESPONSABLE_COOPERATIVE')")
+    public AnnonceCollecteResponse annulerAnnonce(
+            @PathVariable Long id) {
+        return annonceCollecteService.annulerAnnonce(id);
     }
 
-    /**
-     * DELETE /api/annonces-collecte/{id}
-     * Supprimer une annonce.
-     */
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteAnnonce(@PathVariable Long id) {
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Void> deleteAnnonce(
+            @PathVariable Long id) {
         annonceCollecteService.deleteAnnonce(id);
         return ResponseEntity.noContent().build();
     }
 
-    /**
-     * POST /api/annonces-collecte/{id}/propositions
-     * Soumettre une proposition de recolte par un agriculteur pour une annonce donnee.
-     */
     @PostMapping("/{id}/propositions")
+    @PreAuthorize("hasAnyRole('ADMIN','AGRICULTEUR')")
     public ResponseEntity<PropositionRecolteResponse> submitProposition(
             @PathVariable Long id,
             @Valid @RequestBody PropositionRecolteRequest request) {
-        PropositionRecolteResponse response = propositionRecolteService.createProposition(id, request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+        PropositionRecolteResponse created = propositionRecolteService.createProposition(id, request);
+        URI location = ServletUriComponentsBuilder.fromCurrentContextPath()
+                .path("/api/ms5/propositions/{id}").buildAndExpand(created.getId()).toUri();
+        return ResponseEntity.created(location).body(created);
     }
 }

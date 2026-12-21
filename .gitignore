@@ -1,11 +1,10 @@
+# Environment variables
+.env
+**/.env
 
-# IntelliJ IDEA
+# IDE
 .idea/
-**/.idea/
 *.iml
 
 # Maven generated files
 **/target/
-
-# macOS
-.DS_Store

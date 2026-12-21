@@ -1,0 +1,111 @@
+<main class="auth-viewport">
+  <div class="auth-bg-shape auth-bg-shape--1"></div>
+  <div class="auth-bg-shape auth-bg-shape--2"></div>
+
+  <div class="auth-center-card auth-animate-in">
+    <div class="auth-top-bar">
+      <a routerLink="/" class="auth-brand" title="Retour à l'accueil">
+        <img src="logo_Agrilink.png" alt="AgriLink" />
+      </a>
+      <a routerLink="/" class="auth-home-link">
+        <i class="fa fa-arrow-left"></i> Accueil
+      </a>
+    </div>
+
+    <!-- Animated Switch Tabs -->
+    <div class="auth-mode-switch">
+      <span class="switch-pill active">
+        <i class="fa fa-sign-in-alt"></i> Connexion
+      </span>
+      <a routerLink="/register" class="switch-pill">
+        <i class="fa fa-user-plus"></i> Inscription
+      </a>
+    </div>
+
+    <div class="auth-card-title">
+      <h1>{{ adminLoginRequested() ? 'Accès Administrateur' : 'Bon retour sur AgriLink' }}</h1>
+      <p>
+        {{
+          adminLoginRequested()
+            ? 'Connectez-vous avec un compte ADMIN pour accéder au tableau de bord.'
+            : 'Connectez-vous pour accéder à votre espace personnel.'
+        }}
+      </p>
+    </div>
+
+    @if (errorMessage()) {
+      <div class="ms1-alert ms1-alert-error" role="alert">
+        <i class="fa fa-exclamation-circle"></i>
+        <span>{{ errorMessage() }}</span>
+      </div>
+    }
+
+    @if (registrationComplete()) {
+      <div class="ms1-alert ms1-alert-success" role="status">
+        <i class="fa fa-check-circle"></i>
+        <span>Compte créé avec succès. Connectez-vous pour accéder à votre espace.</span>
+      </div>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="onSubmit()" class="ms1-form">
+      <div class="form-group">
+        <label for="login-username">Nom d'utilisateur *</label>
+        <div class="input-with-icon">
+          <i class="fa fa-user"></i>
+          <input
+            id="login-username"
+            type="text"
+            formControlName="username"
+            placeholder="Ex: yosr_agri"
+            autocomplete="username"
+          />
+        </div>
+        @if (form.controls.username.touched && form.controls.username.invalid) {
+          <small class="field-error">Le nom d'utilisateur est obligatoire.</small>
+        }
+      </div>
+
+      <div class="form-group">
+        <label for="login-password">Mot de passe *</label>
+        <div class="input-with-icon">
+          <i class="fa fa-key"></i>
+          <input
+            id="login-password"
+            [type]="showPassword() ? 'text' : 'password'"
+            formControlName="password"
+            placeholder="Votre mot de passe"
+            autocomplete="current-password"
+          />
+          <button
+            type="button"
+            class="toggle-pw-btn"
+            (click)="togglePassword()"
+            [attr.aria-label]="showPassword() ? 'Masquer' : 'Afficher'"
+          >
+            <i class="fa" [class.fa-eye]="!showPassword()" [class.fa-eye-slash]="showPassword()"></i>
+          </button>
+        </div>
+        @if (form.controls.password.touched && form.controls.password.invalid) {
+          <small class="field-error">Le mot de passe est obligatoire.</small>
+        }
+      </div>
+
+      <button type="submit" class="btn-primary btn-full" [disabled]="loading()">
+        @if (loading()) {
+          <i class="fa fa-spinner fa-spin"></i>
+          <span>Connexion en cours...</span>
+        } @else {
+          <span>Se connecter</span>
+          <span class="btn-icon"><i class="fa fa-arrow-right"></i></span>
+        }
+      </button>
+    </form>
+
+    <div class="auth-footer-switch">
+      <span>Pas encore de compte ?</span>
+      <a routerLink="/register" class="auth-switch-btn">
+        Créer un compte <i class="fa fa-arrow-right"></i>
+      </a>
+    </div>
+  </div>
+</main>

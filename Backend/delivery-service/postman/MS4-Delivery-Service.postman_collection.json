@@ -1,0 +1,497 @@
+{
+  "info": {
+    "name": "AgriLink - MS4 Delivery Management",
+    "_postman_id": "a4f8b9c1-4d4a-4e2f-9a77-112233445566",
+    "description": "Collection Postman complète pour tester les 6 endpoints REST du microservice MS4 (delivery-service), le cycle de vie complet d'une livraison et les scénarios d'erreur (400, 404, 409).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8084" },
+    { "key": "deliveryId", "value": "" },
+    { "key": "orderId", "value": "aaaaaaaa-1111-2222-3333-444444444444" },
+    { "key": "clientId", "value": "bbbbbbbb-1111-2222-3333-555555555555" },
+    { "key": "transporterId", "value": "cccccccc-1111-2222-3333-666666666666" }
+  ],
+  "item": [
+    {
+      "name": "1. Endpoints Principaux (Référence)",
+      "item": [
+        {
+          "name": "POST - Créer une livraison",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201 Created', function () { pm.response.to.have.status(201); });",
+                  "var json = pm.response.json();",
+                  "if (json && json.id) { pm.collectionVariables.set('deliveryId', json.id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderId\": \"{{orderId}}\",\n  \"clientId\": \"{{clientId}}\",\n  \"deliveryAddress\": \"15 Avenue Habib Bourguiba, Tunis 1000\",\n  \"expectedDeliveryDate\": \"2027-01-15T14:30:00\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/deliveries",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "deliveries"]
+            }
+          },
+          "response": [
+            {
+              "name": "201 Created - Livraison créée",
+              "status": "Created",
+              "code": 201,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"id\": \"123e4567-e89b-12d3-a456-426614174000\",\n  \"orderId\": \"aaaaaaaa-1111-2222-3333-444444444444\",\n  \"clientId\": \"bbbbbbbb-1111-2222-3333-555555555555\",\n  \"transporterId\": null,\n  \"deliveryAddress\": \"15 Avenue Habib Bourguiba, Tunis 1000\",\n  \"expectedDeliveryDate\": \"2027-01-15T14:30:00\",\n  \"status\": \"PENDING\",\n  \"createdAt\": \"2026-12-07T20:45:00\",\n  \"updatedAt\": \"2026-12-07T20:45:00\",\n  \"deliveredAt\": null,\n  \"failureReason\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "GET - Consulter une livraison par ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/deliveries/{{deliveryId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "deliveries", "{{deliveryId}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET - Consulter une livraison par orderId",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/deliveries/order/{{orderId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "deliveries", "order", "{{orderId}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH - Affecter un transporteur",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Status is ASSIGNED', function () { pm.expect(pm.response.json().status).to.eql('ASSIGNED'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"transporterId\": \"{{transporterId}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/deliveries/{{deliveryId}}/assign",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "deliveries", "{{deliveryId}}", "assign"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH - Modifier le statut",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"PICKED_UP\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/deliveries/{{deliveryId}}/status",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "deliveries", "{{deliveryId}}", "status"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET - Consulter l'historique de tracking",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Returns array', function () { pm.expect(pm.response.json()).to.be.an('array'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/deliveries/{{deliveryId}}/tracking",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "deliveries", "{{deliveryId}}", "tracking"]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK - Historique chronologique",
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "[\n  {\n    \"id\": \"d1111111-1111-1111-1111-111111111111\",\n    \"status\": \"PENDING\",\n    \"eventDate\": \"2026-12-07T20:45:00\",\n    \"description\": \"Livraison créée et en attente d'affectation d'un transporteur\",\n    \"updatedBy\": null\n  },\n  {\n    \"id\": \"d2222222-2222-2222-2222-222222222222\",\n    \"status\": \"ASSIGNED\",\n    \"eventDate\": \"2026-12-07T20:46:00\",\n    \"description\": \"Transporteur affecté à la livraison\",\n    \"updatedBy\": \"cccccccc-1111-2222-3333-666666666666\"\n  }\n]"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Scénario Cycle de Vie Complet (Nominal)",
+      "item": [
+        {
+          "name": "Step 1 - POST Créer nouvelle livraison (PENDING)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": ["pm.collectionVariables.set('orderId', pm.variables.replaceIn('{{$guid}}'));"],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('201 Created', function () { pm.response.to.have.status(201); });",
+                  "var json = pm.response.json();",
+                  "pm.collectionVariables.set('deliveryId', json.id);",
+                  "pm.test('Initial status is PENDING', function () { pm.expect(json.status).to.eql('PENDING'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderId\": \"{{orderId}}\",\n  \"clientId\": \"{{clientId}}\",\n  \"deliveryAddress\": \"Route de Sousse Km 4, Monastir\",\n  \"expectedDeliveryDate\": \"2027-02-10T10:00:00\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/deliveries",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "deliveries"]
+            }
+          }
+        },
+        {
+          "name": "Step 2 - PATCH Affecter transporteur (ASSIGNED)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200 OK', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Status ASSIGNED', function () { pm.expect(pm.response.json().status).to.eql('ASSIGNED'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"transporterId\": \"{{transporterId}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/deliveries/{{deliveryId}}/assign",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "deliveries", "{{deliveryId}}", "assign"]
+            }
+          }
+        },
+        {
+          "name": "Step 3 - PATCH Statut PICKED_UP",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"PICKED_UP\"\n}" },
+            "url": {
+              "raw": "{{baseUrl}}/api/deliveries/{{deliveryId}}/status",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "deliveries", "{{deliveryId}}", "status"]
+            }
+          }
+        },
+        {
+          "name": "Step 4 - PATCH Statut IN_TRANSIT",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"IN_TRANSIT\"\n}" },
+            "url": {
+              "raw": "{{baseUrl}}/api/deliveries/{{deliveryId}}/status",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "deliveries", "{{deliveryId}}", "status"]
+            }
+          }
+        },
+        {
+          "name": "Step 5 - PATCH Statut DELIVERED",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200 OK', function () { pm.response.to.have.status(200); });",
+                  "pm.test('deliveredAt is populated', function () { pm.expect(pm.response.json().deliveredAt).to.not.be.null; });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"DELIVERED\"\n}" },
+            "url": {
+              "raw": "{{baseUrl}}/api/deliveries/{{deliveryId}}/status",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "deliveries", "{{deliveryId}}", "status"]
+            }
+          }
+        },
+        {
+          "name": "Step 6 - GET Historique complet (5 événements)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200 OK', function () { pm.response.to.have.status(200); });",
+                  "pm.test('5 tracking events recorded', function () { pm.expect(pm.response.json().length).to.eql(5); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/deliveries/{{deliveryId}}/tracking",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "deliveries", "{{deliveryId}}", "tracking"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Scénarios d'Erreurs (400, 404, 409)",
+      "item": [
+        {
+          "name": "409 Conflict - Doublon orderId",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('409 Conflict', function () { pm.response.to.have.status(409); });"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderId\": \"{{orderId}}\",\n  \"clientId\": \"{{clientId}}\",\n  \"deliveryAddress\": \"Adresse dupliquée\",\n  \"expectedDeliveryDate\": \"2027-02-10T10:00:00\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/deliveries",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "deliveries"]
+            }
+          }
+        },
+        {
+          "name": "409 Conflict - Réaffectation transporteur refusée",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('409 Conflict', function () { pm.response.to.have.status(409); });"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"transporterId\": \"{{transporterId}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/deliveries/{{deliveryId}}/assign",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "deliveries", "{{deliveryId}}", "assign"]
+            }
+          }
+        },
+        {
+          "name": "400 Bad Request - Transition interdite",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('400 Bad Request', function () { pm.response.to.have.status(400); });"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CANCELLED\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/deliveries/{{deliveryId}}/status",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "deliveries", "{{deliveryId}}", "status"]
+            }
+          }
+        },
+        {
+          "name": "400 Bad Request - FAILED sans failureReason",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('400 Bad Request', function () { pm.response.to.have.status(400); });"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"FAILED\",\n  \"failureReason\": \"\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/deliveries/{{deliveryId}}/status",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "deliveries", "{{deliveryId}}", "status"]
+            }
+          }
+        },
+        {
+          "name": "400 Bad Request - Validation DTO (adresse vide / date passée)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderId\": null,\n  \"clientId\": \"{{clientId}}\",\n  \"deliveryAddress\": \"\",\n  \"expectedDeliveryDate\": \"2020-01-01T10:00:00\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/deliveries",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "deliveries"]
+            }
+          }
+        },
+        {
+          "name": "400 Bad Request - Paramètre UUID invalide",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/deliveries/uuid-invalide",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "deliveries", "uuid-invalide"]
+            }
+          }
+        },
+        {
+          "name": "404 Not Found - Livraison introuvable",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('404 Not Found', function () { pm.response.to.have.status(404); });"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/deliveries/99999999-9999-9999-9999-999999999999",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "deliveries", "99999999-9999-9999-9999-999999999999"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

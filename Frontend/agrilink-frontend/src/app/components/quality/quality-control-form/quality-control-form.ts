@@ -45,7 +45,6 @@ export class QualityControlForm implements OnInit {
   typeControle: TypeControle = 'RECEPTION';
   decision: DecisionQualite | '' = '';
   recolteId = '';
-  idResponsable: number | null = null;
   observations = '';
 
   readonly typesControle: TypeControle[] = [
@@ -87,7 +86,6 @@ export class QualityControlForm implements OnInit {
         this.typeControle = control.typeControle;
         this.decision = control.decision ?? '';
         this.recolteId = control.recolteId;
-        this.idResponsable = control.idResponsable;
         this.observations = control.observations ?? '';
         this.initialLoading.set(false);
       },
@@ -111,7 +109,7 @@ export class QualityControlForm implements OnInit {
       return;
     }
 
-    if (!this.dateControle || !this.recolteId.trim() || !this.idResponsable || this.idResponsable < 1) {
+    if (!this.dateControle || !this.recolteId.trim()) {
       this.error.set('Veuillez remplir tous les champs obligatoires avec des valeurs valides.');
       return;
     }
@@ -124,8 +122,7 @@ export class QualityControlForm implements OnInit {
         typeControle: this.typeControle,
         decision: this.decision || null,
         observations: this.observations.trim() || null,
-        recolteId: this.recolteId.trim(),
-        idResponsable: this.idResponsable
+        recolteId: this.recolteId.trim()
       };
 
       this.service.update(this.controlId()!, dto).subscribe({
@@ -151,7 +148,6 @@ export class QualityControlForm implements OnInit {
       typeControle: this.typeControle,
       decision: this.decision || null,
       recolteId: this.recolteId.trim(),
-      idResponsable: this.idResponsable,
       observations: this.observations.trim() || null
     };
 

@@ -10,16 +10,16 @@ Le microservice MS6 assure le contrôle de la qualité des récoltes agricoles a
 •	Annuler un contrôle qualité.
 •	Consulter les contrôles qualité et leur historique.
 
-### Génération des rapports de contrôle qualité 
+### Génération des rapports de contrôle qualité
 •	Générer automatiquement un rapport à partir des résultats des contrôles qualité.
 •	Consulter les rapports générés.
 •	Exporter les rapports au format PDF.
-### Gestion des certifications agricoles 
+### Gestion des certifications agricoles
 •	Créer une certification et l'associer à une récolte conforme.
 •	Modifier les informations d'une certification.
 •	Archiver une certification.
 •	Consulter et rechercher les certifications.
-### Génération des rapports de certification 
+### Génération des rapports de certification
 •	Générer un rapport à partir des informations des certifications.
 •	Consulter les rapports générés.
 •	Exporter les rapports au format PDF.

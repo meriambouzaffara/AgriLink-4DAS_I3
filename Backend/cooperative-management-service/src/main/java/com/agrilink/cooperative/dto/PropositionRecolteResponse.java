@@ -8,6 +8,7 @@ import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 @Data
 @Builder
@@ -16,15 +17,23 @@ import java.time.LocalDateTime;
 public class PropositionRecolteResponse {
 
     private Long id;
+
     private Long annonceId;
+
     private Long agriculteurId;
-    private Long recolteId;
+
+    private UUID recolteId;
+
     private BigDecimal quantiteProposee;
+
     private BigDecimal quantiteAcceptee;
+
     private BigDecimal quantiteRecue;
+
     private LocalDateTime dateProposition;
     private LocalDateTime dateReception;
+
     private StatutProposition statut;
+
     private String commentaire;
 }
-

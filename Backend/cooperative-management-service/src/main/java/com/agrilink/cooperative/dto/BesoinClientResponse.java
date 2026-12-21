@@ -9,6 +9,7 @@ import lombok.NoArgsConstructor;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 @Data
 @Builder
@@ -17,13 +18,20 @@ import java.time.LocalDateTime;
 public class BesoinClientResponse {
 
     private Long id;
+
     private Long clientId;
-    private Long productId;
+
+    private UUID productId;
+
     private BigDecimal quantiteDemandee;
+
     private LocalDate dateSouhaitee;
+
     private String description;
+
     private StatutBesoin statut;
+
     private LocalDateTime dateCreation;
+
     private Long annonceCollecteId;
 }
-

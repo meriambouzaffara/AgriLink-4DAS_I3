@@ -1,0 +1,25 @@
+$kind: http-request
+url: http://localhost:8083/api/ms1/users/register
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \  \"username\": \"agri_gateway_01\",\r
+
+    \  \"email\": \"agri.gateway01@agrilink.tn\",\r
+
+    \  \"password\": \"Password123!\",\r
+
+    \  \"firstName\": \"Yosr\",\r
+
+    \  \"lastName\": \"Ben Ammar\",\r
+
+    \  \"phone\": \"22123456\",\r
+
+    \  \"address\": \"Nabeul\",\r
+
+    \  \"userRole\": \"AGRICULTEUR\"\r
+
+    }"
+order: 1000

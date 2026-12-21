@@ -15,7 +15,7 @@ export interface BesoinClient {
   clientId: number;
   clientNom?: string;
   clientEntreprise?: string;
-  productId: number;
+  productId: number | string;
   productNom?: string;
   quantiteDemandee: number;
   dateSouhaitee: string;
@@ -51,7 +51,7 @@ export interface PropositionRecolte {
   agriculteurId: number;
   agriculteurNom?: string;
   agriculteurFerme?: string;
-  recolteId: number;
+  recolteId: number | string;
   recolteNom?: string;
   quantiteProposee: number;
   quantiteAcceptee?: number;

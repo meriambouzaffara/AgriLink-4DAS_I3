@@ -1,4 +1,3 @@
-
 package com.agrilink.agriculturalmanagementservice.consumer;
 import com.agrilink.agriculturalmanagementservice.config.RabbitMQConfig;
 import org.slf4j.Logger;

@@ -4,6 +4,7 @@ import { RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { CooperativeHeader } from '../cooperative-header/cooperative-header';
 import { CooperativeService } from '../../../services/cooperative.service';
+import { AuthService } from '../../../services/auth.service';
 import { StatutAnnonce } from '../../../models/cooperative.model';
 
 @Component({
@@ -15,6 +16,8 @@ import { StatutAnnonce } from '../../../models/cooperative.model';
 })
 export class CooperativeAnnonces {
   coopService = inject(CooperativeService);
+  authService = inject(AuthService);
+  role = this.authService.currentRole;
   annonces = this.coopService.activeAnnonces;
   besoins = this.coopService.besoins;
 
@@ -59,7 +62,7 @@ export class CooperativeAnnonces {
     const selectedBesoin = this.besoins().find(b => b.id === Number(this.newAnnonce.besoinId));
     this.coopService.createAnnonce({
       besoinId: Number(this.newAnnonce.besoinId),
-      quantiteObjectif: Number(this.newAnnonce.quantiteObjectif),
+      quantiteObjectif: this.newAnnonce.quantiteObjectif,
       dateLimite: this.newAnnonce.dateLimite,
       description: this.newAnnonce.description,
       besoinInfo: selectedBesoin ? {

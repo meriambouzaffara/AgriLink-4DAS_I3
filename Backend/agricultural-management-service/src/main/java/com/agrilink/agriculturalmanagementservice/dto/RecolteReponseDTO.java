@@ -11,6 +11,7 @@ public record RecolteReponseDTO(
         UUID agriculteurId,
         Double quantiteTotale,
         Double quantiteDisponible,
+        Double quantiteRecue,
         LocalDate dateRecolte,
         LocalDate dateDisponibilite,
         String description,

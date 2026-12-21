@@ -6,76 +6,64 @@ import com.agrilink.cooperative.entity.StatutBesoin;
 import com.agrilink.cooperative.service.BesoinClientService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+import java.net.URI;
 import java.util.List;
+import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/besoins")
+@RequestMapping("/api/ms5/besoins")
 @RequiredArgsConstructor
 public class BesoinClientController {
 
     private final BesoinClientService besoinClientService;
 
-    /**
-     * POST /api/besoins
-     * Creer un besoin client.
-     */
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN','CLIENT','RESPONSABLE_COOPERATIVE')")
     public ResponseEntity<BesoinClientResponse> createBesoin(@Valid @RequestBody BesoinClientRequest request) {
-        BesoinClientResponse response = besoinClientService.createBesoin(request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+        BesoinClientResponse created = besoinClientService.createBesoin(request);
+        URI location = ServletUriComponentsBuilder.fromCurrentRequest()
+                .path("/{id}").buildAndExpand(created.getId()).toUri();
+        return ResponseEntity.created(location).body(created);
     }
 
-    /**
-     * GET /api/besoins
-     * Consulter tous les besoins (filtres optionnels par clientId, productId ou statut).
-     */
     @GetMapping
-    public ResponseEntity<List<BesoinClientResponse>> getAllBesoins(
+    public List<BesoinClientResponse> getAllBesoins(
             @RequestParam(required = false) Long clientId,
-            @RequestParam(required = false) Long productId,
+            @RequestParam(required = false) UUID productId,
             @RequestParam(required = false) StatutBesoin statut) {
-        return ResponseEntity.ok(besoinClientService.getAllBesoins(clientId, productId, statut));
+        return besoinClientService.getAllBesoins(clientId, productId, statut);
     }
 
-    /**
-     * GET /api/besoins/{id}
-     * Consulter un besoin par identifiant.
-     */
     @GetMapping("/{id}")
-    public ResponseEntity<BesoinClientResponse> getBesoinById(@PathVariable Long id) {
-        return ResponseEntity.ok(besoinClientService.getBesoinById(id));
+    public BesoinClientResponse getBesoinById(
+            @PathVariable Long id) {
+        return besoinClientService.getBesoinById(id);
     }
 
-    /**
-     * PUT /api/besoins/{id}
-     * Modifier un besoin existant.
-     */
     @PutMapping("/{id}")
-    public ResponseEntity<BesoinClientResponse> updateBesoin(
+    @PreAuthorize("hasAnyRole('ADMIN','CLIENT','RESPONSABLE_COOPERATIVE')")
+    public BesoinClientResponse updateBesoin(
             @PathVariable Long id,
             @Valid @RequestBody BesoinClientRequest request) {
-        return ResponseEntity.ok(besoinClientService.updateBesoin(id, request));
+        return besoinClientService.updateBesoin(id, request);
     }
 
-    /**
-     * PATCH /api/besoins/{id}/annuler
-     * Annuler un besoin client.
-     */
     @PatchMapping("/{id}/annuler")
-    public ResponseEntity<BesoinClientResponse> annulerBesoin(@PathVariable Long id) {
-        return ResponseEntity.ok(besoinClientService.annulerBesoin(id));
+    @PreAuthorize("hasAnyRole('ADMIN','CLIENT','RESPONSABLE_COOPERATIVE')")
+    public BesoinClientResponse annulerBesoin(
+            @PathVariable Long id) {
+        return besoinClientService.annulerBesoin(id);
     }
 
-    /**
-     * DELETE /api/besoins/{id}
-     * Supprimer un besoin client.
-     */
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteBesoin(@PathVariable Long id) {
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Void> deleteBesoin(
+            @PathVariable Long id) {
         besoinClientService.deleteBesoin(id);
         return ResponseEntity.noContent().build();
     }

@@ -3,6 +3,7 @@ package tn.agrilink.backend.qualitycertificationservice.services;
 
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import tn.agrilink.backend.qualitycertificationservice.dto.ControleQualiteDTO;
 import tn.agrilink.backend.qualitycertificationservice.entity.ControleQualite;
 import tn.agrilink.backend.qualitycertificationservice.enums.StatutControle;
@@ -15,6 +16,7 @@ import tn.agrilink.backend.qualitycertificationservice.openfeign.RecolteClient;
 import tn.agrilink.backend.qualitycertificationservice.dto.RecolteRemoteDTO;
 import feign.FeignException;
 import tn.agrilink.backend.qualitycertificationservice.exception.ServiceUnavailableException;
+import tn.agrilink.backend.qualitycertificationservice.services.UserVerificationService;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
@@ -26,6 +28,9 @@ public class ControleQualiteService implements IControleQualiteService {
     private final ControleQualiteRepository repo;
     private final ControleQualiteMapper mapper;
     private final RecolteClient recolteClient;
+    private final UserVerificationService userVerificationService;
+    private final SuiviRecolteQualiteService suiviService;
+    private final ResponsableDisplayService responsableDisplayService;
 
     // Vérifier les informations obligatoires
     private void validerDonnees(ControleQualiteDTO dto) {
@@ -46,13 +51,11 @@ public class ControleQualiteService implements IControleQualiteService {
             throw new BusinessException("L'identifiant de la récolte est obligatoire.");
         }
 
-        if (dto.getIdResponsable() == null || dto.getIdResponsable() <= 0) {
-            throw new BusinessException("L'identifiant du responsable est invalide.");
-        }
     }
 
     // Ajouter un contrôle
     @Override
+    @Transactional
     public ControleQualiteDTO add(ControleQualiteDTO dto) {
 
         // 1. Vérifier les données reçues
@@ -106,6 +109,8 @@ public class ControleQualiteService implements IControleQualiteService {
 
         // 5. Convertir le DTO en entité
         ControleQualite controle = mapper.toEntity(dto);
+        // L'identité vérifiée auprès de MS1 est la seule source de l'auteur.
+        controle.setIdResponsable(userVerificationService.getVerifiedResponsableId());
 
         // 6. Génération automatique de l'identifiant
         controle.setIdControle(null);
@@ -115,12 +120,14 @@ public class ControleQualiteService implements IControleQualiteService {
 
         // 8. Enregistrer le contrôle dans MS6
         ControleQualite saved = repo.save(controle);
+        suiviService.recalculerStatut(saved.getRecolteId());
 
         return mapper.toDTO(saved);
     }
 
     // Modifier un contrôle
     @Override
+    @Transactional
     public ControleQualiteDTO update(Long id, ControleQualiteDTO dto) {
 
         ControleQualite existing = repo.findById(id)
@@ -153,19 +160,13 @@ public class ControleQualiteService implements IControleQualiteService {
             );
         }
 
-        // Le responsable initial est conservé pour la traçabilité
-        if (!existing.getIdResponsable().equals(dto.getIdResponsable())) {
-            throw new BusinessException(
-                    "Le responsable initial du contrôle ne peut pas être modifié."
-            );
-        }
-
         existing.setDateControle(dto.getDateControle());
         existing.setTypeControle(dto.getTypeControle());
         existing.setDecision(dto.getDecision());
         existing.setObservations(dto.getObservations());
 
         ControleQualite saved = repo.save(existing);
+        suiviService.recalculerStatut(saved.getRecolteId());
 
         return mapper.toDTO(saved);
     }
@@ -179,21 +180,23 @@ public class ControleQualiteService implements IControleQualiteService {
                         "Contrôle qualité introuvable avec ID : " + id
                 ));
 
-        return mapper.toDTO(controle);
+        return responsableDisplayService.enrichir(mapper.toDTO(controle));
     }
 
     // Consulter tous les contrôles
     @Override
     public List<ControleQualiteDTO> retrieveAll() {
 
-        return repo.findAll()
+        List<ControleQualiteDTO> controles = repo.findAll()
                 .stream()
                 .map(mapper::toDTO)
                 .toList();
+        return responsableDisplayService.enrichir(controles);
     }
 
     // Annuler un contrôle
     @Override
+    @Transactional
     public void cancel(Long id) {
 
         ControleQualite controle = repo.findById(id)
@@ -203,6 +206,7 @@ public class ControleQualiteService implements IControleQualiteService {
 
         // Une annulation répétée ne modifie pas les données
         if (controle.getStatut() == StatutControle.ANNULE) {
+            suiviService.recalculerStatut(controle.getRecolteId());
             return;
         }
 
@@ -216,10 +220,12 @@ public class ControleQualiteService implements IControleQualiteService {
         controle.setStatut(StatutControle.ANNULE);
 
         repo.save(controle);
+        suiviService.recalculerStatut(controle.getRecolteId());
     }
 
     // Changer le statut d'un contrôle
     @Override
+    @Transactional
     public ControleQualiteDTO changerStatut(
             Long id,
             StatutControle statut) {
@@ -268,7 +274,9 @@ public class ControleQualiteService implements IControleQualiteService {
 
         controle.setStatut(StatutControle.TERMINE);
 
-        return mapper.toDTO(repo.save(controle));
+        ControleQualite saved = repo.save(controle);
+        suiviService.recalculerStatut(saved.getRecolteId());
+        return mapper.toDTO(saved);
     }
 
     // Consulter l'historique d'une récolte
@@ -289,5 +297,28 @@ public class ControleQualiteService implements IControleQualiteService {
                         Comparator.nullsLast(Comparator.reverseOrder())
                 ))
                 .toList();
+    }
+
+    /** Consulte MS2 sans inventer de résultat quand le service distant échoue. */
+    @Override
+    public RecolteRemoteDTO consulterRecolteMS2(UUID recolteId) {
+        if (recolteId == null) {
+            throw new BusinessException("L'identifiant de la récolte est obligatoire.");
+        }
+        try {
+            RecolteRemoteDTO recolte = recolteClient.getRecolteById(recolteId);
+            if (recolte == null || recolte.getId() == null) {
+                throw new ResourceNotFoundException("Récolte introuvable dans MS2 avec ID : " + recolteId);
+            }
+            return recolte;
+        } catch (FeignException ex) {
+            if (ex.status() == 404) {
+                throw new ResourceNotFoundException("Récolte introuvable dans MS2 avec ID : " + recolteId);
+            }
+            if (ex.status() >= 500 || ex.status() == -1) {
+                throw new ServiceUnavailableException("Le service MS2 est indisponible. Réessayez plus tard.");
+            }
+            throw new BusinessException("La consultation de la récolte dans MS2 a échoué.");
+        }
     }
 }

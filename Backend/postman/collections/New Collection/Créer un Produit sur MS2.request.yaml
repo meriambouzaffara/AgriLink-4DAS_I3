@@ -1,0 +1,21 @@
+$kind: http-request
+url: http://localhost:9000/api/ms2/products
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: "{\r
+
+    \  \"designation\": \"Fraises de Nabeul\",\r
+
+    \  \"description\": \"Fraises bio recoltees le matin\",\r
+
+    \  \"categorie\": \"FRUIT\"\r
+
+    }"
+auth:
+  type: bearer
+  credentials:
+    token: eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICJlOWR1YmJfMTNJLWZfaUE3MHJVbmlISDlOQklJZ0x5Zmd3SmNzUnB0RzJjIn0.eyJleHAiOjE3OTY4MzkzOTgsImlhdCI6MTc5NjgzOTA5OCwianRpIjoib25ydHJvOmE1Y2JmNDQxLTRlY2YtMDg5Ni0yZmQ5LTJmMjBhZjI3ZjUwZiIsImlzcyI6Imh0dHA6Ly9sb2NhbGhvc3Q6ODA4MS9yZWFsbXMvYWdyaWxpbmsiLCJhdWQiOiJhY2NvdW50Iiwic3ViIjoiNWQ3ZWIwMjctYmJkZi00YTBiLWE4MmEtMjY3OTRlNGU1ZDYxIiwidHlwIjoiQmVhcmVyIiwiYXpwIjoiYWdyaWxpbmstZnJvbnRlbmQiLCJzaWQiOiJqazFpMEljYnROLUN1cFlvMmpKWFozdloiLCJhY3IiOiIxIiwicmVhbG1fYWNjZXNzIjp7InJvbGVzIjpbIm9mZmxpbmVfYWNjZXNzIiwidW1hX2F1dGhvcml6YXRpb24iLCJBR1JJQ1VMVEVVUiIsImRlZmF1bHQtcm9sZXMtYWdyaWxpbmsiXX0sInJlc291cmNlX2FjY2VzcyI6eyJhY2NvdW50Ijp7InJvbGVzIjpbIm1hbmFnZS1hY2NvdW50IiwibWFuYWdlLWFjY291bnQtbGlua3MiLCJ2aWV3LXByb2ZpbGUiXX19LCJzY29wZSI6InByb2ZpbGUgZW1haWwiLCJlbWFpbF92ZXJpZmllZCI6ZmFsc2UsIm5hbWUiOiJZb3NyIEJlbiBBbW1hciIsInByZWZlcnJlZF91c2VybmFtZSI6ImFncmlfZ2F0ZXdheV8wMSIsImdpdmVuX25hbWUiOiJZb3NyIiwiZmFtaWx5X25hbWUiOiJCZW4gQW1tYXIiLCJlbWFpbCI6ImFncmkuZ2F0ZXdheTAxQGFncmlsaW5rLnRuIn0.E-9e5KWShsmo_SXJ-MxKrXFwuX9Ob8R6upO9ADR6_86hOq5Hh2SLEI_pNVYgGYL6QXWZNbhQAlAwNm4BMn3BKvLS5gvcaZhWs6NVuYXFkqC0lqOI9cxVBIaWymWPLn4eehk3H4pJEcUhgP0Oq_YS0h14Pc21xcHr5PkKFqhvlAVyhCJM16RlBz2FG8kRUbGEsNqUNHI_GJvnilafD7ZtaNLY9UzylkI7CILSYd-iDGY0XTJE5H0TW4cBIWTF71JlxHEDWfibrNYS1zUN3vywkaaYpfqXBvTeniC7gu76L6XYWiClHJ8oW7vhqzfbkxt34SSBcCfMNECGrIIaspRKWg
+order: 5000

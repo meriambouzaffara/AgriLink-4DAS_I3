@@ -35,6 +35,9 @@ public class Recolte {
     @Column(name = "quantite_disponible", nullable = false)
     private Double quantiteDisponible;
 
+    @Column(name = "quantite_recue", nullable = false)
+    private Double quantiteRecue = 0.0;
+
     @Column(name = "date_recolte", nullable = false)
     private LocalDate dateRecolte;
 
@@ -53,6 +56,9 @@ public class Recolte {
 
         if (this.quantiteDisponible == null) {
             this.quantiteDisponible = this.quantiteTotale;
+        }
+        if (this.quantiteRecue == null) {
+            this.quantiteRecue = 0.0;
         }
 
         if (this.statut == null) {

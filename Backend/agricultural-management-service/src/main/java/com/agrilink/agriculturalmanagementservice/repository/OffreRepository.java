@@ -39,4 +39,8 @@ public interface OffreRepository extends JpaRepository<Offre, UUID>, JpaSpecific
 
     @EntityGraph(attributePaths = {"produit"})
     List<Offre> findByStatut(StatutOffre statut);
+
+    List<Offre> findByAgriculteurIdAndStatut(UUID agriculteurId, StatutOffre statut);
+
+    List<Offre> findByAgriculteurIdAndStatutAndSuspendueAutomatiquementTrue(UUID agriculteurId, StatutOffre statut);
 }

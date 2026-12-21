@@ -1,0 +1,117 @@
+@import '../login/login.css';
+
+.auth-center-card--wide {
+  max-width: 680px;
+}
+
+.role-selector-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.role-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  padding: 12px;
+  border-radius: 14px;
+  border: 2px solid #e1ebe2;
+  background: #f8fbf8;
+  cursor: pointer;
+  transition: all 0.22s ease;
+  position: relative;
+  font-family: var(--font-primary);
+}
+
+.role-card:hover {
+  border-color: var(--color-primary-light);
+  background: #ffffff;
+  transform: translateY(-2px);
+}
+
+.role-card.selected {
+  border-color: var(--color-primary);
+  background: #eef7ee;
+  box-shadow: 0 6px 16px rgba(26, 92, 56, 0.1);
+}
+
+.role-card__icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: #ffffff;
+  color: var(--color-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+.role-card.selected .role-card__icon {
+  background: var(--color-primary);
+  color: #ffffff;
+}
+
+.role-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.role-card__body strong {
+  font-size: 14px;
+  color: #1a1a1a;
+}
+
+.role-card__body span {
+  font-size: 11.5px;
+  color: var(--color-gray);
+  line-height: 1.3;
+}
+
+.role-check {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  color: var(--color-primary);
+  font-size: 14px;
+}
+
+.register-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.register-form input {
+  width: 100%;
+  padding: 11px 14px;
+  border: 1.5px solid #d9e5db;
+  border-radius: 12px;
+  font-size: 14px;
+  font-family: var(--font-primary);
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.register-form input:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(26, 92, 56, 0.08);
+}
+
+@media (max-width: 720px) {
+  .role-selector-grid,
+  .form-row {
+    grid-template-columns: 1fr;
+  }
+}

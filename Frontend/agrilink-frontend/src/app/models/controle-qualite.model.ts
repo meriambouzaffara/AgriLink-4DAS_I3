@@ -22,7 +22,9 @@ export interface ControleQualiteDTO {
   observations: string | null;
   statut: StatutControle;
   recolteId: string;
-  idResponsable: number;
+  idResponsable?: number;
+  responsableFirstName?: string | null;
+  responsableLastName?: string | null;
 }
 
 export type ControleQualite = ControleQualiteDTO;
@@ -33,7 +35,7 @@ export interface CreateControleQualiteDTO {
   decision?: DecisionQualite | null;
   observations?: string | null;
   recolteId: string;
-  idResponsable: number;
+  idResponsable?: number;
 }
 
 export interface UpdateControleQualiteDTO {
@@ -42,7 +44,7 @@ export interface UpdateControleQualiteDTO {
   decision: DecisionQualite | null;
   observations: string | null;
   recolteId: string;
-  idResponsable: number;
+  idResponsable?: number;
 }
 
 export interface ChangerStatutControleDTO {

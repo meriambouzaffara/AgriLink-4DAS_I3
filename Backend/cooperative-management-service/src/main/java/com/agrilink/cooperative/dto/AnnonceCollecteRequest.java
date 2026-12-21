@@ -3,6 +3,7 @@ package com.agrilink.cooperative.dto;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.FutureOrPresent;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -20,7 +21,6 @@ public class AnnonceCollecteRequest {
     @NotNull(message = "L'identifiant du besoin client est obligatoire")
     private Long besoinId;
 
-    @NotNull(message = "L'identifiant du responsable de cooperative est obligatoire")
     private Long responsableId;
 
     @NotNull(message = "La quantite objectif est obligatoire")
@@ -31,5 +31,6 @@ public class AnnonceCollecteRequest {
     @FutureOrPresent(message = "La date limite ne peut pas etre passee")
     private LocalDate dateLimite;
 
+    @Size(max = 1000, message = "La description ne doit pas depasser 1000 caracteres")
     private String description;
 }

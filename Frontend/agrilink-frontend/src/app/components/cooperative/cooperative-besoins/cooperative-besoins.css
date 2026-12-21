@@ -408,3 +408,5 @@
 .status-en_collecte { background: #eff6ff; color: #2563eb; }
 .status-satisfait { background: #eef7ee; color: #16a34a; }
 .status-annule { background: #fee2e2; color: #dc2626; }
+
+.no-products-msg { color: #888; font-style: italic; padding: 8px 0; }

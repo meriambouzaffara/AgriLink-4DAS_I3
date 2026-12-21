@@ -1,56 +1,43 @@
 import { Injectable, signal, computed, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { 
-  BesoinClient, 
-  AnnonceCollecte, 
-  PropositionRecolte, 
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import {
+  BesoinClient,
+  AnnonceCollecte,
+  PropositionRecolte,
   CooperativeProfile,
   StatutBesoin,
   StatutAnnonce,
   StatutProposition
 } from '../models/cooperative.model';
-import { catchError, of, tap } from 'rxjs';
+import { MS1_API_CONFIG } from '../config/ms1-api.config';
+import { AuthService } from './auth.service';
+import { EMPTY, catchError, forkJoin, tap } from 'rxjs';
 
 @Injectable({
   providedIn: 'root'
 })
 export class CooperativeService {
   private http = inject(HttpClient);
-  private readonly baseUrl = 'http://localhost:8085/api';
+  private authService = inject(AuthService);
+  private readonly baseUrl = `${MS1_API_CONFIG.gatewayBaseUrl}/api/ms5`;
+  readonly apiError = signal<string | null>(null);
 
-  // Liste de toutes les coopératives disponibles sur le réseau
   allCooperatives = signal<CooperativeProfile[]>([
     {
-      id: 501,
-      nom: 'Coopérative Centrale du Cap Bon',
-      region: 'Nabeul & Cap Bon',
-      responsable: 'Si Mahmoud Ben Salem',
-      telephone: '+216 72 250 800',
-      depotAdresse: 'Dépôt Fédéral Route de Grombalia Km 4, Nabeul',
+      id: 1,
+      nom: 'Coopérative AgriLink',
+      region: 'Tunisie',
+      responsable: 'Responsable Coopérative',
+      telephone: '+216 00 000 000',
+      depotAdresse: 'Dépôt Principal',
       capaciteStockageKg: 500000
-    },
-    {
-      id: 502,
-      nom: 'Coopérative Agricole de la Mejerda',
-      region: 'Béja & Vallée de la Mejerda',
-      responsable: 'Ing. Belgacem Trabelsi',
-      telephone: '+216 78 450 120',
-      depotAdresse: 'Silos & Dépôt Régional de Béja Nord',
-      capaciteStockageKg: 850000
-    },
-    {
-      id: 503,
-      nom: 'Union Oléicole de Zaghouan',
-      region: 'Zaghouan & Sahel Nord',
-      responsable: 'Mme Salma Khemiri',
-      telephone: '+216 72 410 330',
-      depotAdresse: 'Centre de Collecte & Cuverie Fédérale de Zaghouan',
-      capaciteStockageKg: 350000
     }
   ]);
 
-  // Coopérative actuellement active
-  currentCoopId = signal<number>(501);
+  currentCoopId = signal<number>(1);
+
+  // Cache des noms users : Map<internalId, fullName>
+  private usersCache = new Map<number, string>();
 
   cooperativeProfile = computed(() => {
     return this.allCooperatives().find(c => c.id === this.currentCoopId()) || this.allCooperatives()[0];
@@ -60,356 +47,30 @@ export class CooperativeService {
     this.currentCoopId.set(Number(id));
   }
 
-  // Signal des besoins clients
-  besoins = signal<BesoinClient[]>([
-    {
-      id: 1,
-      clientId: 101,
-      clientNom: 'Société Carthage Agro-Distribution',
-      clientEntreprise: 'Grossiste Agroalimentaire Tunis',
-      productId: 202,
-      productNom: 'Pommes de Terre Spunta (Calibre 1)',
-      quantiteDemandee: 15000,
-      dateSouhaitee: '2026-12-31',
-      description: 'Besoin urgent de 15 tonnes pour approvisionnement réseau de distribution centrale.',
-      statut: 'EN_COLLECTE',
-      dateCreation: '2026-11-20'
-    },
-    {
-      id: 2,
-      clientId: 102,
-      clientNom: 'Restaurant Le Belvédère & Traiteur',
-      clientEntreprise: 'Groupe Hôtelier Tunis',
-      productId: 205,
-      productNom: 'Oranges Maltaises de Tunisie Extra',
-      quantiteDemandee: 3500,
-      dateSouhaitee: '2026-12-15',
-      description: 'Agrumes de table de première fraîcheur certifiés terroir pour réceptions festives.',
-      statut: 'SOUMIS',
-      dateCreation: '2026-11-23'
-    },
-    {
-      id: 3,
-      clientId: 103,
-      clientNom: 'Conserverie Moderne du Nord',
-      clientEntreprise: 'Industrie Agro Mateur',
-      productId: 210,
-      productNom: 'Tomates Rondes Plein Champ',
-      quantiteDemandee: 25000,
-      dateSouhaitee: '2026-12-25',
-      description: 'Volume pour transformation en concentré pur terroirs.',
-      statut: 'SATISFAIT',
-      dateCreation: '2026-11-10'
-    }
-  ]);
+  getUserName(id: number): string {
+    return this.usersCache.get(id) ?? `Client #${id}`;
+  }
 
-  // Signal des annonces de collecte
-  annonces = signal<AnnonceCollecte[]>([
-    // === Coopérative Centrale du Cap Bon (501) ===
-    {
-      id: 1,
-      besoinId: 1,
-      besoinInfo: {
-        produitNom: 'Pommes de Terre Spunta (Calibre 1)',
-        clientNom: 'Société Carthage Agro-Distribution',
-        quantiteInitiale: 15000
-      },
-      responsableId: 501,
-      responsableNom: 'Si Mahmoud Ben Salem',
-      cooperativeNom: 'Coopérative Centrale du Cap Bon',
-      quantiteObjectif: 15000,
-      quantiteAcceptee: 10500,
-      datePublication: '2026-11-21',
-      dateLimite: '2026-12-20',
-      description: 'Campagne de collecte groupée pour approvisionner le marché central. Prix d\'achat coopératif garanti au dépôt.',
-      statut: 'OUVERTE',
-      propositionsCount: 3
-    },
-    {
-      id: 2,
-      besoinId: 3,
-      besoinInfo: {
-        produitNom: 'Tomates Rondes Plein Champ',
-        clientNom: 'Conserverie Moderne du Nord',
-        quantiteInitiale: 25000
-      },
-      responsableId: 501,
-      responsableNom: 'Si Mahmoud Ben Salem',
-      cooperativeNom: 'Coopérative Centrale du Cap Bon',
-      quantiteObjectif: 25000,
-      quantiteAcceptee: 25000,
-      datePublication: '2026-11-12',
-      dateLimite: '2026-11-24',
-      description: 'Collecte industrielle terminée. Toutes les réceptions ont été effectuées avec succès.',
-      statut: 'OBJECTIF_ATTEINT',
-      propositionsCount: 2
-    },
+  besoins = signal<BesoinClient[]>([]);
+  annonces = signal<AnnonceCollecte[]>([]);
+  propositions = signal<PropositionRecolte[]>([]);
+  produits = signal<{ id: string; designation: string; categorie: string }[]>([]);
+  recoltes = signal<{ id: string; description: string; quantiteDisponible: number; dateDisponibilite: string }[]>([]);
 
-    // === Coopérative Agricole de la Mejerda (502) ===
-    {
-      id: 3,
-      besoinId: 4,
-      besoinInfo: {
-        produitNom: 'Blé Dur Supérieur de la Mejerda (Variété Khiar)',
-        clientNom: 'Minoterie Centrale du Nord',
-        quantiteInitiale: 45000
-      },
-      responsableId: 502,
-      responsableNom: 'Ing. Belgacem Trabelsi',
-      cooperativeNom: 'Coopérative Agricole de la Mejerda',
-      quantiteObjectif: 45000,
-      quantiteAcceptee: 32000,
-      datePublication: '2026-11-18',
-      dateLimite: '2026-12-25',
-      description: 'Collecte stratégique de blé dur de semence certifiée pour les silos fédéraux de Béja.',
-      statut: 'OUVERTE',
-      propositionsCount: 3
-    },
-    {
-      id: 4,
-      besoinId: 5,
-      besoinInfo: {
-        produitNom: 'Féveroles & Légumineuses Sèches',
-        clientNom: 'Groupe Agro-Alimentaire Medjerda',
-        quantiteInitiale: 18000
-      },
-      responsableId: 502,
-      responsableNom: 'Ing. Belgacem Trabelsi',
-      cooperativeNom: 'Coopérative Agricole de la Mejerda',
-      quantiteObjectif: 18000,
-      quantiteAcceptee: 18000,
-      datePublication: '2026-11-10',
-      dateLimite: '2026-11-23',
-      description: 'Collecte de légumineuses de saison complétée à 100%.',
-      statut: 'OBJECTIF_ATTEINT',
-      propositionsCount: 2
-    },
+  activeAnnonces = computed(() => this.annonces());
+  activePropositions = computed(() => this.propositions());
 
-    // === Union Oléicole de Zaghouan (503) ===
-    {
-      id: 5,
-      besoinId: 6,
-      besoinInfo: {
-        produitNom: 'Olives Chétoui pour Huile Extra Vierge AOP',
-        clientNom: 'Société d\'Export Huiles Précieuses',
-        quantiteInitiale: 28000
-      },
-      responsableId: 503,
-      responsableNom: 'Mme Salma Khemiri',
-      cooperativeNom: 'Union Oléicole de Zaghouan',
-      quantiteObjectif: 28000,
-      quantiteAcceptee: 16000,
-      datePublication: '2026-11-20',
-      dateLimite: '2026-12-31',
-      description: 'Campagne oléicole de première pression à froid. Cueillette manuelle requise.',
-      statut: 'OUVERTE',
-      propositionsCount: 3
-    },
-    {
-      id: 6,
-      besoinId: 7,
-      besoinInfo: {
-        produitNom: 'Amandes Décortiquées Terroir Zriba',
-        clientNom: 'Pâtisserie Traditionnelle Fine Tunis',
-        quantiteInitiale: 8000
-      },
-      responsableId: 503,
-      responsableNom: 'Mme Salma Khemiri',
-      cooperativeNom: 'Union Oléicole de Zaghouan',
-      quantiteObjectif: 8000,
-      quantiteAcceptee: 4500,
-      datePublication: '2026-11-15',
-      dateLimite: '2026-12-15',
-      description: 'Collecte d\'amandes douces locales séchées au soleil.',
-      statut: 'OUVERTE',
-      propositionsCount: 1
-    }
-  ]);
-
-  // Signal des propositions de récolte
-  propositions = signal<PropositionRecolte[]>([
-    // Propositions pour Coop 501 (Cap Bon - Annonces 1 & 2)
-    {
-      id: 1,
-      annonceId: 1,
-      annonceTitre: 'Collecte Pommes de Terre Spunta (15 000 Kg)',
-      agriculteurId: 10,
-      agriculteurNom: 'Haj Moncef Jouini',
-      agriculteurFerme: 'Ferme Les Orangers Royaux',
-      recolteId: 301,
-      recolteNom: 'Parcelle Nord - Spunta Récolte Novembre',
-      quantiteProposee: 6000,
-      quantiteAcceptee: 6000,
-      quantiteRecue: 6000,
-      dateProposition: '2026-11-22T10:30:00',
-      dateReception: '2026-11-24T14:15:00',
-      statut: 'RECUE',
-      commentaire: 'Qualité excellente vérifiée au pont-bascule du dépôt.'
-    },
-    {
-      id: 2,
-      annonceId: 1,
-      annonceTitre: 'Collecte Pommes de Terre Spunta (15 000 Kg)',
-      agriculteurId: 1,
-      agriculteurNom: 'Mabrouk El Falah',
-      agriculteurFerme: 'Domaine Vert du Cap Bon',
-      recolteId: 302,
-      recolteNom: 'Parcelle Vallée - Pommes de Terre Saison',
-      quantiteProposee: 4500,
-      quantiteAcceptee: 4500,
-      quantiteRecue: 4500,
-      dateProposition: '2026-11-23T09:00:00',
-      dateReception: '2026-11-25T11:00:00',
-      statut: 'RECUE',
-      commentaire: 'Livraison complète reçue et déchargée.'
-    },
-    {
-      id: 3,
-      annonceId: 1,
-      annonceTitre: 'Collecte Pommes de Terre Spunta (15 000 Kg)',
-      agriculteurId: 12,
-      agriculteurNom: 'Tahar Ben Amor',
-      agriculteurFerme: 'Ferme Maraîchère Soliman',
-      recolteId: 303,
-      recolteNom: 'Lot Spunta Soliman',
-      quantiteProposee: 4500,
-      quantiteAcceptee: 0,
-      quantiteRecue: 0,
-      dateProposition: '2026-11-25T16:45:00',
-      statut: 'EN_ATTENTE',
-      commentaire: 'Récolte fraîche prête pour chargement dépôt.'
-    },
-
-    // Propositions pour Coop 502 (Mejerda - Annonces 3 & 4)
-    {
-      id: 4,
-      annonceId: 3,
-      annonceTitre: 'Collecte Blé Dur Supérieur de la Mejerda (45 000 Kg)',
-      agriculteurId: 21,
-      agriculteurNom: 'Si Amor Riahi',
-      agriculteurFerme: 'Exploitation Céréalière Oued Zarga',
-      recolteId: 401,
-      recolteNom: 'Grandes Parcelles Blé Dur Khiar',
-      quantiteProposee: 20000,
-      quantiteAcceptee: 20000,
-      quantiteRecue: 20000,
-      dateProposition: '2026-11-20T08:00:00',
-      dateReception: '2026-11-23T15:30:00',
-      statut: 'RECUE',
-      commentaire: 'Taux d\'humidité 11.5% conforme aux exigences des silos.'
-    },
-    {
-      id: 5,
-      annonceId: 3,
-      annonceTitre: 'Collecte Blé Dur Supérieur de la Mejerda (45 000 Kg)',
-      agriculteurId: 22,
-      agriculteurNom: 'Habib Cherif',
-      agriculteurFerme: 'Domaine Agricole Testour',
-      recolteId: 402,
-      recolteNom: 'Parcelle Testour Ouest',
-      quantiteProposee: 12000,
-      quantiteAcceptee: 12000,
-      quantiteRecue: 0,
-      dateProposition: '2026-11-21T11:00:00',
-      statut: 'ACCEPTEE',
-      commentaire: 'En attente de rotation des camions pour acheminement.'
-    },
-    {
-      id: 6,
-      annonceId: 3,
-      annonceTitre: 'Collecte Blé Dur Supérieur de la Mejerda (45 000 Kg)',
-      agriculteurId: 23,
-      agriculteurNom: 'Mouldi Dhaouadi',
-      agriculteurFerme: 'Ferme de Teboursouk',
-      recolteId: 403,
-      recolteNom: 'Hauts Plateaux Teboursouk',
-      quantiteProposee: 15000,
-      quantiteAcceptee: 0,
-      quantiteRecue: 0,
-      dateProposition: '2026-11-25T14:20:00',
-      statut: 'EN_ATTENTE',
-      commentaire: 'Grains denses de qualité semence.'
-    },
-
-    // Propositions pour Coop 503 (Zaghouan - Annonces 5 & 6)
-    {
-      id: 7,
-      annonceId: 5,
-      annonceTitre: 'Collecte Olives Chétoui (28 000 Kg)',
-      agriculteurId: 15,
-      agriculteurNom: 'Mondher Zannad',
-      agriculteurFerme: 'Huilerie Artisanale Zannad',
-      recolteId: 501,
-      recolteNom: 'Oliveraies Zaghouan Nord',
-      quantiteProposee: 10000,
-      quantiteAcceptee: 10000,
-      quantiteRecue: 10000,
-      dateProposition: '2026-11-22T07:30:00',
-      dateReception: '2026-11-24T18:00:00',
-      statut: 'RECUE',
-      commentaire: 'Olives cueillies à maturité optimale.'
-    },
-    {
-      id: 8,
-      annonceId: 5,
-      annonceTitre: 'Collecte Olives Chétoui (28 000 Kg)',
-      agriculteurId: 16,
-      agriculteurNom: 'Bechir Ben Amor',
-      agriculteurFerme: 'Vergers du Jbel Zaghouan',
-      recolteId: 502,
-      recolteNom: 'Coteaux Zaghouan',
-      quantiteProposee: 6000,
-      quantiteAcceptee: 6000,
-      quantiteRecue: 0,
-      dateProposition: '2026-11-23T10:15:00',
-      statut: 'ACCEPTEE',
-      commentaire: 'Livraison prévue demain matin.'
-    },
-    {
-      id: 9,
-      annonceId: 5,
-      annonceTitre: 'Collecte Olives Chétoui (28 000 Kg)',
-      agriculteurId: 17,
-      agriculteurNom: 'Kamel Souissi',
-      agriculteurFerme: 'Domaine Sidi Medien',
-      recolteId: 503,
-      recolteNom: 'Parcelle Sidi Medien',
-      quantiteProposee: 7000,
-      quantiteAcceptee: 0,
-      quantiteRecue: 0,
-      dateProposition: '2026-11-25T17:00:00',
-      statut: 'EN_ATTENTE',
-      commentaire: 'Olives saines prêtes pour pressage immédiat.'
-    }
-  ]);
-
-  // Annonces filtrées pour la coopérative active
-  activeAnnonces = computed(() => {
-    return this.annonces().filter(a => a.responsableId === this.currentCoopId());
-  });
-
-  // Propositions filtrées pour les annonces de la coopérative active
-  activePropositions = computed(() => {
-    const myAnnonceIds = new Set(this.activeAnnonces().map(a => a.id));
-    return this.propositions().filter(p => myAnnonceIds.has(p.annonceId));
-  });
-
-  // KPIs calculés dynamiquement pour la coopérative active
   kpiStats = computed(() => {
-    const coopAnnonces = this.activeAnnonces();
-    const coopProps = this.activePropositions();
+    const allAnnonces = this.annonces();
+    const allProps = this.propositions();
     const allBesoins = this.besoins();
 
-    const annoncesOuvertes = coopAnnonces.filter(a => a.statut === 'OUVERTE').length;
-    const totalObjectifKg = coopAnnonces.reduce((sum, a) => sum + Number(a.quantiteObjectif), 0);
-    const totalCollecteKg = coopAnnonces.reduce((sum, a) => sum + Number(a.quantiteAcceptee), 0);
+    const annoncesOuvertes = allAnnonces.filter(a => a.statut === 'OUVERTE').length;
+    const totalObjectifKg = allAnnonces.reduce((sum, a) => sum + Number(a.quantiteObjectif), 0);
+    const totalCollecteKg = allAnnonces.reduce((sum, a) => sum + Number(a.quantiteAcceptee), 0);
     const tauxCouverture = totalObjectifKg > 0 ? Math.round((totalCollecteKg / totalObjectifKg) * 100) : 0;
-    
-    // Besoins liés aux annonces de cette coopérative
-    const myBesoinIds = new Set(coopAnnonces.map(a => a.besoinId));
-    const coopBesoins = allBesoins.filter(b => myBesoinIds.has(b.id));
-    const besoinsSatisfaits = coopBesoins.filter(b => b.statut === 'SATISFAIT').length;
-    const propositionsEnAttente = coopProps.filter(p => p.statut === 'EN_ATTENTE').length;
+    const besoinsSatisfaits = allBesoins.filter(b => b.statut === 'SATISFAIT').length;
+    const propositionsEnAttente = allProps.filter(p => p.statut === 'EN_ATTENTE').length;
 
     return {
       annoncesOuvertes,
@@ -417,7 +78,7 @@ export class CooperativeService {
       totalCollecteKg,
       tauxCouverture,
       besoinsSatisfaits,
-      totalBesoins: coopBesoins.length > 0 ? coopBesoins.length : allBesoins.length,
+      totalBesoins: allBesoins.length,
       propositionsEnAttente
     };
   });
@@ -426,304 +87,339 @@ export class CooperativeService {
     this.refreshFromBackend();
   }
 
-  /**
-   * Tente de récupérer les données réelles du backend Spring Boot MS5
-   */
   refreshFromBackend(): void {
-    this.http.get<any[]>(`${this.baseUrl}/besoins`).pipe(
-      catchError(() => of(null)),
-      tap(backendBesoins => {
-        if (backendBesoins && Array.isArray(backendBesoins) && backendBesoins.length > 0) {
-          this.besoins.set(backendBesoins.map(b => ({
-            id: b.id,
-            clientId: b.clientId,
-            clientNom: `Client Réf. ${b.clientId}`,
-            productId: b.productId,
-            productNom: `Produit Réf. ${b.productId}`,
-            quantiteDemandee: b.quantiteDemandee,
-            dateSouhaitee: b.dateSouhaitee,
-            description: b.description,
-            statut: b.statut,
-            dateCreation: b.dateCreation
-          })));
-        }
-      })
-    ).subscribe();
+    this.apiError.set(null);
+    const role = this.authService.currentRole();
+    if (!role) {
+      this.apiError.set('Connectez-vous pour acceder aux donnees cooperatives.');
+      return;
+    }
 
-    this.http.get<any[]>(`${this.baseUrl}/annonces-collecte`).pipe(
-      catchError(() => of(null)),
-      tap(backendAnnonces => {
-        if (backendAnnonces && Array.isArray(backendAnnonces) && backendAnnonces.length > 0) {
-          this.annonces.set(backendAnnonces.map(a => ({
-            id: a.id,
-            besoinId: a.besoinId,
-            responsableId: a.responsableId,
-            quantiteObjectif: a.quantiteObjectif,
-            quantiteAcceptee: a.quantiteAcceptee || 0,
-            datePublication: a.datePublication,
-            dateLimite: a.dateLimite,
-            description: a.description,
-            statut: a.statut,
-            propositionsCount: a.propositions ? a.propositions.length : 0
-          })));
+    // Charger user + produits en parallèle, puis données MS5
+    const userMe$ = this.http.get<any>(`/api/ms1/users/me`).pipe(
+      catchError(() => [null])
+    );
+    const produits$ = this.http.get<any[]>('/api/ms2/products').pipe(
+      catchError(() => [[]])
+    );
+
+    forkJoin({ user: userMe$, produits: produits$ }).subscribe(({ user, produits }) => {
+      // Mettre le user en cache
+      if (user?.id) {
+        const name = `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim() || `User #${user.id}`;
+        this.usersCache.set(user.id, name);
+      }
+      // Mettre les produits en cache
+      this.produits.set((produits as any[] ?? []).map((p: any) => ({
+        id: p.id, designation: p.designation, categorie: p.categorie
+      })));
+
+      // Besoins : uniquement CLIENT et RESPONSABLE (pas AGRICULTEUR — interdit par MS5)
+      if (['CLIENT', 'RESPONSABLE_COOPERATIVE', 'ADMIN'].includes(role)) {
+        this.loadBesoins();
+      }
+      // Annonces chargées après les besoins
+      setTimeout(() => {
+        if (['CLIENT', 'AGRICULTEUR', 'RESPONSABLE_COOPERATIVE', 'ADMIN'].includes(role)) {
+          this.loadAnnonces();
         }
-      })
+      }, 300);
+      if (['AGRICULTEUR', 'RESPONSABLE_COOPERATIVE', 'ADMIN'].includes(role)) {
+        setTimeout(() => this.loadPropositions(), 500);
+      }
+    });
+  }
+
+  private loadBesoins(): void {
+    this.http.get<any[]>(`${this.baseUrl}/besoins`).pipe(
+      tap(items => this.besoins.set(items.map(b => this.mapBesoin(b)))),
+      catchError(error => this.handleApiError(error))
+    ).subscribe();
+  }
+
+  private loadAnnonces(): void {
+    this.http.get<any[]>(`${this.baseUrl}/annonces-collecte`).pipe(
+      tap(items => this.annonces.set(items.map(a => this.mapAnnonce(a)))),
+      catchError(error => this.handleApiError(error))
+    ).subscribe();
+  }
+
+  private loadPropositions(): void {
+    this.http.get<any[]>(`${this.baseUrl}/propositions`).pipe(
+      tap(items => this.propositions.set(items.map(p => this.mapProposition(p)))),
+      catchError(error => this.handleApiError(error))
+    ).subscribe();
+  }
+
+  loadProduits(): void {
+    this.http.get<any[]>('/api/ms2/products').pipe(
+      tap(items => this.produits.set(
+        (items as any[]).map(p => ({ id: p.id, designation: p.designation, categorie: p.categorie }))
+      )),
+      catchError(() => { this.produits.set([]); return EMPTY; })
+    ).subscribe();
+  }
+
+  loadRecoltes(): void {
+    const session = this.authService.session();
+    if (!session?.keycloakId) return;
+    this.http.get<any[]>(`/api/ms2/recoltes?agriculteurId=${session.keycloakId}`).pipe(
+      tap(items => this.recoltes.set(
+        (items as any[])
+          .filter(r => r.quantiteDisponible > 0) // Seulement les récoltes avec stock dispo
+          .map(r => ({
+            id: r.id,
+            description: r.description || 'Récolte sans description',
+            quantiteDisponible: r.quantiteDisponible,
+            dateDisponibilite: r.dateDisponibilite
+          }))
+      )),
+      catchError(() => { this.recoltes.set([]); return EMPTY; })
     ).subscribe();
   }
 
   // ==========================================
-  // ACTIONS BESOINS CLIENTS
+  // MAPPERS alignes sur les DTOs Java
   // ==========================================
-  createBesoin(data: {
-    clientId: number;
-    productId: number;
-    productNom?: string;
-    quantiteDemandee: number;
-    dateSouhaitee: string;
-    description?: string;
-  }): void {
-    const payload = {
-      clientId: data.clientId,
+
+  private mapBesoin(b: any): BesoinClient {
+    const statut = (b.statut === 'EN_ATTENTE' || b.statut === 'PRIS_EN_CHARGE')
+      ? 'SOUMIS' : (b.statut as StatutBesoin);
+
+    const produit = this.produits().find(p => p.id === String(b.productId));
+    const productNom = produit ? produit.designation : `Produit inconnu`;
+    const clientNom = this.usersCache.get(b.clientId) ?? `Client #${b.clientId}`;
+
+    return {
+      id: b.id,
+      clientId: b.clientId,
+      clientNom,
+      productId: String(b.productId),
+      productNom,
+      quantiteDemandee: Number(b.quantiteDemandee),
+      dateSouhaitee: b.dateSouhaitee ? String(b.dateSouhaitee).split('T')[0] : '',
+      description: b.description ?? '',
+      statut: statut as StatutBesoin,
+      dateCreation: b.dateCreation ? String(b.dateCreation).split('T')[0] : undefined
+    };
+  }
+
+  private mapAnnonce(a: any): AnnonceCollecte {
+    // Chercher le besoin associé pour afficher le vrai nom du produit
+    const besoin = this.besoins().find(b => b.id === a.besoinId);
+    return {
+      id: a.id,
+      besoinId: a.besoinId,
+      responsableId: a.responsableId,
+      quantiteObjectif: Number(a.quantiteObjectif),
+      quantiteAcceptee: Number(a.quantiteAcceptee ?? 0),
+      datePublication: a.datePublication ? String(a.datePublication).split('T')[0] : undefined,
+      dateLimite: a.dateLimite ? String(a.dateLimite).split('T')[0] : '',
+      description: a.description ?? '',
+      statut: a.statut as StatutAnnonce,
+      propositionsCount: a.nombrePropositions ?? 0,
+      besoinInfo: besoin ? {
+        produitNom: besoin.productNom,
+        clientNom: besoin.clientNom,
+        quantiteInitiale: besoin.quantiteDemandee
+      } : undefined
+    };
+  }
+
+  private mapProposition(p: any): PropositionRecolte {
+    const annonce = this.annonces().find(a => a.id === p.annonceId);
+    const produitNom = annonce?.besoinInfo?.produitNom;
+    // Titre clair : "Tomates Roma Bio — Campagne #7" ou juste "Campagne #7"
+    const annonceTitre = produitNom
+      ? `${produitNom} — Campagne #${p.annonceId}`
+      : `Campagne #${p.annonceId}`;
+
+    const agriculteurNom = this.usersCache.get(p.agriculteurId) ?? `Agriculteur #${p.agriculteurId}`;
+
+    return {
+      id: p.id,
+      annonceId: p.annonceId,
+      annonceTitre,
+      agriculteurId: p.agriculteurId,
+      agriculteurNom,
+      recolteId: String(p.recolteId),
+      quantiteProposee: Number(p.quantiteProposee),
+      quantiteAcceptee: p.quantiteAcceptee != null ? Number(p.quantiteAcceptee) : undefined,
+      quantiteRecue: p.quantiteRecue != null ? Number(p.quantiteRecue) : undefined,
+      dateProposition: p.dateProposition,
+      dateReception: p.dateReception,
+      statut: p.statut as StatutProposition,
+      commentaire: p.commentaire
+    };
+  }
+
+  private handleApiError(error: unknown) {
+    if (error instanceof HttpErrorResponse) {
+      const detail = typeof error.error?.detail === 'string'
+        ? error.error.detail
+        : (typeof error.error?.message === 'string' ? error.error.message : null);
+      const message = error.status === 0
+        ? 'Impossible de joindre MS5. Verifiez que Gateway (9000) et MS5 (8085) sont demarres.'
+        : error.status === 401 ? 'Session expiree. Reconnectez-vous.'
+        : error.status === 403 ? (detail || 'Acces refuse.')
+        : error.status === 400 ? (detail || 'Donnees invalides.')
+        : error.status === 503 ? 'MS5 ne peut pas joindre MS1 ou MS2.'
+        : detail || `Erreur HTTP ${error.status}`;
+      this.apiError.set(message);
+    } else {
+      this.apiError.set('Erreur inattendue.');
+    }
+    return EMPTY;
+  }
+
+  // ==========================================
+  // ACTIONS BESOINS
+  // ==========================================
+  createBesoin(data: { productId: string; quantiteDemandee: number; dateSouhaitee: string; description?: string; }): void {
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!uuidRegex.test(data.productId)) {
+      this.apiError.set('Le productId doit etre un UUID valide (ex: 018f3c2a-8f5b-7a13-8b12-9b1d8a7f0301).');
+      return;
+    }
+    this.apiError.set(null);
+    this.http.post<any>(`${this.baseUrl}/besoins`, {
       productId: data.productId,
       quantiteDemandee: data.quantiteDemandee,
       dateSouhaitee: data.dateSouhaitee,
       description: data.description
-    };
-
-    this.http.post<any>(`${this.baseUrl}/besoins`, payload).pipe(
-      catchError(() => {
-        // En cas d'indisponibilité backend, mise à jour du state local
-        return of({
-          id: Date.now(),
-          ...payload,
-          statut: 'SOUMIS' as StatutBesoin
-        });
-      }),
-      tap(saved => {
-        const newBesoin: BesoinClient = {
-          id: saved.id,
-          clientId: saved.clientId,
-          clientNom: `Client Partenaire ${saved.clientId}`,
-          clientEntreprise: 'Société Achat B2B',
-          productId: saved.productId,
-          productNom: data.productNom || `Produit Réf. ${saved.productId}`,
-          quantiteDemandee: saved.quantiteDemandee,
-          dateSouhaitee: saved.dateSouhaitee,
-          description: saved.description,
-          statut: saved.statut || 'SOUMIS',
-          dateCreation: new Date().toISOString().split('T')[0]
-        };
-        this.besoins.update(list => [newBesoin, ...list]);
-      })
+    }).pipe(
+      tap(saved => this.besoins.update(list => [this.mapBesoin(saved), ...list])),
+      catchError(error => this.handleApiError(error))
     ).subscribe();
   }
 
   annulerBesoin(id: number): void {
+    this.apiError.set(null);
     this.http.patch(`${this.baseUrl}/besoins/${id}/annuler`, {}).pipe(
-      catchError(() => of(null)),
-      tap(() => {
-        this.besoins.update(list => 
-          list.map(b => b.id === id ? { ...b, statut: 'ANNULE' as StatutBesoin } : b)
-        );
-      })
+      tap(() => this.besoins.update(list =>
+        list.map(b => b.id === id ? { ...b, statut: 'ANNULE' as StatutBesoin } : b)
+      )),
+      catchError(error => this.handleApiError(error))
     ).subscribe();
   }
 
   // ==========================================
-  // ACTIONS ANNONCES DE COLLECTE
+  // ACTIONS ANNONCES
   // ==========================================
-  createAnnonce(data: {
-    besoinId: number;
-    responsableId?: number;
-    quantiteObjectif: number;
-    dateLimite: string;
-    description: string;
-    besoinInfo?: { produitNom: string; clientNom: string; quantiteInitiale: number };
-  }): void {
-    const payload = {
+  createAnnonce(data: { besoinId: number; quantiteObjectif: number; dateLimite: string; description: string; besoinInfo?: any; }): void {
+    this.apiError.set(null);
+    this.http.post<any>(`${this.baseUrl}/annonces-collecte`, {
       besoinId: data.besoinId,
-      responsableId: data.responsableId || this.cooperativeProfile().id,
       quantiteObjectif: data.quantiteObjectif,
       dateLimite: data.dateLimite,
       description: data.description
-    };
-
-    this.http.post<any>(`${this.baseUrl}/annonces-collecte`, payload).pipe(
-      catchError(() => {
-        return of({
-          id: Date.now(),
-          ...payload,
-          quantiteAcceptee: 0,
-          statut: 'OUVERTE' as StatutAnnonce,
-          datePublication: new Date().toISOString()
-        });
-      }),
+    }).pipe(
       tap(saved => {
-        const newAnnonce: AnnonceCollecte = {
-          id: saved.id,
-          besoinId: saved.besoinId,
-          besoinInfo: data.besoinInfo,
-          responsableId: saved.responsableId,
-          responsableNom: this.cooperativeProfile().responsable,
-          cooperativeNom: this.cooperativeProfile().nom,
-          quantiteObjectif: saved.quantiteObjectif,
-          quantiteAcceptee: saved.quantiteAcceptee || 0,
-          datePublication: saved.datePublication || new Date().toISOString().split('T')[0],
-          dateLimite: saved.dateLimite,
-          description: saved.description,
-          statut: saved.statut || 'OUVERTE',
-          propositionsCount: 0
-        };
-        this.annonces.update(list => [newAnnonce, ...list]);
-
-        // Mettre à jour le statut du besoin en local
+        const a = this.mapAnnonce(saved);
+        a.besoinInfo = data.besoinInfo;
+        this.annonces.update(list => [a, ...list]);
         this.besoins.update(list =>
           list.map(b => b.id === data.besoinId ? { ...b, statut: 'EN_COLLECTE' as StatutBesoin } : b)
         );
-      })
+      }),
+      catchError(error => this.handleApiError(error))
     ).subscribe();
   }
 
   cloturerAnnonce(id: number): void {
+    this.apiError.set(null);
     this.http.patch(`${this.baseUrl}/annonces-collecte/${id}/cloturer`, {}).pipe(
-      catchError(() => of(null)),
-      tap(() => {
-        this.annonces.update(list =>
-          list.map(a => a.id === id ? { ...a, statut: 'CLOTUREE' as StatutAnnonce } : a)
-        );
-      })
+      tap(() => this.annonces.update(list =>
+        list.map(a => a.id === id ? { ...a, statut: 'CLOTUREE' as StatutAnnonce } : a)
+      )),
+      catchError(error => this.handleApiError(error))
     ).subscribe();
   }
 
   // ==========================================
-  // ACTIONS PROPOSITIONS DE RECOLTE
+  // ACTIONS PROPOSITIONS
   // ==========================================
-  submitProposition(data: {
-    annonceId: number;
-    agriculteurId: number;
-    agriculteurNom?: string;
-    recolteId: number;
-    quantiteProposee: number;
-    commentaire?: string;
-  }): void {
-    const payload = {
-      annonceId: data.annonceId,
-      agriculteurId: data.agriculteurId,
+  submitProposition(data: { annonceId: number; recolteId: string; quantiteProposee: number; commentaire?: string; }): void {
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!uuidRegex.test(data.recolteId)) {
+      this.apiError.set('Le recolteId doit etre un UUID valide (ex: 018f3c2a-8f5b-7a13-8b12-9b1d8a7f0301).');
+      return;
+    }
+    this.apiError.set(null);
+    this.http.post<any>(`${this.baseUrl}/annonces-collecte/${data.annonceId}/propositions`, {
       recolteId: data.recolteId,
       quantiteProposee: data.quantiteProposee,
       commentaire: data.commentaire
-    };
-
-    this.http.post<any>(`${this.baseUrl}/annonces-collecte/${data.annonceId}/propositions`, payload).pipe(
-      catchError(() => {
-        return of({
-          id: Date.now(),
-          ...payload,
-          statut: 'EN_ATTENTE' as StatutProposition,
-          dateProposition: new Date().toISOString()
-        });
-      }),
+    }).pipe(
       tap(saved => {
-        const annonce = this.annonces().find(a => a.id === data.annonceId);
-        const newProp: PropositionRecolte = {
-          id: saved.id,
-          annonceId: saved.annonceId,
-          annonceTitre: annonce ? `Annonce ${annonce.id} (${annonce.quantiteObjectif} Kg)` : `Annonce ${saved.annonceId}`,
-          agriculteurId: saved.agriculteurId,
-          agriculteurNom: data.agriculteurNom || `Agriculteur ${saved.agriculteurId}`,
-          recolteId: saved.recolteId,
-          quantiteProposee: saved.quantiteProposee,
-          statut: saved.statut || 'EN_ATTENTE',
-          dateProposition: saved.dateProposition || new Date().toISOString(),
-          commentaire: saved.commentaire
-        };
-        this.propositions.update(list => [newProp, ...list]);
-      })
+        this.propositions.update(list => [this.mapProposition(saved), ...list]);
+        this.annonces.update(list =>
+          list.map(a => a.id === data.annonceId
+            ? { ...a, propositionsCount: (a.propositionsCount || 0) + 1 } : a)
+        );
+      }),
+      catchError(error => this.handleApiError(error))
     ).subscribe();
   }
 
-  traiterDecision(id: number, statut: 'ACCEPTEE' | 'REFUSEE', quantiteAcceptee?: number): void {
-    const payload = { statut, quantiteAcceptee: quantiteAcceptee || 0 };
+  traiterDecision(id: number, statut: 'ACCEPTEE' | 'ACCEPTEE_PARTIELLEMENT' | 'REFUSEE', quantiteAcceptee?: number): void {
+    const existing = this.propositions().find(p => p.id === id);
+    const resolvedQty = statut === 'REFUSEE' ? 0
+      : (quantiteAcceptee && quantiteAcceptee > 0 ? quantiteAcceptee : (existing?.quantiteProposee || 0));
+    const resolvedStatut: StatutProposition =
+      statut === 'ACCEPTEE' && existing && resolvedQty < existing.quantiteProposee
+        ? 'ACCEPTEE_PARTIELLEMENT' : statut;
 
-    this.http.patch<any>(`${this.baseUrl}/propositions/${id}/decision`, payload).pipe(
-      catchError(() => of({ id, statut, quantiteAcceptee })),
-      tap(() => {
+    this.apiError.set(null);
+    this.http.patch<any>(`${this.baseUrl}/propositions/${id}/decision`,
+      { statut: resolvedStatut, quantiteAcceptee: resolvedQty }
+    ).pipe(
+      tap(saved => {
         this.propositions.update(list =>
-          list.map(p => {
-            if (p.id === id) {
-              return {
-                ...p,
-                statut: statut as StatutProposition,
-                quantiteAcceptee: statut === 'ACCEPTEE' ? (quantiteAcceptee || p.quantiteProposee) : 0
-              };
-            }
-            return p;
-          })
+          list.map(p => p.id === id ? this.mapProposition({ ...p, ...saved }) : p)
         );
         this.recalculerAnnonceQuantite(id);
-      })
+      }),
+      catchError(error => this.handleApiError(error))
     ).subscribe();
   }
 
   enregistrerReception(id: number, quantiteRecue: number): void {
-    const payload = { quantiteRecue };
-
-    this.http.patch<any>(`${this.baseUrl}/propositions/${id}/reception`, payload).pipe(
-      catchError(() => of({ id, quantiteRecue })),
+    this.apiError.set(null);
+    this.http.patch<any>(`${this.baseUrl}/propositions/${id}/reception`, { quantiteRecue }).pipe(
       tap(() => {
-        this.propositions.update(list =>
-          list.map(p => {
-            if (p.id === id) {
-              return {
-                ...p,
-                statut: 'RECUE' as StatutProposition,
-                quantiteRecue,
-                dateReception: new Date().toISOString()
-              };
-            }
-            return p;
-          })
-        );
-        this.verifierSatisfactionBesoin(id);
-      })
+        // Recharger tout depuis le backend pour avoir le vrai statut SATISFAIT
+        this.refreshFromBackend();
+      }),
+      catchError(error => this.handleApiError(error))
     ).subscribe();
   }
 
   private recalculerAnnonceQuantite(propId: number): void {
     const prop = this.propositions().find(p => p.id === propId);
     if (!prop) return;
-
     const totalAcceptee = this.propositions()
-      .filter(p => p.annonceId === prop.annonceId && (p.statut === 'ACCEPTEE' || p.statut === 'RECUE'))
+      .filter(p => p.annonceId === prop.annonceId &&
+        ['ACCEPTEE', 'ACCEPTEE_PARTIELLEMENT', 'RECUE', 'RECUE_PARTIELLEMENT'].includes(p.statut))
       .reduce((sum, p) => sum + (p.quantiteAcceptee || 0), 0);
-
     this.annonces.update(list =>
-      list.map(a => {
-        if (a.id === prop.annonceId) {
-          const reached = totalAcceptee >= a.quantiteObjectif;
-          return {
-            ...a,
-            quantiteAcceptee: totalAcceptee,
-            statut: reached ? 'OBJECTIF_ATTEINT' as StatutAnnonce : a.statut
-          };
-        }
-        return a;
-      })
+      list.map(a => a.id === prop.annonceId ? {
+        ...a,
+        quantiteAcceptee: totalAcceptee,
+        statut: (totalAcceptee >= a.quantiteObjectif && a.statut === 'OUVERTE')
+          ? 'OBJECTIF_ATTEINT' as StatutAnnonce : a.statut
+      } : a)
     );
   }
 
   private verifierSatisfactionBesoin(propId: number): void {
     const prop = this.propositions().find(p => p.id === propId);
     if (!prop) return;
-
     const annonce = this.annonces().find(a => a.id === prop.annonceId);
     if (!annonce) return;
-
-    // RÈGLE MÉTIER CRITIQUE : Somme des quantités RÉELLEMENT REÇUES >= quantité demandée
     const totalRecu = this.propositions()
       .filter(p => p.annonceId === prop.annonceId)
       .reduce((sum, p) => sum + (p.quantiteRecue || 0), 0);
-
     const besoin = this.besoins().find(b => b.id === annonce.besoinId);
     if (besoin && totalRecu >= besoin.quantiteDemandee) {
       this.besoins.update(list =>
