@@ -16,13 +16,9 @@ import { UpdateComplaintStatusDto } from './dto/update-complaint-status.dto';
 import { ComplaintStatus } from './enums/complaint-status.enum';
 import { Complaint, ComplaintDocument } from './schemas/complaint.schema';
 
-const STAFF_ROLES: UserRole[] = [
-  UserRole.ADMIN,
-  UserRole.SERVICE_CLIENT,
-  UserRole.AGRICULTEUR,
-];
+const STAFF_ROLES: UserRole[] = [UserRole.ADMIN, UserRole.AGRICULTEUR];
 
-const CLOSE_ROLES: UserRole[] = [UserRole.ADMIN, UserRole.SERVICE_CLIENT];
+const CLOSE_ROLES: UserRole[] = [UserRole.ADMIN, UserRole.AGRICULTEUR];
 
 export interface ComplaintWithClient extends Record<string, unknown> {
   client: Ms1UserSummaryDto | null;
@@ -63,6 +59,7 @@ export class ComplaintsService {
     const now = new Date();
     const complaint = new this.complaintModel({
       clientId: dto.clientId,
+      agriculteurId: dto.agriculteurId,
       commandeId: dto.commandeId,
       sujet: dto.sujet,
       description: dto.description,
@@ -95,10 +92,15 @@ export class ComplaintsService {
     this.ensureRole(
       utilisateur,
       STAFF_ROLES,
-      'Seuls le service client, un administrateur ou un agriculteur peuvent consulter toutes les réclamations',
+      'Seuls un administrateur ou un agriculteur peuvent consulter les réclamations',
     );
 
-    return this.complaintModel.find().sort({ dateCreation: -1 }).exec();
+    const filter =
+      utilisateur.role === UserRole.AGRICULTEUR
+        ? { agriculteurId: utilisateur.utilisateurId }
+        : {};
+
+    return this.complaintModel.find(filter).sort({ dateCreation: -1 }).exec();
   }
 
   async obtenirReclamationParId(
@@ -126,6 +128,12 @@ export class ComplaintsService {
     ) {
       throw new ForbiddenException('Rôle non autorisé pour cette opération');
     }
+
+    this.ensureConcernedAgriculteur(
+      complaint,
+      utilisateur,
+      'Vous ne pouvez consulter que les réclamations qui vous concernent',
+    );
 
     return complaint;
   }
@@ -169,10 +177,15 @@ export class ComplaintsService {
     this.ensureRole(
       utilisateur,
       STAFF_ROLES,
-      'Seuls le service client, un administrateur ou un agriculteur peuvent modifier le statut',
+      "Seuls un administrateur ou l'agriculteur concerné peuvent modifier le statut",
     );
 
     const complaint = await this.findOrFail(id);
+    this.ensureConcernedAgriculteur(
+      complaint,
+      utilisateur,
+      'Vous ne pouvez modifier le statut que des réclamations qui vous concernent',
+    );
     this.ensureMutable(complaint);
 
     const allowed = this.transitions[complaint.statut];
@@ -194,10 +207,15 @@ export class ComplaintsService {
     this.ensureRole(
       utilisateur,
       CLOSE_ROLES,
-      'Seul un administrateur ou le service client peut clôturer une réclamation',
+      "Seul un administrateur ou l'agriculteur concerné peut clôturer une réclamation",
     );
 
     const complaint = await this.findOrFail(id);
+    this.ensureConcernedAgriculteur(
+      complaint,
+      utilisateur,
+      'Vous ne pouvez clôturer que les réclamations qui vous concernent',
+    );
 
     if (complaint.statut === ComplaintStatus.CLOSED) {
       throw new BadRequestException('La réclamation est déjà clôturée');
@@ -223,6 +241,19 @@ export class ComplaintsService {
       throw new BadRequestException(
         'Une réclamation clôturée ne peut plus être modifiée',
       );
+    }
+  }
+
+  private ensureConcernedAgriculteur(
+    complaint: ComplaintDocument,
+    utilisateur: UtilisateurReferenceDto,
+    message: string,
+  ): void {
+    if (
+      utilisateur.role === UserRole.AGRICULTEUR &&
+      complaint.agriculteurId !== utilisateur.utilisateurId
+    ) {
+      throw new ForbiddenException(message);
     }
   }
 
