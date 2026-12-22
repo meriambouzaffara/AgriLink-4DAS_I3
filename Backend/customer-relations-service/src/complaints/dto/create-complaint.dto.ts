@@ -8,6 +8,10 @@ export class CreateComplaintDto {
   @IsExternalId()
   clientId: string;
 
+  @ApiProperty({ example: 'agri-001' })
+  @IsExternalId()
+  agriculteurId: string;
+
   @ApiProperty({ example: 'cmd-001' })
   @IsExternalId()
   commandeId: string;

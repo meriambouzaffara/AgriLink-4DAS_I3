@@ -37,12 +37,7 @@ export class ComplaintMessagesController {
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
-  @Roles(
-    UserRole.CLIENT,
-    UserRole.ADMIN,
-    UserRole.SERVICE_CLIENT,
-    UserRole.AGRICULTEUR,
-  )
+  @Roles(UserRole.CLIENT, UserRole.ADMIN, UserRole.AGRICULTEUR)
   @ApiOperation({ summary: 'Ajouter un message à une réclamation' })
   @ApiCreatedResponse({ description: 'Message ajouté' })
   ajouterMessage(
@@ -58,12 +53,7 @@ export class ComplaintMessagesController {
   }
 
   @Get()
-  @Roles(
-    UserRole.CLIENT,
-    UserRole.ADMIN,
-    UserRole.SERVICE_CLIENT,
-    UserRole.AGRICULTEUR,
-  )
+  @Roles(UserRole.CLIENT, UserRole.ADMIN, UserRole.AGRICULTEUR)
   @ApiOperation({ summary: "Consulter l'historique des échanges" })
   @ApiOkResponse({ description: 'Messages de la réclamation, du plus ancien au plus récent' })
   obtenirMessagesParReclamation(
