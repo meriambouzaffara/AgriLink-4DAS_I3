@@ -168,7 +168,7 @@
                     </button>
                   </td>
 
-                  <td>#{{ control.idResponsable }}</td>
+                  <td>{{ responsableLabel(control) }}</td>
 
                   <td>
                     <span class="status-badge" [class]="'status-' + control.statut.toLowerCase()">
@@ -298,7 +298,7 @@
                 </div>
                 <div class="history-item-meta">
                   <span><i class="fa fa-calendar-alt"></i> {{ item.dateControle | date:'dd/MM/yyyy HH:mm' }}</span>
-                  <span><i class="fa fa-user-check"></i> Responsable #{{ item.idResponsable }}</span>
+                  <span><i class="fa fa-user-check"></i> Responsable {{ responsableLabel(item) }}</span>
                   <span
                     class="decision-text"
                     [class.decision-positive]="item.decision === 'CONFORME'"
@@ -374,8 +374,8 @@
           </div>
 
           <div class="detail-item">
-            <span class="detail-label">ID Responsable</span>
-            <span class="detail-value">#{{ ctrl.idResponsable }}</span>
+            <span class="detail-label">Responsable</span>
+            <span class="detail-value">{{ responsableLabel(ctrl) }}</span>
           </div>
 
           <div class="detail-item full-width">

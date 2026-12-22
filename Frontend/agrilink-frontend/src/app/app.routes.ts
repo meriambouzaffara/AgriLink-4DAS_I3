@@ -76,14 +76,14 @@ export const routes: Routes = [
   
 
   //MS6:controle des qualités 
-  { path: 'espace-qualite', component: QualityDashboard },
-  { path: 'espace-qualite/controles/nouveau', component: QualityControlForm },
-  { path: 'espace-qualite/controles/:id/modifier', component: QualityControlForm },
-  { path: 'espace-qualite/controles', component: QualityControls },
-  { path: 'espace-qualite/certifications/nouvelle', component: CertificationForm },
-  { path: 'espace-qualite/certifications/:id/modifier', component: CertificationForm },
-  { path: 'espace-qualite/certifications', component: Certifications },
-  { path: 'espace-qualite/rapports', component: QualityReports },
+  { path: 'espace-qualite', component: QualityDashboard, canActivate: [roleGuard], data: { roles: ['RESPONSABLE_QUALITE'] } },
+  { path: 'espace-qualite/controles/nouveau', component: QualityControlForm, canActivate: [roleGuard], data: { roles: ['RESPONSABLE_QUALITE'] } },
+  { path: 'espace-qualite/controles/:id/modifier', component: QualityControlForm, canActivate: [roleGuard], data: { roles: ['RESPONSABLE_QUALITE'] } },
+  { path: 'espace-qualite/controles', component: QualityControls, canActivate: [roleGuard], data: { roles: ['RESPONSABLE_QUALITE'] } },
+  { path: 'espace-qualite/certifications/nouvelle', component: CertificationForm, canActivate: [roleGuard], data: { roles: ['RESPONSABLE_QUALITE'] } },
+  { path: 'espace-qualite/certifications/:id/modifier', component: CertificationForm, canActivate: [roleGuard], data: { roles: ['RESPONSABLE_QUALITE'] } },
+  { path: 'espace-qualite/certifications', component: Certifications, canActivate: [roleGuard], data: { roles: ['RESPONSABLE_QUALITE'] } },
+  { path: 'espace-qualite/rapports', component: QualityReports, canActivate: [roleGuard], data: { roles: ['RESPONSABLE_QUALITE'] } },
 
   // MS1 - User Management (Authentication, Profiles, Admin)
   {

@@ -30,6 +30,10 @@
           <i class="fa fa-user-plus"></i>
           <span>Créer un responsable</span>
         </button>
+        <button type="button" class="btn-refresh" (click)="openSynchronizeModal()">
+          <i class="fa fa-link"></i>
+          <span>Lier un compte Keycloak existant</span>
+        </button>
       </div>
     </div>
 
@@ -324,6 +328,51 @@
             } @else {
               <i class="fa fa-check"></i>
               <span>Créer le compte</span>
+            }
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- LINK EXISTING KEYCLOAK ACCOUNT MODAL -->
+@if (showSynchronizeModal()) {
+  <div class="modal-backdrop" (click)="showSynchronizeModal.set(false)">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <h3>Lier un compte Keycloak existant</h3>
+        <button type="button" class="close-btn" (click)="showSynchronizeModal.set(false)">
+          <i class="fa fa-times"></i>
+        </button>
+      </div>
+      <p>MS1 vérifiera le compte actif et son rôle actuel dans le Realm agrilink. Aucun compte ni rôle ne sera créé.</p>
+      @if (synchronizeError()) {
+        <div class="ms1-alert ms1-alert-error" role="alert">
+          <i class="fa fa-exclamation-circle"></i>
+          <span>{{ synchronizeError() }}</span>
+        </div>
+      }
+      <form [formGroup]="synchronizeForm" (ngSubmit)="submitSynchronizeUser()" class="ms1-form">
+        <div class="form-group">
+          <label for="sync-username">Nom d'utilisateur Keycloak *</label>
+          <input id="sync-username" type="text" formControlName="username" autocomplete="off" />
+        </div>
+        <div class="form-group">
+          <label for="sync-phone">Téléphone du profil MS1</label>
+          <input id="sync-phone" type="text" formControlName="phone" />
+        </div>
+        <div class="form-group">
+          <label for="sync-address">Adresse du profil MS1</label>
+          <input id="sync-address" type="text" formControlName="address" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" (click)="showSynchronizeModal.set(false)">Annuler</button>
+          <button type="submit" class="btn-primary" [disabled]="synchronizingUser()">
+            @if (synchronizingUser()) {
+              <i class="fa fa-spinner fa-spin"></i><span>Vérification...</span>
+            } @else {
+              <i class="fa fa-link"></i><span>Lier le compte</span>
             }
           </button>
         </div>

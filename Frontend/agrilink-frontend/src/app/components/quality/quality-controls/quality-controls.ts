@@ -28,6 +28,13 @@ import {
 export class QualityControls implements OnInit {
   private readonly service = inject(ControleQualiteService);
 
+  responsableLabel(control: ControleQualiteDTO): string {
+    const nom = [control.responsableFirstName, control.responsableLastName]
+      .filter(part => !!part?.trim())
+      .join(' ');
+    return nom || (control.idResponsable != null ? `#${control.idResponsable}` : 'Non renseigné');
+  }
+
   controls = signal<ControleQualiteDTO[]>([]);
   loading = signal(false);
   actionLoadingId = signal<number | null>(null);

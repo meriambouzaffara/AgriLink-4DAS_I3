@@ -75,6 +75,12 @@ export interface AdminCreateUserRequest {
   userRole: AdminAssignableRole;
 }
 
+export interface AdminSynchronizeUserRequest {
+  username: string;
+  phone?: string;
+  address?: string;
+}
+
 export interface ApiErrorResponse {
   timestamp?: string;
   status: number;
@@ -84,9 +90,6 @@ export interface ApiErrorResponse {
 }
 
 export interface AuthSession {
-  accessToken: string;
-  refreshToken?: string;
-  expiresAt: number;
   keycloakId: string;
   username: string;
   email?: string;
