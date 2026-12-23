@@ -43,6 +43,18 @@ public class Certification {
 
     private String documentCertificat;
 
+    // Métadonnées du document téléversé. documentCertificat reste réservé aux références historiques.
+    @Column(length = 80)
+    private String documentCleStockage;
+
+    @Column(length = 255)
+    private String documentNomOriginal;
+
+    @Column(length = 100)
+    private String documentTypeMime;
+
+    private Long documentTailleOctets;
+
     @Column(nullable = false)
     private UUID recolteId;
 

@@ -1,7 +1,8 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 
 import { CertificationService } from '../../../services/certification.service';
 import {
@@ -22,8 +23,9 @@ import {
   templateUrl: './certifications.html',
   styleUrls: ['../quality-shared.css', './certifications.css']
 })
-export class Certifications implements OnInit {
+export class Certifications implements OnInit, OnDestroy {
   private readonly service = inject(CertificationService);
+  private readonly sanitizer = inject(DomSanitizer);
 
   certifications = signal<CertificationDTO[]>([]);
   loading = signal(false);
@@ -40,6 +42,10 @@ export class Certifications implements OnInit {
   // Modale détails
   selectedCertification = signal<CertificationDTO | null>(null);
   detailLoading = signal(false);
+  documentActionId = signal<number | null>(null);
+  previewUrl = signal<SafeResourceUrl | null>(null);
+  previewType = signal('');
+  private rawPreviewUrl: string | null = null;
 
   readonly statusLabel = getStatutCertificationLabel;
 
@@ -62,6 +68,10 @@ export class Certifications implements OnInit {
 
   ngOnInit(): void {
     this.loadAll();
+  }
+
+  ngOnDestroy(): void {
+    this.releasePreviewUrl();
   }
 
   loadAll(): void {
@@ -139,6 +149,7 @@ export class Certifications implements OnInit {
   }
 
   openDetails(cert: CertificationDTO): void {
+    this.releasePreviewUrl();
     this.selectedCertification.set(cert);
     this.detailLoading.set(true);
 
@@ -155,6 +166,67 @@ export class Certifications implements OnInit {
 
   closeDetails(): void {
     this.selectedCertification.set(null);
+    this.releasePreviewUrl();
+  }
+
+  consultDocument(cert: CertificationDTO): void {
+    this.errorMessage.set('');
+    if (!cert.documentTeleverse) {
+      if (this.isExternalUrl(cert.documentCertificat)) window.open(cert.documentCertificat!, '_blank', 'noopener,noreferrer');
+      else this.errorMessage.set('Cette certification ne possède pas de document consultable.');
+      return;
+    }
+    this.openDetails(cert);
+    this.documentActionId.set(cert.idCertification);
+    this.service.getDocument(cert.idCertification).subscribe({
+      next: blob => {
+        this.releasePreviewUrl();
+        this.rawPreviewUrl = URL.createObjectURL(blob);
+        this.previewUrl.set(this.sanitizer.bypassSecurityTrustResourceUrl(this.rawPreviewUrl));
+        this.previewType.set(blob.type || cert.documentTypeMime || 'application/octet-stream');
+        this.documentActionId.set(null);
+      },
+      error: () => {
+        this.documentActionId.set(null);
+        this.errorMessage.set('Impossible de consulter le document. Vérifiez vos droits ou réessayez.');
+      }
+    });
+  }
+
+  downloadDocument(cert: CertificationDTO): void {
+    if (!cert.documentTeleverse) {
+      if (this.isExternalUrl(cert.documentCertificat)) window.open(cert.documentCertificat!, '_blank', 'noopener,noreferrer');
+      else this.errorMessage.set('Aucun document enregistré pour cette certification.');
+      return;
+    }
+    this.documentActionId.set(cert.idCertification);
+    this.service.downloadDocument(cert.idCertification).subscribe({
+      next: blob => {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = cert.documentNomOriginal || `certification-${cert.idCertification}`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        this.documentActionId.set(null);
+      },
+      error: () => {
+        this.documentActionId.set(null);
+        this.errorMessage.set('Impossible de télécharger le document. Vérifiez vos droits ou réessayez.');
+      }
+    });
+  }
+
+  formatFileSize(size: number | null | undefined): string {
+    if (size == null) return 'Taille inconnue';
+    return size < 1024 * 1024 ? `${(size / 1024).toFixed(0)} Ko` : `${(size / (1024 * 1024)).toFixed(2)} Mo`;
+  }
+
+  private releasePreviewUrl(): void {
+    if (this.rawPreviewUrl) URL.revokeObjectURL(this.rawPreviewUrl);
+    this.rawPreviewUrl = null;
+    this.previewUrl.set(null);
+    this.previewType.set('');
   }
 
   changeStatus(

@@ -154,6 +154,7 @@
                 <th>Délivrance</th>
                 <th>Expiration</th>
                 <th>Récolte</th>
+                <th>Document</th>
                 <th>Statut</th>
                 <th>Actions</th>
               </tr>
@@ -171,6 +172,24 @@
                   <td>{{ cert.dateDelivrance | date:'dd/MM/yyyy' }}</td>
                   <td>{{ cert.dateExpiration | date:'dd/MM/yyyy' }}</td>
                   <td class="uuid-cell" [title]="cert.recolteId">{{ cert.recolteId }}</td>
+                  <td>
+                    @if (cert.documentTeleverse) {
+                      <button type="button" class="btn-icon-action" (click)="consultDocument(cert)" [disabled]="documentActionId() === cert.idCertification">
+                        <i class="fa fa-eye"></i> Consulter
+                      </button>
+                      <button type="button" class="btn-icon-action" (click)="downloadDocument(cert)" [disabled]="documentActionId() === cert.idCertification">
+                        <i class="fa fa-download"></i> Télécharger
+                      </button>
+                    } @else if (isExternalUrl(cert.documentCertificat)) {
+                      <button type="button" class="btn-icon-action" (click)="consultDocument(cert)">
+                        <i class="fa fa-external-link-alt"></i> Ouvrir
+                      </button>
+                    } @else if (cert.documentCertificat) {
+                      <span>Référence : {{ cert.documentCertificat }}</span>
+                    } @else {
+                      <span>Aucun document enregistré</span>
+                    }
+                  </td>
                   <td>
                     <span class="status-badge" [class]="'status-' + cert.statut.toLowerCase()">
                       {{ statusLabel(cert.statut) }}
@@ -306,18 +325,24 @@
           </div>
 
           <div class="detail-item full-width">
-            <span class="detail-label">Document certificat</span>
-            @if (isExternalUrl(cert.documentCertificat)) {
-              <a
-                [href]="cert.documentCertificat"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="doc-link"
-              >
-                <i class="fa fa-external-link-alt"></i> {{ cert.documentCertificat }}
-              </a>
+            <span class="detail-label">Document</span>
+            @if (cert.documentTeleverse) {
+              <span class="detail-value">{{ cert.documentNomOriginal }} · {{ cert.documentTypeMime }} · {{ formatFileSize(cert.documentTailleOctets) }}</span>
+              <div class="row-actions">
+                <button type="button" class="btn-q-secondary" (click)="consultDocument(cert)" [disabled]="documentActionId() === cert.idCertification">Consulter</button>
+                <button type="button" class="btn-q-secondary" (click)="downloadDocument(cert)" [disabled]="documentActionId() === cert.idCertification">Télécharger</button>
+              </div>
+              @if (previewUrl() && previewType().startsWith('image/')) {
+                <img [src]="previewUrl()" [alt]="cert.documentNomOriginal || 'Certificat officiel'" style="max-width:100%; max-height:28rem; object-fit:contain;" />
+              } @else if (previewUrl() && previewType() === 'application/pdf') {
+                <iframe [src]="previewUrl()" title="Aperçu du certificat PDF" style="width:100%; height:32rem; border:0;"></iframe>
+              }
+            } @else if (isExternalUrl(cert.documentCertificat)) {
+              <a [href]="cert.documentCertificat" target="_blank" rel="noopener noreferrer" class="doc-link">Consulter le document historique</a>
+            } @else if (cert.documentCertificat) {
+              <span class="detail-value">Référence historique : {{ cert.documentCertificat }}</span>
             } @else {
-              <span class="detail-value">{{ cert.documentCertificat || 'Non renseigné' }}</span>
+              <span class="detail-value">Aucun document enregistré</span>
             }
           </div>
         </div>
