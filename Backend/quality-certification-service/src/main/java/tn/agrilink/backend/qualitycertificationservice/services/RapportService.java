@@ -35,6 +35,7 @@ public class RapportService implements IRapportService {
     private CertificationRepository certificationRepo;
     private RapportPdfService rapportPdfService;
     private UserVerificationService userVerificationService;
+    private Path rapportStoragePath;
     @Override
     public RapportDTO retrieve(Long id) {
 
@@ -118,18 +119,20 @@ public class RapportService implements IRapportService {
         }
 
         // Générer le fichier PDF
+        LocalDateTime dateGeneration = LocalDateTime.now();
         String nomFichier = "rapport_controles_" + UUID.randomUUID() + ".pdf";
 
         String cheminPdf = rapportPdfService.genererPdf(
                 "Rapport des contrôles qualité",
                 donnees,
-                nomFichier
+                nomFichier,
+                dateGeneration
         );
 
         // Créer le rapport
         Rapport rapport = new Rapport();
         rapport.setTypeRapport(TypeRapport.CONTROLE_QUALITE);
-        rapport.setDateGeneration(LocalDateTime.now());
+        rapport.setDateGeneration(dateGeneration);
         rapport.setUrlRapport(cheminPdf);
         rapport.setIdResponsable(userVerificationService.getVerifiedResponsableId());
 
@@ -199,18 +202,20 @@ public class RapportService implements IRapportService {
         }
 
         // Générer le fichier PDF
+        LocalDateTime dateGeneration = LocalDateTime.now();
         String nomFichier = "rapport_certifications_" + UUID.randomUUID() + ".pdf";
 
         String cheminPdf = rapportPdfService.genererPdf(
                 "Rapport des certifications agricoles",
                 donnees,
-                nomFichier
+                nomFichier,
+                dateGeneration
         );
 
         // Créer le rapport
         Rapport rapport = new Rapport();
         rapport.setTypeRapport(TypeRapport.CERTIFICATION);
-        rapport.setDateGeneration(LocalDateTime.now());
+        rapport.setDateGeneration(dateGeneration);
         rapport.setUrlRapport(cheminPdf);
         rapport.setIdResponsable(userVerificationService.getVerifiedResponsableId());
 
@@ -233,8 +238,12 @@ public class RapportService implements IRapportService {
                         "Rapport introuvable avec ID : " + id
                 ));
 
-        // Récupérer le chemin du fichier PDF
+        // Récupérer le chemin du fichier PDF (avec repli sur le répertoire configuré)
         Path chemin = Path.of(rapport.getUrlRapport());
+        if ((!Files.exists(chemin) || !Files.isRegularFile(chemin))
+                && rapportStoragePath != null && chemin.getFileName() != null) {
+            chemin = rapportStoragePath.resolve(chemin.getFileName()).normalize();
+        }
 
         // Vérifier que le fichier existe
         if (!Files.exists(chemin) || !Files.isRegularFile(chemin)) {

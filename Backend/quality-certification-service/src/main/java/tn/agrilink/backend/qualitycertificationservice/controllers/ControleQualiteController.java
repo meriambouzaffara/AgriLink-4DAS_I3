@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.*;
 import tn.agrilink.backend.qualitycertificationservice.dto.ControleQualiteDTO;
 import tn.agrilink.backend.qualitycertificationservice.dto.ChangerStatutControleDTO;
 import tn.agrilink.backend.qualitycertificationservice.dto.RecolteRemoteDTO;
+import tn.agrilink.backend.qualitycertificationservice.enums.TypeControle;
 import tn.agrilink.backend.qualitycertificationservice.services.IControleQualiteService;
 
 import java.util.List;
@@ -72,6 +73,12 @@ public class ControleQualiteController {
     public List<ControleQualiteDTO> historique(
             @RequestParam UUID recolteId) {
         return service.historique(recolteId);
+    }
+
+    // Récupérer les récoltes MS2 qui n'ont pas encore fait l'objet d'un contrôle
+    @GetMapping("/recoltes-disponibles")
+    public List<RecolteRemoteDTO> getRecoltesDisponiblesMS2(@RequestParam TypeControle type) {
+        return service.getRecoltesDisponiblesMS2(type);
     }
 
     // COMMUNICATION SYNCHRONE OPENFEIGN : MS6 -> MS2

@@ -200,17 +200,6 @@
 
                         <button
                           type="button"
-                          class="btn-icon-action btn-action-success"
-                          [disabled]="actionLoadingId() === control.idControle"
-                          (click)="finalizeControl(control)"
-                          title="Finaliser le contrôle"
-                        >
-                          <i class="fa fa-check"></i>
-                          <span>Finaliser</span>
-                        </button>
-
-                        <button
-                          type="button"
                           class="btn-icon-action btn-action-danger"
                           [disabled]="actionLoadingId() === control.idControle"
                           (click)="cancelControl(control.idControle)"
@@ -402,15 +391,6 @@
           >
             <i class="fa fa-pen"></i> Modifier
           </a>
-
-          <button
-            type="button"
-            class="btn-q-primary"
-            [disabled]="actionLoadingId() === ctrl.idControle"
-            (click)="finalizeControl(ctrl)"
-          >
-            <i class="fa fa-check"></i> Finaliser
-          </button>
 
           <button
             type="button"

@@ -15,6 +15,9 @@ import tn.agrilink.backend.qualitycertificationservice.repository.ProcessedEvent
 import tn.agrilink.backend.qualitycertificationservice.repository.ControleQualiteRepository;
 import tn.agrilink.backend.qualitycertificationservice.repository.SuiviRecolteQualiteRepository;
 import tn.agrilink.backend.qualitycertificationservice.enums.StatutControle;
+import tn.agrilink.backend.qualitycertificationservice.enums.DecisionQualite;
+import tn.agrilink.backend.qualitycertificationservice.enums.TypeControle;
+import tn.agrilink.backend.qualitycertificationservice.entity.ControleQualite;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -85,14 +88,53 @@ public class SuiviRecolteQualiteService {
     @Transactional
     public void recalculerStatut(UUID recolteId) {
         suiviRepository.findByRecolteId(recolteId).ifPresent(suivi -> {
-            if (controleRepository.existsByRecolteIdAndStatut(recolteId, StatutControle.EN_COURS)) {
-                suivi.setStatutSuivi(StatutSuiviQualite.CONTROLE_EN_COURS);
-            } else if (controleRepository.existsByRecolteIdAndStatut(recolteId, StatutControle.TERMINE)) {
-                suivi.setStatutSuivi(StatutSuiviQualite.CONTROLE_TERMINE);
-            } else {
-                suivi.setStatutSuivi(StatutSuiviQualite.EN_ATTENTE_CONTROLE);
-            }
+            suivi.setStatutSuivi(calculerStatut(controleRepository.findByRecolteId(recolteId)));
         });
+    }
+
+    private StatutSuiviQualite calculerStatut(List<ControleQualite> controles) {
+        TypeControle[] etapes = {
+                TypeControle.RECEPTION,
+                TypeControle.STOCKAGE,
+                TypeControle.AVANT_COMMERCIALISATION,
+                TypeControle.EXPEDITION
+        };
+        StatutSuiviQualite[] attente = {
+                StatutSuiviQualite.EN_ATTENTE_RECEPTION,
+                StatutSuiviQualite.EN_ATTENTE_STOCKAGE,
+                StatutSuiviQualite.EN_ATTENTE_AVANT_COMMERCIALISATION,
+                StatutSuiviQualite.EN_ATTENTE_EXPEDITION
+        };
+        StatutSuiviQualite[] enCours = {
+                StatutSuiviQualite.RECEPTION_EN_COURS,
+                StatutSuiviQualite.STOCKAGE_EN_COURS,
+                StatutSuiviQualite.AVANT_COMMERCIALISATION_EN_COURS,
+                StatutSuiviQualite.EXPEDITION_EN_COURS
+        };
+        StatutSuiviQualite[] nonConforme = {
+                StatutSuiviQualite.RECEPTION_NON_CONFORME,
+                StatutSuiviQualite.STOCKAGE_NON_CONFORME,
+                StatutSuiviQualite.AVANT_COMMERCIALISATION_NON_CONFORME,
+                StatutSuiviQualite.EXPEDITION_NON_CONFORME
+        };
+
+        for (int index = 0; index < etapes.length; index++) {
+            final TypeControle etape = etapes[index];
+            boolean validee = controles.stream().anyMatch(c -> c.getTypeControle() == etape
+                    && c.getStatut() == StatutControle.TERMINE
+                    && c.getDecision() == DecisionQualite.CONFORME);
+            if (validee) continue;
+
+            boolean active = controles.stream().anyMatch(c -> c.getTypeControle() == etape
+                    && c.getStatut() == StatutControle.EN_COURS);
+            if (active) return enCours[index];
+
+            boolean echec = controles.stream().anyMatch(c -> c.getTypeControle() == etape
+                    && c.getStatut() == StatutControle.TERMINE
+                    && c.getDecision() == DecisionQualite.NON_CONFORME);
+            return echec ? nonConforme[index] : attente[index];
+        }
+        return StatutSuiviQualite.QUALITE_VALIDEE;
     }
 
     @Transactional(readOnly = true)
