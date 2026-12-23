@@ -131,6 +131,19 @@
   border: 3px solid #1a5c38;
 }
 
+.fpc-avatar-initial {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #1a5c38, #2e7d32);
+  color: #ffffff;
+  font-family: 'Josefin Sans', sans-serif;
+  font-size: 32px;
+  font-weight: 800;
+  text-transform: uppercase;
+  user-select: none;
+}
+
 .fpc-online-badge {
   position: absolute;
   bottom: 4px;
@@ -205,37 +218,12 @@
   border: 1px solid #d4e8d6;
 }
 
-/* Switcher & Actions */
+/* Actions */
 .fpc-actions {
   display: flex;
   align-items: center;
   gap: 16px;
   flex-wrap: wrap;
-}
-
-.profile-switcher {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.profile-switcher label {
-  font-size: 11px;
-  font-weight: 800;
-  color: #888;
-  text-transform: uppercase;
-}
-
-.profile-switcher select {
-  padding: 8px 14px;
-  border-radius: 20px;
-  border: 1.5px solid #d4e0d6;
-  background: #ffffff;
-  font-size: 13px;
-  font-weight: 700;
-  color: #1a5c38;
-  outline: none;
-  cursor: pointer;
 }
 
 .fpc-cta-buttons {

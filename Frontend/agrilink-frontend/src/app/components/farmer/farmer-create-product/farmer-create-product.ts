@@ -24,6 +24,7 @@ export class FarmerCreateProduct {
   toastMessage = signal<string>('');
   isSubmitting = signal<boolean>(false);
   selectedImageFile = signal<File | null>(null);
+  imagePreviewUrl = signal<string | null>(null);
 
   // Product Fields
   prodName = signal<string>('');
@@ -60,27 +61,33 @@ export class FarmerCreateProduct {
   harvestStatus = signal<'Planifiée' | 'En cours' | 'Récoltée' | 'Commercialisée'>('Récoltée');
   harvestNotes = signal<string>('');
 
-  // Image Presets
-  imagePresets = [
-    { label: 'Oranges / Agrumes', url: 'https://images.unsplash.com/photo-1547514701-42782101795e?w=600&q=80' },
-    { label: 'Avocats', url: 'https://images.unsplash.com/photo-1523049673857-eb18f1d7b578?w=600&q=80' },
-    { label: 'Tomates fermières', url: 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=600&q=80' },
-    { label: 'Fraises fraîches', url: 'https://images.unsplash.com/photo-1543528176-61b239494933?w=600&q=80' },
-    { label: 'Huile d\'Olive', url: 'https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?w=600&q=80' },
-    { label: 'Grenades', url: 'https://images.unsplash.com/photo-1615485290382-441e4d049cb5?w=600&q=80' },
-    { label: 'Dattes du Sud', url: 'https://images.unsplash.com/photo-1546548970-71785318a17b?w=600&q=80' },
-    { label: 'Miel de Thym', url: 'https://images.unsplash.com/photo-1587049352846-4a222e784d38?w=600&q=80' }
-  ];
-
   constructor() {
     this.prodOrigin.set(this.farmer().location);
     this.offerFarmerNote.set(`Produit cultivé avec fierté à ${this.farmer().location} par ${this.farmer().farmName}. Fraîcheur garantie.`);
+  }
+
+  onImageUrlInput(url: string) {
+    this.prodImage.set(url);
+    this.revokePreviewUrl();
+    this.selectedImageFile.set(null);
   }
 
   onImageFileSelected(event: Event) {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0] ?? null;
     this.selectedImageFile.set(file);
+    this.revokePreviewUrl();
+    if (file) {
+      this.imagePreviewUrl.set(URL.createObjectURL(file));
+    }
+  }
+
+  private revokePreviewUrl() {
+    const prev = this.imagePreviewUrl();
+    if (prev && prev.startsWith('blob:')) {
+      URL.revokeObjectURL(prev);
+    }
+    this.imagePreviewUrl.set(null);
   }
 
   submitProduct() {
