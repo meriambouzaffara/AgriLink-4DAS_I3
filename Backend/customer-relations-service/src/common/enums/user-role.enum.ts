@@ -1,7 +1,6 @@
 export enum UserRole {
   CLIENT = 'CLIENT',
   ADMIN = 'ADMIN',
-  SERVICE_CLIENT = 'SERVICE_CLIENT',
   AGRICULTEUR = 'AGRICULTEUR',
 }
 

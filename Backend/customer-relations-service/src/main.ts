@@ -27,7 +27,7 @@ async function bootstrap() {
   const config = new DocumentBuilder()
     .setTitle('AgriLink MS7 - Customer Relations')
     .setDescription(
-      'Gestion des avis, des réclamations et des messages. ' +
+      'Gestion des avis et des réclamations. ' +
         `L'identité locale utilise ${UTILISATEUR_ID_HEADER} et ${UTILISATEUR_ROLE_HEADER}, ` +
         'et la communication synchrone vers MS1 (User Management) utilise Eureka et un jeton Bearer Keycloak.',
     )

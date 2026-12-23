@@ -18,12 +18,11 @@ export class FarmerHeader {
   currentPage = input<string>('Tableau de Bord');
 
   farmer = computed<FarmerProfile>(() => this.productService.getCurrentFarmer());
-  allFarmers = computed<FarmerProfile[]>(() => this.productService.getFarmers());
+  farmerInitial = computed(() => {
+    const name = (this.farmer().name || '').trim();
+    return name ? name.charAt(0).toUpperCase() : '?';
+  });
 
   offersCount = computed(() => this.productService.getOffersByFarmer(this.farmer().id).length);
   harvestsCount = computed(() => this.productService.getHarvestsByFarmer(this.farmer().id).length);
-
-  changeFarmer(farmerId: string) {
-    this.productService.setCurrentFarmer(farmerId);
-  }
 }
