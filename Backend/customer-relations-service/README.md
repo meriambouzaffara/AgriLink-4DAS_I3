@@ -5,7 +5,6 @@ Ce microservice fait partie de la plateforme **AgriLink**, une application basé
 MS7 est responsable de la **Gestion de la Relation Client** :
 - **Gestion des avis** (Reviews) : évaluation des agriculteurs par les clients suite à des commandes livrées.
 - **Gestion des réclamations** (Complaints) : déclaration et suivi du traitement des réclamations liées aux commandes.
-- **Gestion des échanges** (Complaint Messages) : historique des messages et communication entre clients, agriculteurs concernés et administrateurs.
 
 ---
 
@@ -43,7 +42,7 @@ Les identifiants externes persistés dans les schémas MS7 (`clientId`, `agricul
 
 ## 3. Base de données MongoDB (`agrilink_customer_db`)
 
-Exactement 3 collections :
+Exactement 2 collections :
 
 1. **`reviews`** :
    - `_id` : ObjectId MongoDB
@@ -68,14 +67,6 @@ Exactement 3 collections :
    - `dateModification` : `Date`
    - Index : `{ clientId: 1, dateCreation: -1 }`, `{ agriculteurId: 1, dateCreation: -1 }`, `{ statut: 1, dateCreation: -1 }`
 
-3. **`complaintMessages`** :
-   - `_id` : ObjectId MongoDB
-   - `complaintId` : `string` (identifiant de la réclamation)
-   - `auteurId` : `string`
-   - `contenu` : `string` (1 à 2000 caractères)
-   - `dateEnvoi` : `Date`
-   - Index : `{ complaintId: 1, dateEnvoi: 1 }`
-
 ---
 
 ## 4. Authentification et Rôles (Simulation Keycloak)
@@ -87,11 +78,11 @@ Pour préparer l'intégration future de Keycloak sans bloquer le développement 
 
 ### Matrice des autorisations métier :
 
-| Rôle | Avis (Reviews) | Réclamations (Complaints) | Messages |
-|---|---|---|---|
-| **CLIENT** | Créer, modifier, supprimer **ses propres** avis | Créer et consulter **ses propres** réclamations (`/mine`, `/:id`) | Ajouter des messages à ses réclamations ouvertes |
-| **AGRICULTEUR** | Consulter les avis et la moyenne | Consulter **les réclamations qui le concernent**, modifier le statut et **clôturer** (`CLOSED`) | Répondre aux clients sur ses réclamations |
-| **ADMIN** | Consulter | Consulter toutes les réclamations, modifier statut, **clôturer** (`CLOSED`) | Répondre aux réclamations |
+| Rôle | Avis (Reviews) | Réclamations (Complaints) |
+|---|---|---|
+| **CLIENT** | Créer, modifier, supprimer **ses propres** avis | Créer et consulter **ses propres** réclamations (`/mine`, `/:id`) |
+| **AGRICULTEUR** | Consulter les avis et la moyenne | Consulter **les réclamations qui le concernent**, modifier le statut et **clôturer** (`CLOSED`) |
+| **ADMIN** | Consulter | Consulter toutes les réclamations, modifier statut, **clôturer** (`CLOSED`) |
 
 ---
 
@@ -117,13 +108,6 @@ Pour préparer l'intégration future de Keycloak sans bloquer le développement 
 | `GET` | `/api/ms7/complaints` | `ADMIN`, `AGRICULTEUR` | Consulter toutes les réclamations (`ADMIN`) ou celles le concernant (`AGRICULTEUR`) |
 | `GET` | `/api/ms7/complaints/:id` | `CLIENT` (auteur), `ADMIN`, `AGRICULTEUR` (concerné) | Détail d'une réclamation |
 | `PATCH` | `/api/ms7/complaints/:id/status` | `ADMIN`, `AGRICULTEUR` (concerné) | Modifier le statut ou clôturer (`CLOSED`) |
-
-### Complaint Messages (`/api/ms7/complaints/:complaintId/messages`)
-
-| Méthode | Endpoint | Rôle requis | Description |
-|---|---|---|---|
-| `POST` | `/api/ms7/complaints/:complaintId/messages` | `CLIENT` (auteur), `ADMIN`, `AGRICULTEUR` (concerné) | Ajouter un message à une réclamation ouverte |
-| `GET` | `/api/ms7/complaints/:complaintId/messages` | `CLIENT` (auteur), `ADMIN`, `AGRICULTEUR` (concerné) | Historique des messages par ordre chronologique |
 
 ---
 
@@ -169,7 +153,7 @@ L'application écoute sur le port `3007`.
 npm test
 ```
 
-Tous les tests de services (`ReviewsService`, `ComplaintsService`, `ComplaintMessagesService`) s'exécutent avec Jest et ts-jest.
+Tous les tests de services (`ReviewsService`, `ComplaintsService`) s'exécutent avec Jest et ts-jest.
 
 ---
 
@@ -198,4 +182,4 @@ docker run -d -p 3007:3007 \
 1. Ouvrez Postman.
 2. Cliquez sur **Import**.
 3. Sélectionnez le fichier `agrilink-ms7.postman_collection.json`.
-4. Tous les dossiers (**Reviews**, **Complaints**, **Complaint Messages**) sont configurés avec les variables d'environnement et les en-têtes d'authentification prêts à l'emploi.
+4. Tous les dossiers (**Reviews**, **Complaints**) sont configurés avec les variables d'environnement et les en-têtes d'authentification prêts à l'emploi.

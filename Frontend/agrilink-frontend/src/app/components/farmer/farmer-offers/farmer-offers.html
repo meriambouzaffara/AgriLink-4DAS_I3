@@ -41,10 +41,10 @@
       </div>
 
       <div class="toolbar-right">
-        <button class="btn-primary-add" (click)="openCreateModal()">
+        <a routerLink="/espace-agriculteur/nouveau-produit" class="btn-primary-add">
           <i class="fa fa-plus-circle"></i>
-          <span>Publier une Offre (Existant ou Nouveau)</span>
-        </button>
+          <span>Publier une Offre</span>
+        </a>
       </div>
     </div>
 
@@ -169,9 +169,9 @@
         <div class="empty-icon">🌾</div>
         <h3>Aucune offre trouvée</h3>
         <p>Commencez à vendre vos récoltes directement sur la Marketplace en publiant une offre.</p>
-        <button class="btn-primary-add" (click)="openCreateModal()">
+        <a routerLink="/espace-agriculteur/nouveau-produit" class="btn-primary-add">
           <i class="fa fa-plus-circle"></i> Créer ma première offre
-        </button>
+        </a>
       </div>
     }
 
@@ -179,7 +179,7 @@
 </main>
 
 <!-- ======================================================== -->
-<!-- MODAL FORMULAIRE OFFRE -->
+<!-- MODAL MODIFICATION OFFRE -->
 <!-- ======================================================== -->
 @if (showModal()) {
   <div class="modal-overlay animate-fade">
@@ -188,153 +188,12 @@
       <div class="modal-header">
         <div class="mh-title">
           <i class="fa fa-tags"></i>
-          <h3>{{ modalMode() === 'create' ? 'Publier une Offre de Vente' : 'Modifier votre Offre' }}</h3>
+          <h3>Modifier votre Offre</h3>
         </div>
         <button class="modal-close-btn" (click)="showModal.set(false)">×</button>
       </div>
 
       <div class="modal-body">
-
-        @if (modalMode() === 'create') {
-          <div class="product-mode-selector">
-            <button 
-              type="button"
-              class="pms-btn" 
-              [class.active]="productMode() === 'existing'"
-              (click)="productMode.set('existing')"
-            >
-              <i class="fa fa-check-circle"></i>
-              <span>Choisir un produit du catalogue</span>
-            </button>
-
-            <button 
-              type="button"
-              class="pms-btn new-prod-highlight" 
-              [class.active]="productMode() === 'new'"
-              (click)="productMode.set('new')"
-            >
-              <i class="fa fa-plus-circle"></i>
-              <span>✨ Le produit n'existe pas : Créer un produit</span>
-            </button>
-          </div>
-        }
-
-        <!-- OPTION A: EXISTANT -->
-        @if (productMode() === 'existing') {
-          <div class="form-section-box">
-            <label class="form-label" for="offer-prod-select">
-              <i class="fa fa-box-open"></i> Sélectionner le produit de votre offre :
-            </label>
-            <select 
-              id="offer-prod-select" 
-              class="form-control"
-              [value]="selectedProductId()" 
-              (change)="selectedProductId.set($any($event.target).value)"
-            >
-              @for (p of allProducts(); track p.id) {
-                <option [value]="p.id">{{ p.name }} ({{ p.category }} - {{ p.unit }})</option>
-              }
-            </select>
-          </div>
-        }
-
-        <!-- OPTION B: CRÉER NOUVEAU PRODUIT -->
-        @if (productMode() === 'new') {
-          <div class="form-section-box new-product-box">
-            <div class="npb-header">
-              <i class="fa fa-sparkles"></i>
-              <h4>Nouveau Produit à créer dans le Catalogue</h4>
-            </div>
-
-            <div class="form-grid-2">
-              <div class="form-group">
-                <label class="form-label">Nom du Produit *</label>
-                <input 
-                  type="text" 
-                  class="form-control" 
-                  placeholder="Ex: Pêches Rouges de Mornag..."
-                  [value]="newProdName()"
-                  (input)="newProdName.set($any($event.target).value)"
-                  required
-                >
-              </div>
-
-              <div class="form-group">
-                <label class="form-label">Catégorie *</label>
-                <select 
-                  class="form-control"
-                  [value]="newProdCategory()"
-                  (change)="newProdCategory.set($any($event.target).value)"
-                >
-                  <option value="Fruits">Fruits</option>
-                  <option value="Legumes">Légumes</option>
-                  <option value="Herbes">Herbes Aromatiques</option>
-                  <option value="Epicerie">Épicerie Fermière</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="form-grid-2">
-              <div class="form-group">
-                <label class="form-label">Unité de vente *</label>
-                <select 
-                  class="form-control"
-                  [value]="newProdUnit()"
-                  (change)="newProdUnit.set($any($event.target).value)"
-                >
-                  <option value="Kg">Kg</option>
-                  <option value="Pièce">Pièce</option>
-                  <option value="500g">500g</option>
-                  <option value="Botte">Botte</option>
-                  <option value="Bouteille 1L">Bouteille 1L</option>
-                </select>
-              </div>
-
-              <div class="form-group">
-                <label class="form-label">Photo du produit (URL)</label>
-                <input 
-                  type="text" 
-                  class="form-control" 
-                  [value]="newProdImage()"
-                  (input)="newProdImage.set($any($event.target).value)"
-                >
-              </div>
-            </div>
-
-            <div class="image-preset-picker">
-              <span class="ipp-label">Suggestions rapides :</span>
-              <div class="ipp-chips">
-                @for (preset of imagePresets; track preset.label) {
-                  <button type="button" class="ipp-chip" (click)="newProdImage.set(preset.url)">
-                    {{ preset.label }}
-                  </button>
-                }
-              </div>
-            </div>
-
-            <div class="checkbox-row">
-              <label class="custom-checkbox">
-                <input type="checkbox" [checked]="newProdIsBio()" (change)="newProdIsBio.set(!newProdIsBio())">
-                <span>🌿 Certifié Biologique</span>
-              </label>
-              <label class="custom-checkbox">
-                <input type="checkbox" [checked]="newProdIsNonTraite()" (change)="newProdIsNonTraite.set(!newProdIsNonTraite())">
-                <span>✓ Non Traité post-récolte</span>
-              </label>
-            </div>
-
-            <div class="form-group">
-              <label class="form-label">Description Courte</label>
-              <textarea 
-                class="form-control" 
-                rows="2" 
-                placeholder="Ex: Récolté à maturité, goût sucré et chair juteuse..."
-                [value]="newProdDesc()"
-                (input)="newProdDesc.set($any($event.target).value)"
-              ></textarea>
-            </div>
-          </div>
-        }
 
         <!-- DETAILS DE L'OFFRE -->
         <div class="offer-details-header">
@@ -457,7 +316,7 @@
         <button type="button" class="btn-cancel" (click)="showModal.set(false)">Annuler</button>
         <button type="button" class="btn-confirm" (click)="saveOffer()">
           <i class="fa fa-check"></i>
-          <span>{{ modalMode() === 'create' ? 'Publier cette Offre' : 'Enregistrer' }}</span>
+          <span>Enregistrer</span>
         </button>
       </div>
 
