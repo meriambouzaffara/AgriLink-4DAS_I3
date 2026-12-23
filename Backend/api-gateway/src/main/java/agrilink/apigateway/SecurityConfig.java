@@ -1,11 +1,13 @@
 package agrilink.apigateway;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
-import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
+import org.springframework.security.oauth2.jwt.NimbusReactiveJwtDecoder;
+import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder;
 import org.springframework.security.web.server.SecurityWebFilterChain;
 import org.springframework.web.cors.reactive.CorsConfigurationSource;
 
@@ -13,35 +15,34 @@ import org.springframework.web.cors.reactive.CorsConfigurationSource;
 @EnableWebFluxSecurity
 public class SecurityConfig {
 
+    @Value("${spring.security.oauth2.resourceserver.jwt.jwk-set-uri}")
+    private String jwkSetUri;
+
+    @Bean
+    public ReactiveJwtDecoder jwtDecoder() {
+        return NimbusReactiveJwtDecoder.withJwkSetUri(this.jwkSetUri).build();
+    }
+
     @Bean
     public SecurityWebFilterChain securityWebFilterChain(
-            ServerHttpSecurity serverHttpSecurity,
+            ServerHttpSecurity http,
             CorsConfigurationSource corsConfigurationSource) {
 
-        return serverHttpSecurity
+        return http
                 .csrf(ServerHttpSecurity.CsrfSpec::disable)
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
-
                 .authorizeExchange(exchange -> exchange
-
-                        // Autoriser les requêtes CORS
                         .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-
-                        // Inscription publique MS1
-                        .pathMatchers(
-                                HttpMethod.POST,
-                                "/api/ms1/users/register"
+                        .pathMatchers(HttpMethod.POST, "/api/ms1/users/register").permitAll()
+                        .pathMatchers(HttpMethod.GET,
+                                "/api/ms2/marketplace/**",
+                                "/api/ms2/products/**"
                         ).permitAll()
-
-                        // Protéger tous les autres endpoints
                         .anyExchange().authenticated()
                 )
-
-                // Vérification des JWT Keycloak
                 .oauth2ResourceServer(oauth -> oauth
-                        .jwt(Customizer.withDefaults())
+                        .jwt(jwt -> jwt.jwtDecoder(jwtDecoder()))
                 )
-
                 .build();
     }
 }

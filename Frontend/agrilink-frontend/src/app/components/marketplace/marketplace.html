@@ -57,7 +57,9 @@
     <ul class="shop-subnav__links">
       <li><a routerLink="/">Accueil</a></li>
       <li><a routerLink="/marketplace" class="active"><span class="wheat-mark">🌾</span> Marketplace</a></li>
-      <li><a routerLink="/espace-agriculteur">🚜 Espace Producteur</a></li>
+      @if (auth.hasAnyRole(['AGRICULTEUR'])) {
+        <li><a routerLink="/espace-agriculteur">🚜 Espace Agriculteur</a></li>
+      }
       <li><a routerLink="/product/orange-maltaise-succulente">Offres Producteurs</a></li>
       <li><a routerLink="/services">Nos Services</a></li>
       <li><a routerLink="/contact">Contact</a></li>
@@ -107,7 +109,7 @@
         <div class="filter-card__body">
           <h4 class="category-group-title">CATÉGORIES</h4>
           <ul class="category-list">
-            @for (cat of categories; track cat.id) {
+            @for (cat of categories(); track cat.id) {
               <li 
                 class="category-item" 
                 [class.active]="selectedCategory() === cat.id"
@@ -189,6 +191,16 @@
 
     <!-- RIGHT PRODUCTS GRID -->
     <main class="marketplace-main">
+      @if (isLoading()) {
+        <div class="empty-results" style="margin-bottom: 1rem;">
+          <p>Chargement du catalogue agricole depuis MS2...</p>
+        </div>
+      } @else if (lastError()) {
+        <div class="empty-results" style="margin-bottom: 1rem; border: 1px solid #f59e0b;">
+          <p><strong>Impossible de charger le catalogue MS2 :</strong> {{ lastError() }}</p>
+          <button class="btn-reset-large" (click)="refreshCatalog()">Réessayer</button>
+        </div>
+      }
       
       <!-- HEADER BAR -->
       <div class="catalog-header">

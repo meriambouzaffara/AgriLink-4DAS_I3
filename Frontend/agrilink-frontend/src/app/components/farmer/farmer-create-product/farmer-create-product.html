@@ -104,60 +104,36 @@
             </div>
           </div>
 
-          <!-- Image & Presets -->
-          <div class="form-group">
-            <label class="form-label">Photo du Produit (URL)</label>
-            <input 
-              type="text" 
-              class="form-control" 
-              [value]="prodImage()"
-              (input)="prodImage.set($any($event.target).value)"
-            >
-          </div>
+          <!-- Image Upload & URL -->
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label class="form-label">Photo du Produit (URL)</label>
+              <input 
+                type="text" 
+                class="form-control" 
+                [value]="prodImage()"
+                (input)="onImageUrlInput($any($event.target).value)"
+              >
+            </div>
 
-          <div class="image-preset-picker">
-            <span class="ipp-label">Suggestions de photos agricoles en 1 clic :</span>
-            <div class="ipp-chips">
-              @for (preset of imagePresets; track preset.label) {
-                <button 
-                  type="button" 
-                  class="ipp-chip" 
-                  [class.active]="prodImage() === preset.url"
-                  (click)="prodImage.set(preset.url)"
-                >
-                  {{ preset.label }}
-                </button>
-              }
+            <div class="form-group">
+              <label class="form-label">Ou téléverser une photo</label>
+              <input 
+                type="file" 
+                accept="image/*"
+                class="form-control" 
+                (change)="onImageFileSelected($event)"
+              >
             </div>
           </div>
 
           <!-- Live Image Preview -->
           <div class="image-preview-box">
-            <img [src]="prodImage()" alt="Aperçu Produit" class="ipb-img">
+            <img [src]="imagePreviewUrl() || prodImage()" alt="Aperçu Produit" class="ipb-img">
             <div class="ipb-text">
               <strong>Aperçu du Produit</strong>
               <span>Ce visuel apparaîtra sur la Marketplace et la fiche produit détaillée.</span>
             </div>
-          </div>
-
-          <div class="checkbox-row">
-            <label class="custom-checkbox">
-              <input 
-                type="checkbox" 
-                [checked]="prodIsBio()" 
-                (change)="prodIsBio.set(!prodIsBio())"
-              >
-              <span>🌿 Certifié 100% Biologique</span>
-            </label>
-
-            <label class="custom-checkbox">
-              <input 
-                type="checkbox" 
-                [checked]="prodIsNonTraite()" 
-                (change)="prodIsNonTraite.set(!prodIsNonTraite())"
-              >
-              <span>✓ Non Traité après récolte</span>
-            </label>
           </div>
 
           <div class="form-group">

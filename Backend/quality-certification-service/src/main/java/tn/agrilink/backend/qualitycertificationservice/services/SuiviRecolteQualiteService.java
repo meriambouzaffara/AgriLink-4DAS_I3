@@ -12,7 +12,9 @@ import tn.agrilink.backend.qualitycertificationservice.entity.SuiviRecolteQualit
 import tn.agrilink.backend.qualitycertificationservice.event.RecolteEvent;
 import tn.agrilink.backend.qualitycertificationservice.exception.ResourceNotFoundException;
 import tn.agrilink.backend.qualitycertificationservice.repository.ProcessedEventRepository;
+import tn.agrilink.backend.qualitycertificationservice.repository.ControleQualiteRepository;
 import tn.agrilink.backend.qualitycertificationservice.repository.SuiviRecolteQualiteRepository;
+import tn.agrilink.backend.qualitycertificationservice.enums.StatutControle;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -26,6 +28,7 @@ public class SuiviRecolteQualiteService {
 
     private final SuiviRecolteQualiteRepository suiviRepository;
     private final ProcessedEventRepository processedEventRepository;
+    private final ControleQualiteRepository controleRepository;
 
     @Transactional
     public boolean enregistrerSuiviDepuisEvenement(RecolteEvent event) {
@@ -70,10 +73,26 @@ public class SuiviRecolteQualiteService {
                 "Récolte déclarée reçue de MS2 via RabbitMQ - prête pour contrôle qualité."
         );
         suiviRepository.save(suivi);
+        // Le contrôle peut avoir été créé avant l'arrivée asynchrone de l'événement.
+        recalculerStatut(event.getRecolteId());
 
         log.info("[MS6 RabbitMQ] Suivi qualité enregistré en H2 pour recolteId={} (productId={}, quantite={}, eventId={})",
                 event.getRecolteId(), event.getProductId(), event.getTotalQuantity(), event.getEventId());
         return true;
+    }
+
+    /** Synchronise le statut du suivi à partir de tous les contrôles de la récolte. */
+    @Transactional
+    public void recalculerStatut(UUID recolteId) {
+        suiviRepository.findByRecolteId(recolteId).ifPresent(suivi -> {
+            if (controleRepository.existsByRecolteIdAndStatut(recolteId, StatutControle.EN_COURS)) {
+                suivi.setStatutSuivi(StatutSuiviQualite.CONTROLE_EN_COURS);
+            } else if (controleRepository.existsByRecolteIdAndStatut(recolteId, StatutControle.TERMINE)) {
+                suivi.setStatutSuivi(StatutSuiviQualite.CONTROLE_TERMINE);
+            } else {
+                suivi.setStatutSuivi(StatutSuiviQualite.EN_ATTENTE_CONTROLE);
+            }
+        });
     }
 
     @Transactional(readOnly = true)

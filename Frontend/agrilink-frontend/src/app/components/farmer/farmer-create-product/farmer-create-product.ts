@@ -2,8 +2,10 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { of, switchMap } from 'rxjs';
 import { ProductService } from '../../../services/product.service';
 import { Product, FarmerOffer, Harvest } from '../../../models/product.model';
+import { toMs2Categorie } from '../../../models/ms2.model';
 import { FarmerHeader } from '../farmer-header/farmer-header';
 
 @Component({
@@ -20,6 +22,9 @@ export class FarmerCreateProduct {
   farmer = computed(() => this.productService.getCurrentFarmer());
 
   toastMessage = signal<string>('');
+  isSubmitting = signal<boolean>(false);
+  selectedImageFile = signal<File | null>(null);
+  imagePreviewUrl = signal<string | null>(null);
 
   // Product Fields
   prodName = signal<string>('');
@@ -56,21 +61,33 @@ export class FarmerCreateProduct {
   harvestStatus = signal<'Planifiée' | 'En cours' | 'Récoltée' | 'Commercialisée'>('Récoltée');
   harvestNotes = signal<string>('');
 
-  // Image Presets
-  imagePresets = [
-    { label: 'Oranges / Agrumes', url: 'https://images.unsplash.com/photo-1547514701-42782101795e?w=600&q=80' },
-    { label: 'Avocats', url: 'https://images.unsplash.com/photo-1523049673857-eb18f1d7b578?w=600&q=80' },
-    { label: 'Tomates fermières', url: 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=600&q=80' },
-    { label: 'Fraises fraîches', url: 'https://images.unsplash.com/photo-1543528176-61b239494933?w=600&q=80' },
-    { label: 'Huile d\'Olive', url: 'https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?w=600&q=80' },
-    { label: 'Grenades', url: 'https://images.unsplash.com/photo-1615485290382-441e4d049cb5?w=600&q=80' },
-    { label: 'Dattes du Sud', url: 'https://images.unsplash.com/photo-1546548970-71785318a17b?w=600&q=80' },
-    { label: 'Miel de Thym', url: 'https://images.unsplash.com/photo-1587049352846-4a222e784d38?w=600&q=80' }
-  ];
-
   constructor() {
     this.prodOrigin.set(this.farmer().location);
     this.offerFarmerNote.set(`Produit cultivé avec fierté à ${this.farmer().location} par ${this.farmer().farmName}. Fraîcheur garantie.`);
+  }
+
+  onImageUrlInput(url: string) {
+    this.prodImage.set(url);
+    this.revokePreviewUrl();
+    this.selectedImageFile.set(null);
+  }
+
+  onImageFileSelected(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    this.selectedImageFile.set(file);
+    this.revokePreviewUrl();
+    if (file) {
+      this.imagePreviewUrl.set(URL.createObjectURL(file));
+    }
+  }
+
+  private revokePreviewUrl() {
+    const prev = this.imagePreviewUrl();
+    if (prev && prev.startsWith('blob:')) {
+      URL.revokeObjectURL(prev);
+    }
+    this.imagePreviewUrl.set(null);
   }
 
   submitProduct() {
@@ -81,6 +98,86 @@ export class FarmerCreateProduct {
 
     if (!this.attachOffer() && !this.attachHarvest()) {
       alert('Veuillez affecter au moins une offre de vente ou une récolte à ce nouveau produit.');
+      return;
+    }
+
+    const farmerUuid = this.productService.getActiveFarmerUuid();
+    if (farmerUuid) {
+      this.isSubmitting.set(true);
+      const todayIso = new Date().toISOString().split('T')[0];
+      const dateRecolte = /^\d{4}-\d{2}-\d{2}$/.test(this.harvestDate())
+        ? this.harvestDate()
+        : todayIso;
+
+      this.productService
+        .createProductApi(
+          {
+            designation: this.prodName().trim(),
+            description:
+              this.prodDesc().trim() ||
+              `Produit frais et authentique issu du terroir de ${this.farmer().location}.`,
+            categorie: toMs2Categorie(this.prodCategory()),
+            creeParAgriculteurId: farmerUuid,
+          },
+          this.selectedImageFile()
+        )
+        .pipe(
+          switchMap((createdProd) => {
+            const needHarvest = this.attachHarvest() || this.attachOffer();
+            const harvest$ = needHarvest
+              ? this.productService.declareHarvestApi({
+                  produitId: createdProd.id,
+                  agriculteurId: farmerUuid,
+                  quantiteTotale: this.attachHarvest()
+                    ? this.harvestQty()
+                    : this.offerStock(),
+                  dateRecolte,
+                  dateDisponibilite: dateRecolte,
+                  description:
+                    this.harvestNotes() ||
+                    this.harvestParcel() ||
+                    'Récolte déclarée à la création du produit',
+                })
+              : of(null);
+
+            return harvest$.pipe(
+              switchMap(() =>
+                this.attachOffer()
+                  ? this.productService.createOfferApi(
+                      {
+                        produitId: createdProd.id,
+                        agriculteurId: farmerUuid,
+                        prix: this.offerPrice(),
+                        quantite: this.offerStock(),
+                        dateDisponibilite: todayIso,
+                      },
+                      true
+                    )
+                  : of(null)
+              ),
+              switchMap(() => of(createdProd))
+            );
+          })
+        )
+        .subscribe({
+          next: (createdProd) => {
+            this.isSubmitting.set(false);
+            this.toastMessage.set(
+              `🎉 Produit "${createdProd.name}" enregistré dans MS2 avec succès !`
+            );
+            setTimeout(() => {
+              if (this.attachOffer()) {
+                this.router.navigate(['/espace-agriculteur/offres']);
+              } else {
+                this.router.navigate(['/espace-agriculteur/recoltes']);
+              }
+            }, 1000);
+          },
+          error: (err: Error) => {
+            this.isSubmitting.set(false);
+            this.toastMessage.set(`❌ ${err.message}`);
+          },
+        });
       return;
     }
 

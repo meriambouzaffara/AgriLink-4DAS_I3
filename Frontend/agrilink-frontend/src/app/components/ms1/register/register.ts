@@ -4,7 +4,6 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
 import { SelfRegisterRole } from '../../../models/user.model';
 import { UserApiService } from '../../../services/user-api.service';
-import { AuthService } from '../../../services/auth.service';
 
 interface RoleOption {
   role: SelfRegisterRole;
@@ -26,7 +25,6 @@ interface RoleOption {
 export class Register {
   private readonly fb = inject(FormBuilder);
   private readonly userApi = inject(UserApiService);
-  private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
 
   readonly roleOptions: RoleOption[] = [
@@ -109,19 +107,10 @@ export class Register {
       .subscribe({
         next: () => {
           this.successMessage.set(
-            'Compte créé avec succès dans Keycloak et MS1. Connexion en cours...'
+            'Compte créé avec succès dans Keycloak et MS1. Redirection vers la connexion...'
           );
-          // Tentative de connexion automatique via Keycloak pour rediriger selon le rôle
-          this.authService.login(v.username.trim(), v.password).subscribe({
-            next: (session) => {
-              this.loading.set(false);
-              this.router.navigate([this.authService.getDefaultRouteForRole(session.primaryRole)]);
-            },
-            error: () => {
-              this.loading.set(false);
-              this.router.navigate(['/login']);
-            },
-          });
+          this.loading.set(false);
+          void this.router.navigate(['/login'], { queryParams: { registered: '1' } });
         },
         error: (err) => {
           this.loading.set(false);

@@ -1,9 +1,10 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { CooperativeHeader } from '../cooperative-header/cooperative-header';
 import { CooperativeService } from '../../../services/cooperative.service';
+import { AuthService } from '../../../services/auth.service';
 import { StatutBesoin } from '../../../models/cooperative.model';
 
 @Component({
@@ -13,19 +14,30 @@ import { StatutBesoin } from '../../../models/cooperative.model';
   templateUrl: './cooperative-besoins.html',
   styleUrl: './cooperative-besoins.css'
 })
-export class CooperativeBesoins {
+export class CooperativeBesoins implements OnInit {
   coopService = inject(CooperativeService);
+  authService = inject(AuthService);
+  role = this.authService.currentRole;
   besoins = this.coopService.besoins;
+  produits = this.coopService.produits;
 
   filterStatut = signal<string>('TOUS');
   showCreateModal = signal<boolean>(false);
 
   newBesoin = {
     productId: '',
-    quantiteDemandee: 5000,
-    dateSouhaitee: '2026-12-28',
-    description: 'Bouteilles et bidons alimentaires pour réseau de distribution national.'
+    quantiteDemandee: 100,
+    dateSouhaitee: '',
+    description: ''
   };
+
+  ngOnInit(): void {
+    this.coopService.loadProduits();
+    // Pré-remplir la date min = aujourd'hui + 7 jours
+    const d = new Date();
+    d.setDate(d.getDate() + 7);
+    this.newBesoin.dateSouhaitee = d.toISOString().split('T')[0];
+  }
 
   filteredBesoins() {
     const f = this.filterStatut();
@@ -33,17 +45,30 @@ export class CooperativeBesoins {
     return this.besoins().filter(b => b.statut === f);
   }
 
+  get selectedProduitNom(): string {
+    const p = this.produits().find(p => p.id === this.newBesoin.productId);
+    return p ? `${p.designation} (${p.categorie})` : '';
+  }
+
   openCreateModal() {
+    this.coopService.loadProduits();
     this.showCreateModal.set(true);
   }
 
   closeCreateModal() {
     this.showCreateModal.set(false);
+    this.newBesoin = {
+      productId: '',
+      quantiteDemandee: 100,
+      dateSouhaitee: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
+      description: ''
+    };
   }
 
   submitNewBesoin() {
+    if (!this.newBesoin.productId) return;
     this.coopService.createBesoin({
-      productId: this.newBesoin.productId.trim(),
+      productId: this.newBesoin.productId,
       quantiteDemandee: this.newBesoin.quantiteDemandee,
       dateSouhaitee: this.newBesoin.dateSouhaitee,
       description: this.newBesoin.description

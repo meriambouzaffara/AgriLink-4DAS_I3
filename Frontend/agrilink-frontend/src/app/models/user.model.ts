@@ -75,6 +75,12 @@ export interface AdminCreateUserRequest {
   userRole: AdminAssignableRole;
 }
 
+export interface AdminSynchronizeUserRequest {
+  username: string;
+  phone?: string;
+  address?: string;
+}
+
 export interface ApiErrorResponse {
   timestamp?: string;
   status: number;

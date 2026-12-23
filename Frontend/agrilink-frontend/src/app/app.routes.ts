@@ -32,11 +32,31 @@ export const routes: Routes = [
   { path: 'product/:id', component: ProductDetails },
   { path: 'product', redirectTo: 'marketplace', pathMatch: 'full' },
   
-  // Dedicated Farmer Pages (Split components)
-  { path: 'espace-agriculteur', component: FarmerOverview },
-  { path: 'espace-agriculteur/offres', component: FarmerOffers },
-  { path: 'espace-agriculteur/recoltes', component: FarmerHarvests },
-  { path: 'espace-agriculteur/nouveau-produit', component: FarmerCreateProduct },
+  // Dedicated Farmer Pages (Split components - AGRICULTEUR role required)
+  {
+    path: 'espace-agriculteur',
+    component: FarmerOverview,
+    canActivate: [roleGuard],
+    data: { roles: ['AGRICULTEUR'], redirectToLoginOnForbidden: true },
+  },
+  {
+    path: 'espace-agriculteur/offres',
+    component: FarmerOffers,
+    canActivate: [roleGuard],
+    data: { roles: ['AGRICULTEUR'], redirectToLoginOnForbidden: true },
+  },
+  {
+    path: 'espace-agriculteur/recoltes',
+    component: FarmerHarvests,
+    canActivate: [roleGuard],
+    data: { roles: ['AGRICULTEUR'], redirectToLoginOnForbidden: true },
+  },
+  {
+    path: 'espace-agriculteur/nouveau-produit',
+    component: FarmerCreateProduct,
+    canActivate: [roleGuard],
+    data: { roles: ['AGRICULTEUR'], redirectToLoginOnForbidden: true },
+  },
 
   // MS5 - Espace Coopérative Pages
   { path: 'espace-cooperative', component: CooperativeOverview },
@@ -56,14 +76,14 @@ export const routes: Routes = [
   
 
   //MS6:controle des qualités 
-  { path: 'espace-qualite', component: QualityDashboard },
-  { path: 'espace-qualite/controles/nouveau', component: QualityControlForm },
-  { path: 'espace-qualite/controles/:id/modifier', component: QualityControlForm },
-  { path: 'espace-qualite/controles', component: QualityControls },
-  { path: 'espace-qualite/certifications/nouvelle', component: CertificationForm },
-  { path: 'espace-qualite/certifications/:id/modifier', component: CertificationForm },
-  { path: 'espace-qualite/certifications', component: Certifications },
-  { path: 'espace-qualite/rapports', component: QualityReports },
+  { path: 'espace-qualite', component: QualityDashboard, canActivate: [roleGuard], data: { roles: ['RESPONSABLE_QUALITE'] } },
+  { path: 'espace-qualite/controles/nouveau', component: QualityControlForm, canActivate: [roleGuard], data: { roles: ['RESPONSABLE_QUALITE'] } },
+  { path: 'espace-qualite/controles/:id/modifier', component: QualityControlForm, canActivate: [roleGuard], data: { roles: ['RESPONSABLE_QUALITE'] } },
+  { path: 'espace-qualite/controles', component: QualityControls, canActivate: [roleGuard], data: { roles: ['RESPONSABLE_QUALITE'] } },
+  { path: 'espace-qualite/certifications/nouvelle', component: CertificationForm, canActivate: [roleGuard], data: { roles: ['RESPONSABLE_QUALITE'] } },
+  { path: 'espace-qualite/certifications/:id/modifier', component: CertificationForm, canActivate: [roleGuard], data: { roles: ['RESPONSABLE_QUALITE'] } },
+  { path: 'espace-qualite/certifications', component: Certifications, canActivate: [roleGuard], data: { roles: ['RESPONSABLE_QUALITE'] } },
+  { path: 'espace-qualite/rapports', component: QualityReports, canActivate: [roleGuard], data: { roles: ['RESPONSABLE_QUALITE'] } },
 
   // MS1 - User Management (Authentication, Profiles, Admin)
   {

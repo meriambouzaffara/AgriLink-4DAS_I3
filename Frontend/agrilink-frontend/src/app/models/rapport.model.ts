@@ -7,10 +7,10 @@ export interface RapportDTO {
   typeRapport: TypeRapport;
   dateGeneration: string;
   urlRapport: string;
-  idResponsable: number;
+  idResponsable?: number;
 }
 
 export interface GenererRapportDTO {
-  idResponsable: number;
+  idResponsable?: number;
   ids: number[];
 }

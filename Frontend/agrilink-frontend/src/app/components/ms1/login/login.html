@@ -40,6 +40,13 @@
       </div>
     }
 
+    @if (registrationComplete()) {
+      <div class="ms1-alert ms1-alert-success" role="status">
+        <i class="fa fa-check-circle"></i>
+        <span>Compte créé avec succès. Connectez-vous pour accéder à votre espace.</span>
+      </div>
+    }
+
     <form [formGroup]="form" (ngSubmit)="onSubmit()" class="ms1-form">
       <div class="form-group">
         <label for="login-username">Nom d'utilisateur *</label>

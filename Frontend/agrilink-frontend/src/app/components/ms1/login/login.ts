@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
+import { AuthSession } from '../../../models/user.model';
 import { AuthService } from '../../../services/auth.service';
 
 @Component({
@@ -22,6 +23,7 @@ export class Login implements OnInit {
   readonly errorMessage = signal<string | null>(null);
   readonly showPassword = signal(false);
   readonly adminLoginRequested = signal(false);
+  readonly registrationComplete = signal(false);
 
   readonly form = this.fb.nonNullable.group({
     username: ['', [Validators.required, Validators.minLength(2)]],
@@ -31,6 +33,12 @@ export class Login implements OnInit {
   ngOnInit(): void {
     const redirect = this.route.snapshot.queryParamMap.get('redirect');
     this.adminLoginRequested.set(redirect === '/admin/users');
+    this.registrationComplete.set(this.route.snapshot.queryParamMap.get('registered') === '1');
+
+    const session = this.authService.session();
+    if (this.authService.isAuthenticated() && session) {
+      this.navigateAfterLogin(session, redirect);
+    }
   }
 
   togglePassword(): void {
@@ -47,22 +55,12 @@ export class Login implements OnInit {
     this.errorMessage.set(null);
 
     const { username, password } = this.form.getRawValue();
+    const redirect = this.route.snapshot.queryParamMap.get('redirect');
 
     this.authService.login(username, password).subscribe({
       next: (session) => {
         this.loading.set(false);
-        const redirect = this.route.snapshot.queryParamMap.get('redirect');
-        if (redirect === '/admin/users' && !session.roles.includes('ADMIN')) {
-          this.errorMessage.set(
-            'Ce compte ne possède pas le rôle ADMIN. Connectez-vous avec un compte administrateur.'
-          );
-          return;
-        }
-        const target =
-          redirect && session.roles.includes('ADMIN')
-            ? redirect
-            : this.authService.getDefaultRouteForRole(session.primaryRole);
-        this.router.navigate([target]);
+        this.navigateAfterLogin(session, redirect);
       },
       error: (err: unknown) => {
         this.loading.set(false);
@@ -71,10 +69,26 @@ export class Login implements OnInit {
     });
   }
 
+  private navigateAfterLogin(session: AuthSession, redirect: string | null): void {
+    if (redirect === '/admin/users' && !session.roles.includes('ADMIN')) {
+      this.errorMessage.set(
+        'Ce compte ne possède pas le rôle ADMIN. Connectez-vous avec un compte administrateur.'
+      );
+      return;
+    }
+
+    if (redirect?.startsWith('/') && !redirect.startsWith('//') && redirect !== '/login') {
+      void this.router.navigateByUrl(redirect);
+      return;
+    }
+
+    void this.router.navigate([this.authService.getDefaultRouteForRole(session.primaryRole)]);
+  }
+
   private mapLoginError(err: unknown): string {
     if (err instanceof HttpErrorResponse) {
       if (err.status === 0) {
-        return "Impossible de contacter Keycloak (http://localhost:8081). Vérifiez que le serveur d'authentification est démarré.";
+        return "Impossible de joindre le serveur d'authentification (http://localhost:8081). Vérifiez qu'il est démarré.";
       }
       if (err.status === 401 || err.status === 400) {
         const desc = err.error?.error_description || '';

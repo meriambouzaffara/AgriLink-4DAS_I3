@@ -19,7 +19,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.autoconfigure.exclude="
                 + "org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration,"
                 + "org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration,"
-                + "org.springframework.boot.autoconfigure.jdbc.DataSourceTransactionManagerAutoConfiguration"
+                + "org.springframework.boot.autoconfigure.jdbc.DataSourceTransactionManagerAutoConfiguration",
+        "spring.rabbitmq.listener.simple.auto-startup=false"
 })
 @AutoConfigureMockMvc
 class SwaggerOpenApiTest {
@@ -41,6 +42,7 @@ class SwaggerOpenApiTest {
                 .andExpect(content().string(containsString("/api/ms4/deliveries/{id}/assign")))
                 .andExpect(content().string(containsString("/api/ms4/deliveries/{id}/status")))
                 .andExpect(content().string(containsString("/api/ms4/deliveries/{id}/tracking")))
+                .andExpect(content().string(containsString("/api/ms4/deliveries/transporter/{transporterId}/active-count")))
                 .andExpect(content().string(not(containsString("http://localhost:9000"))));
     }
 

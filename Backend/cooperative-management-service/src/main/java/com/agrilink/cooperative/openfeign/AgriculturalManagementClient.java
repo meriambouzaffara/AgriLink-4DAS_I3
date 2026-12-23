@@ -14,7 +14,7 @@ import java.util.UUID;
 
 @FeignClient(
         name = "agricultural-management-service",
-        configuration = FeignRetryConfig.class,
+        configuration = {FeignRetryConfig.class, FeignUserClientConfig.class},
         fallbackFactory = AgriculturalManagementClientFallbackFactory.class
 )
 public interface AgriculturalManagementClient {
