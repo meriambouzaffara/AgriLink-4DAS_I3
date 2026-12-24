@@ -15,9 +15,10 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     req.url === MS1_API_CONFIG.keycloak.tokenUrl;
   const isMs1Request = req.url.startsWith(MS1_API_CONFIG.usersBaseUrl);
   const isMs2Request = req.url.startsWith('/api/ms2') || req.url.startsWith(`${MS1_API_CONFIG.gatewayBaseUrl}/api/ms2/`);
+  const isMs4Request = req.url.startsWith('/api/ms4') || req.url.startsWith(`${MS1_API_CONFIG.gatewayBaseUrl}/api/ms4/`);
   const isMs5Request = req.url.startsWith('/api/ms5') || req.url.startsWith(`${MS1_API_CONFIG.gatewayBaseUrl}/api/ms5/`);
   const isQualityRequest = req.url.startsWith(QUALITY_API_CONFIG.baseUrl);
-  const requiresAuthentication = isMs1Request || isMs2Request || isMs5Request || isQualityRequest;
+  const requiresAuthentication = isMs1Request || isMs2Request || isMs4Request || isMs5Request || isQualityRequest;
   const requiresToken = requiresAuthentication && !isPublicRegister && !isKeycloakToken;
 
   const attachToken = (token: string | null) => {

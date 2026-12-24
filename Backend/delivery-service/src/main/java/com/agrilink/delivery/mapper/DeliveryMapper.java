@@ -33,6 +33,12 @@ public class DeliveryMapper {
                 .build();
     }
 
+    public List<DeliveryResponse> toDeliveryResponseList(List<Delivery> deliveries) {
+        return deliveries.stream()
+                .map(this::toDeliveryResponse)
+                .toList();
+    }
+
     public TrackingEventResponse toTrackingEventResponse(TrackingEvent event) {
         if (event == null) {
             return null;

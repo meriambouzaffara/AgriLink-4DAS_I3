@@ -1,0 +1,52 @@
+<section class="delivery-card" aria-labelledby="tracking-timeline-heading">
+  <div class="delivery-card__header">
+    <h2 id="tracking-timeline-heading" class="delivery-card__title">
+      <i class="fa fa-route" aria-hidden="true"></i>
+      <span>{{ title() }}</span>
+    </h2>
+    @if (!loading() && sortedEvents().length > 0) {
+      <span class="timeline-count">{{ sortedEvents().length }} événement(s)</span>
+    }
+  </div>
+
+  @if (loading()) {
+    <app-delivery-feedback
+      variant="loading"
+      message="Chargement de l'historique de suivi..."
+    />
+  } @else if (sortedEvents().length === 0) {
+    <app-delivery-feedback
+      variant="empty"
+      title="Aucun événement enregistré"
+      message="Aucun événement de suivi disponible pour cette livraison."
+    />
+  } @else {
+    <ol class="delivery-timeline" aria-label="Événements chronologiques de la livraison">
+      @for (event of sortedEvents(); track event.id; let isLast = $last) {
+        <li class="delivery-timeline__item" [class.is-latest]="isLast">
+          <span class="delivery-timeline__marker" aria-hidden="true"></span>
+          <div class="delivery-timeline__body">
+            <div class="delivery-timeline__top">
+              <app-delivery-status-badge [status]="event.status" />
+              <time class="delivery-timeline__date" [attr.datetime]="event.eventDate">
+                {{ formatDate(event.eventDate) }}
+              </time>
+            </div>
+            <p class="delivery-timeline__desc">
+              {{ event.description || 'Mise à jour du statut de livraison' }}
+            </p>
+            <p class="delivery-timeline__meta">
+              <i class="fa fa-user" aria-hidden="true"></i>
+              <span>Mis à jour par : </span>
+              @if (event.updatedBy) {
+                <span class="delivery-mono">{{ event.updatedBy }}</span>
+              } @else {
+                <span>Système (création initiale)</span>
+              }
+            </p>
+          </div>
+        </li>
+      }
+    </ol>
+  }
+</section>

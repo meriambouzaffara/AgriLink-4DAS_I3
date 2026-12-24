@@ -1,0 +1,428 @@
+<section class="delivery-hero">
+  <div class="container delivery-hero__content">
+    <span class="delivery-hero__subtitle">Logistique &amp; Acheminement AgriLink (MS4)</span>
+    <h1 class="delivery-hero__title">Espace Transporteur</h1>
+    <div class="delivery-hero__brush"></div>
+    <p class="transporter-hero__welcome">
+      Bienvenue <strong>{{ transporterName() }}</strong>. Consultez votre charge active réelle,
+      recherchez une livraison par UUID et mettez à jour son avancement jusqu'à la remise client.
+    </p>
+
+    <div class="transporter-identity-pills">
+      <span class="identity-pill">
+        <i class="fa fa-truck" aria-hidden="true"></i>
+        <span>Rôle : {{ currentRole() || 'TRANSPORTEUR' }}</span>
+      </span>
+      @if (transporterUuid(); as uuid) {
+        <span class="identity-pill">
+          <i class="fa fa-id-badge" aria-hidden="true"></i>
+          <span>Keycloak UUID : <code class="delivery-mono">{{ uuid }}</code></span>
+        </span>
+      }
+    </div>
+  </div>
+</section>
+
+<main class="transporter-page-body">
+  <div class="container">
+    @if (!transporterUuid()) {
+      <app-delivery-feedback
+        variant="error"
+        title="Session transporteur requise"
+        message="Aucun identifiant UUID Keycloak valide n'a été détecté dans votre session. Veuillez vous connecter avec un compte TRANSPORTEUR."
+      />
+    }
+
+    <!-- A. COMPTEUR RÉEL DE LIVRAISONS ACTIVES -->
+    <section class="delivery-card kpi-section" aria-labelledby="active-count-heading">
+      <div class="delivery-card__header">
+        <div>
+          <h2 id="active-count-heading" class="delivery-card__title">
+            <i class="fa fa-chart-line" aria-hidden="true"></i>
+            <span>Livraisons actives</span>
+          </h2>
+          <p class="section-sub">
+            Statistique temps réel retournée par le microservice MS4 (statuts comptabilisés :
+            <strong>Assignée</strong>, <strong>Récupérée</strong>, <strong>En cours de livraison</strong>).
+          </p>
+        </div>
+
+        <button
+          type="button"
+          class="delivery-btn delivery-btn--secondary"
+          [disabled]="countLoading() || !transporterUuid()"
+          (click)="loadActiveCount()"
+        >
+          <i class="fa fa-arrows-rotate" [class.fa-spin]="countLoading()" aria-hidden="true"></i>
+          <span>Actualiser</span>
+        </button>
+      </div>
+
+      @if (countError()) {
+        <app-delivery-feedback
+          variant="error"
+          [message]="countError()!"
+          [dismissible]="true"
+          (dismissed)="countError.set(null)"
+        />
+      }
+
+      @if (countLoading()) {
+        <app-delivery-feedback
+          variant="loading"
+          message="Récupération du nombre de livraisons actives depuis MS4..."
+        />
+      } @else if (activeCount() !== null) {
+        <div class="active-kpi-card" [class.is-zero]="activeCount() === 0">
+          <div class="active-kpi-card__icon" aria-hidden="true">
+            <i class="fa fa-truck-fast"></i>
+          </div>
+          <div class="active-kpi-card__content">
+            <span class="active-kpi-card__label">Nombre actuel de livraisons actives</span>
+            <strong class="active-kpi-card__value">{{ activeCount() }}</strong>
+            @if (activeCount() === 0) {
+              <p class="active-kpi-card__note">
+                Vous n'avez aucune livraison active en cours (compteur = 0).
+              </p>
+            } @else {
+              <p class="active-kpi-card__note">
+                Livraison(s) actuellement aux statuts ASSIGNED, PICKED_UP ou IN_TRANSIT qui vous sont affectées.
+              </p>
+            }
+          </div>
+        </div>
+      }
+    </section>
+
+    <!-- B. LISTE DES LIVRAISONS AFFECTÉES -->
+    <section class="delivery-card" aria-labelledby="assigned-list-heading">
+      <div class="delivery-card__header">
+        <h2 id="assigned-list-heading" class="delivery-card__title">
+          <i class="fa fa-list" aria-hidden="true"></i>
+          <span>Mes livraisons affectées ({{ deliveries().length }})</span>
+        </h2>
+
+        <button
+          type="button"
+          class="delivery-btn delivery-btn--secondary"
+          [disabled]="listLoading() || !transporterUuid()"
+          (click)="loadAssignedDeliveries()"
+        >
+          <i class="fa fa-arrows-rotate" [class.fa-spin]="listLoading()" aria-hidden="true"></i>
+          <span>Actualiser</span>
+        </button>
+      </div>
+
+      @if (listLoading()) {
+        <app-delivery-feedback
+          variant="loading"
+          message="Chargement de vos livraisons affectées..."
+        />
+      } @else if (listError()) {
+        <app-delivery-feedback
+          variant="error"
+          title="Chargement impossible"
+          [message]="listError()!"
+          [dismissible]="true"
+          (dismissed)="listError.set(null)"
+        />
+      } @else if (deliveries().length === 0) {
+        <app-delivery-feedback
+          variant="empty"
+          title="Aucune livraison affectée"
+          message="Aucune livraison n'est actuellement affectée à votre compte transporteur."
+        />
+      } @else {
+        <div class="delivery-table-wrap">
+          <table class="delivery-table">
+            <thead>
+              <tr>
+                <th>Livraison</th>
+                <th>Commande</th>
+                <th>Adresse</th>
+                <th>Date prévue</th>
+                <th>Statut</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of deliveries(); track item.id) {
+                <tr [class.is-selected]="delivery()?.id === item.id">
+                  <td>
+                    <code class="delivery-mono delivery-short-id" [title]="item.id">{{ item.id }}</code>
+                  </td>
+                  <td>
+                    <code class="delivery-mono delivery-short-id" [title]="item.orderId">{{ item.orderId }}</code>
+                  </td>
+                  <td>{{ item.deliveryAddress }}</td>
+                  <td>{{ formatDate(item.expectedDeliveryDate) }}</td>
+                  <td><app-delivery-status-badge [status]="item.status" /></td>
+                  <td>
+                    <button
+                      type="button"
+                      class="delivery-btn delivery-btn--secondary"
+                      (click)="selectDeliveryFromList(item)"
+                    >
+                      Ouvrir
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+
+    <!-- C. RECHERCHE D'UNE LIVRAISON PAR UUID -->
+    <section class="delivery-card" aria-labelledby="search-delivery-heading">
+      <div class="delivery-card__header">
+        <h2 id="search-delivery-heading" class="delivery-card__title">
+          <i class="fa fa-magnifying-glass" aria-hidden="true"></i>
+          <span>Rechercher une livraison</span>
+        </h2>
+
+        <div class="search-mode-switch" role="group" aria-label="Critère de recherche UUID">
+          <button
+            type="button"
+            class="mode-btn"
+            [class.active]="searchMode() === 'delivery'"
+            [attr.aria-pressed]="searchMode() === 'delivery'"
+            (click)="setSearchMode('delivery')"
+          >
+            <i class="fa fa-truck" aria-hidden="true"></i>
+            <span>Par UUID livraison</span>
+          </button>
+          <button
+            type="button"
+            class="mode-btn"
+            [class.active]="searchMode() === 'order'"
+            [attr.aria-pressed]="searchMode() === 'order'"
+            (click)="setSearchMode('order')"
+          >
+            <i class="fa fa-receipt" aria-hidden="true"></i>
+            <span>Par UUID commande</span>
+          </button>
+        </div>
+      </div>
+
+      <app-delivery-search-form
+        [label]="searchMode() === 'delivery' ? 'Identifiant de la livraison (UUID)' : 'Identifiant externe de la commande (UUID)'"
+        [placeholder]="searchMode() === 'delivery' ? 'Ex: 76b1d0e3-ad40-46e3-b3b9-c78d40a4e155' : 'Ex: 11111111-2222-3333-4444-555555555555'"
+        [hint]="searchMode() === 'delivery' ? 'Appelle GET /api/ms4/deliveries/{id}' : 'Appelle GET /api/ms4/deliveries/order/{orderId}'"
+        buttonLabel="Consulter"
+        [loading]="searchLoading()"
+        (searchSubmitted)="onSearch($event)"
+        (searchCleared)="clearSearch()"
+      />
+    </section>
+
+    <!-- ÉTATS DE RECHERCHE -->
+    @if (searchLoading()) {
+      <app-delivery-feedback
+        variant="loading"
+        message="Recherche de la livraison en cours..."
+      />
+    } @else if (searchError()) {
+      <app-delivery-feedback
+        variant="error"
+        title="Livraison non disponible"
+        [message]="searchError()!"
+        [dismissible]="true"
+        (dismissed)="searchError.set(null)"
+      />
+    } @else if (!hasSearched()) {
+      <app-delivery-feedback
+        variant="empty"
+        title="Aucune livraison sélectionnée"
+        message="Saisissez l'UUID d'une livraison (ou d'une commande) ci-dessus pour afficher ses détails, son suivi et les transitions autorisées."
+      />
+    }
+
+    <!-- C. DÉTAILS, ACTIONS STATUT & HISTORIQUE -->
+    @if (delivery(); as currentDelivery) {
+      <app-delivery-details
+        [delivery]="currentDelivery"
+        title="Livraison consultée"
+      />
+
+      <!-- ACTIONS DE TRANSITION TRANSPORTEUR -->
+      <section class="delivery-card" aria-labelledby="status-actions-heading">
+        <div class="delivery-card__header">
+          <h2 id="status-actions-heading" class="delivery-card__title">
+            <i class="fa fa-sliders" aria-hidden="true"></i>
+            <span>Mise à jour du statut</span>
+          </h2>
+          <app-delivery-status-badge [status]="currentDelivery.status" />
+        </div>
+
+        @if (actionSuccess()) {
+          <app-delivery-feedback
+            variant="success"
+            [message]="actionSuccess()!"
+            [dismissible]="true"
+            (dismissed)="actionSuccess.set(null)"
+          />
+        }
+
+        @if (actionError()) {
+          <app-delivery-feedback
+            variant="error"
+            [message]="actionError()!"
+            [dismissible]="true"
+            (dismissed)="actionError.set(null)"
+          />
+        }
+
+        @if (isTerminalStatus()) {
+          <app-delivery-feedback
+            variant="info"
+            [message]="'Cette livraison est au statut terminal « ' + statusLabel(currentDelivery.status) + ' ». Aucune transition supplémentaire n\'est autorisée.'"
+          />
+        } @else if (!currentDelivery.transporterId || currentDelivery.status === 'PENDING') {
+          <app-delivery-feedback
+            variant="info"
+            message="Cette livraison est encore en attente d'affectation. L'affectation d'un transporteur est gérée depuis l'interface d'administration."
+          />
+        } @else if (!isAssignedToCurrentTransporter()) {
+          <app-delivery-feedback
+            variant="error"
+            title="Livraison affectée à un autre transporteur"
+            [message]="'Cette livraison est assignée au transporteur ' + currentDelivery.transporterId + '. Seul le transporteur affecté peut modifier son avancement.'"
+          />
+        } @else if (availableTransitions().length === 0) {
+          <app-delivery-feedback
+            variant="info"
+            message="Aucune action transporteur disponible pour le statut actuel."
+          />
+        } @else {
+          <p class="status-actions-intro">
+            Prochaine étape autorisée depuis <strong>{{ statusLabel(currentDelivery.status) }}</strong> :
+          </p>
+
+          <div class="status-actions-row">
+            @if (nextProgressionStatus(); as nextStatus) {
+              <button
+                type="button"
+                class="delivery-btn delivery-btn--primary"
+                [disabled]="updatingStatus()"
+                (click)="triggerStatusTransition(nextStatus)"
+              >
+                @if (updatingStatus() && !showFailureForm()) {
+                  <i class="fa fa-spinner fa-spin" aria-hidden="true"></i>
+                  <span>Mise à jour...</span>
+                } @else {
+                  <i class="fa" [class]="getActionButtonIcon(nextStatus)" aria-hidden="true"></i>
+                  <span>{{ getActionButtonLabel(nextStatus) }}</span>
+                }
+              </button>
+            }
+
+            @if (canMarkFailed() && !showFailureForm()) {
+              <button
+                type="button"
+                class="delivery-btn delivery-btn--danger"
+                [disabled]="updatingStatus()"
+                (click)="triggerStatusTransition('FAILED')"
+              >
+                <i class="fa fa-exclamation-triangle" aria-hidden="true"></i>
+                <span>{{ getActionButtonLabel('FAILED') }}</span>
+              </button>
+            }
+          </div>
+
+          @if (showFailureForm()) {
+            <form
+              class="failure-reason-box"
+              [formGroup]="failureForm"
+              (ngSubmit)="submitFailureStatus()"
+              novalidate
+            >
+              <div class="delivery-field">
+                <label class="delivery-label" for="transporter-failure-reason">
+                  Motif d'échec obligatoire *
+                </label>
+                <textarea
+                  id="transporter-failure-reason"
+                  rows="3"
+                  maxlength="255"
+                  formControlName="failureReason"
+                  class="delivery-textarea"
+                  [class.invalid]="
+                    failureForm.controls.failureReason.touched &&
+                    failureForm.controls.failureReason.invalid
+                  "
+                  placeholder="Ex: Destinataire absent lors du passage, adresse introuvable..."
+                  [attr.aria-invalid]="
+                    failureForm.controls.failureReason.touched &&
+                    failureForm.controls.failureReason.invalid
+                  "
+                  aria-describedby="failure-reason-count failure-reason-error"
+                ></textarea>
+                <div class="failure-reason-meta">
+                  <small id="failure-reason-count" class="delivery-field-hint">
+                    {{ failureForm.controls.failureReason.value.length }} / 255 caractères
+                  </small>
+                </div>
+
+                @if (
+                  failureForm.controls.failureReason.touched &&
+                  failureForm.controls.failureReason.hasError('required')
+                ) {
+                  <small id="failure-reason-error" class="delivery-field-error" role="alert">
+                    La raison d'échec (failureReason) est obligatoire pour passer au statut Échouée.
+                  </small>
+                } @else if (
+                  failureForm.controls.failureReason.touched &&
+                  failureForm.controls.failureReason.hasError('maxlength')
+                ) {
+                  <small id="failure-reason-error" class="delivery-field-error" role="alert">
+                    Le motif d'échec ne doit pas dépasser 255 caractères.
+                  </small>
+                }
+              </div>
+
+              <div class="failure-reason-actions">
+                <button
+                  type="button"
+                  class="delivery-btn delivery-btn--secondary"
+                  [disabled]="updatingStatus()"
+                  (click)="cancelFailureForm()"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  class="delivery-btn delivery-btn--danger"
+                  [disabled]="updatingStatus()"
+                >
+                  @if (updatingStatus()) {
+                    <i class="fa fa-spinner fa-spin" aria-hidden="true"></i>
+                    <span>Enregistrement...</span>
+                  } @else {
+                    <i class="fa fa-exclamation-triangle" aria-hidden="true"></i>
+                    <span>Confirmer l'échec</span>
+                  }
+                </button>
+              </div>
+            </form>
+          }
+        }
+      </section>
+
+      @if (trackingError()) {
+        <app-delivery-feedback
+          variant="error"
+          [message]="trackingError()!"
+          [dismissible]="true"
+          (dismissed)="trackingError.set(null)"
+        />
+      }
+
+      <app-delivery-tracking-timeline
+        [events]="trackingEvents()"
+        [loading]="trackingLoading()"
+      />
+    }
+  </div>
+</main>

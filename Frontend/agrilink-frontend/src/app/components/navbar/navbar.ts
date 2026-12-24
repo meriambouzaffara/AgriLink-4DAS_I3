@@ -4,6 +4,16 @@ import { RouterModule, Router, NavigationEnd } from '@angular/router';
 import { filter } from 'rxjs';
 import { CartService } from '../../services/cart.service';
 import { AuthService } from '../../services/auth.service';
+import { UserRole } from '../../models/user.model';
+
+interface NavLinkItem {
+  label: string;
+  href: string;
+  isFarmer?: boolean;
+  isCoop?: boolean;
+  isAdmin?: boolean;
+  roles?: UserRole[];
+}
 
 @Component({
   selector: 'app-navbar',
@@ -22,13 +32,16 @@ export class Navbar {
   userMenuOpen = signal(false);
   isHomePage = signal(true);
 
-  navLinks = [
+  navLinks: NavLinkItem[] = [
     { label: 'Accueil', href: '/' },
     { label: 'Marketplace', href: '/marketplace' },
     { label: 'Espace Agriculteur', href: '/espace-agriculteur', isFarmer: true, isCoop: false },
     { label: 'Espace Coopérative', href: '/espace-cooperative', isFarmer: false, isCoop: true },
     { label: 'Offres Producteurs', href: '/product/orange-maltaise-succulente', isFarmer: false, isCoop: false },
+    { label: 'Mes livraisons', href: '/espace-transporteur', roles: ['TRANSPORTEUR'] },
+    { label: 'Suivi de livraison', href: '/suivi-livraison', roles: ['CLIENT'] },
     { label: 'Admin', href: '/admin/users', isFarmer: false, isCoop: false, isAdmin: true },
+    { label: 'Gestion des livraisons', href: '/admin/deliveries', roles: ['ADMIN'] },
     { label: 'Qualité & Certifications', href: '/espace-qualite', isFarmer: false, isCoop: false },
   ];
 

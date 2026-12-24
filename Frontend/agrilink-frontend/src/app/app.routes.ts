@@ -19,6 +19,9 @@ import { QualityControlForm } from './components/quality/quality-control-form/qu
 import { Certifications } from './components/quality/certifications/certifications';
 import { CertificationForm } from './components/quality/certification-form/certification-form';
 import { QualityReports } from './components/quality/quality-reports/quality-reports';
+import { TransporterDashboard } from './pages/delivery/transporter/transporter-dashboard';
+import { ClientDeliveryTracking } from './pages/delivery/client/client-delivery-tracking';
+import { AdminDeliveryManagement } from './pages/delivery/admin/admin-delivery-management';
 import { authGuard } from './guards/auth.guard';
 import { roleGuard } from './guards/role.guard';
 
@@ -133,6 +136,25 @@ export const routes: Routes = [
     path: 'admin/users',
     loadComponent: () => import('./components/ms1/admin-dashboard/admin-dashboard').then((m) => m.AdminDashboard),
     canActivate: [roleGuard],
+    data: { roles: ['ADMIN'], redirectToLoginOnForbidden: true }
+  },
+  // MS4 - Delivery Management (Transporteur, Client, Admin)
+  {
+    path: 'espace-transporteur',
+    component: TransporterDashboard,
+    canActivate: [authGuard, roleGuard],
+    data: { roles: ['TRANSPORTEUR'], redirectToLoginOnForbidden: true }
+  },
+  {
+    path: 'suivi-livraison',
+    component: ClientDeliveryTracking,
+    canActivate: [authGuard, roleGuard],
+    data: { roles: ['CLIENT'], redirectToLoginOnForbidden: true }
+  },
+  {
+    path: 'admin/deliveries',
+    component: AdminDeliveryManagement,
+    canActivate: [authGuard, roleGuard],
     data: { roles: ['ADMIN'], redirectToLoginOnForbidden: true }
   },
   { path: '**', redirectTo: '' }

@@ -1,0 +1,45 @@
+@if (variant() === 'loading' || variant() === 'empty') {
+  <div
+    class="feedback-panel"
+    [class]="'feedback-panel feedback-' + variant()"
+    role="status"
+    aria-live="polite"
+  >
+    <i class="fa feedback-panel__icon" [class]="iconClass()" aria-hidden="true"></i>
+    @if (title()) {
+      <h3 class="feedback-panel__title">{{ title() }}</h3>
+    }
+    @if (message()) {
+      <p class="feedback-panel__message">{{ message() }}</p>
+    }
+  </div>
+} @else {
+  <div
+    class="feedback-banner"
+    [class]="'feedback-banner feedback-' + variant()"
+    [attr.role]="isAlert() ? 'alert' : 'status'"
+    [attr.aria-live]="isAlert() ? 'assertive' : 'polite'"
+  >
+    <div class="feedback-banner__content">
+      <i class="fa" [class]="iconClass()" aria-hidden="true"></i>
+      <div>
+        @if (title()) {
+          <strong class="feedback-banner__title">{{ title() }}</strong>
+        }
+        @if (message()) {
+          <p class="feedback-banner__message">{{ message() }}</p>
+        }
+      </div>
+    </div>
+    @if (dismissible()) {
+      <button
+        type="button"
+        class="feedback-banner__close"
+        aria-label="Fermer le message"
+        (click)="onDismiss()"
+      >
+        ×
+      </button>
+    }
+  </div>
+}
