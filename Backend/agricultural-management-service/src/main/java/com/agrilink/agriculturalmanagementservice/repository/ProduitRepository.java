@@ -13,4 +13,8 @@ public interface ProduitRepository extends JpaRepository<Produit, UUID> {
     List<Produit> findByCreeParAgriculteurId(UUID creeParAgriculteurId);
 
     boolean existsByCreeParAgriculteurId(UUID creeParAgriculteurId);
+
+    boolean existsByDesignationIgnoreCase(String designation);
+
+    boolean existsByDesignationIgnoreCaseAndIdNot(String designation, UUID id);
 }

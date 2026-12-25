@@ -56,6 +56,11 @@ public class ProduitServiceImpl implements ProduitService {
         if (dto.designation() == null || dto.designation().isBlank()) {
             throw new DonneesInvalidesException("La désignation du produit est obligatoire");
         }
+        String designationNormalisee = dto.designation().trim();
+        if (produitRepository.existsByDesignationIgnoreCase(designationNormalisee)) {
+            throw new ConflitMetierException(
+                    "Un produit avec la désignation '" + designationNormalisee + "' existe déjà. Veuillez le sélectionner pour créer une offre.");
+        }
         if (dto.categorie() == null) {
             throw new DonneesInvalidesException("La catégorie du produit est obligatoire");
         }
@@ -66,6 +71,7 @@ public class ProduitServiceImpl implements ProduitService {
         securiteService.validerAccesAgriculteur(dto.creeParAgriculteurId());
 
         Produit produit = produitMapper.toEntity(dto);
+        produit.setDesignation(designationNormalisee);
 
         // Upload de l'image sur Cloudinary si fournie
         if (image != null && !image.isEmpty()) {
@@ -110,11 +116,17 @@ public class ProduitServiceImpl implements ProduitService {
         if (dto.designation() == null || dto.designation().isBlank()) {
             throw new DonneesInvalidesException("La désignation du produit est obligatoire");
         }
+        String designationNormalisee = dto.designation().trim();
+        if (produitRepository.existsByDesignationIgnoreCaseAndIdNot(designationNormalisee, id)) {
+            throw new ConflitMetierException(
+                    "Un autre produit avec la désignation '" + designationNormalisee + "' existe déjà.");
+        }
         if (dto.categorie() == null) {
             throw new DonneesInvalidesException("La catégorie du produit est obligatoire");
         }
 
         produitMapper.updateEntityFromDto(produit, dto);
+        produit.setDesignation(designationNormalisee);
 
         // Remplacement de l'image si un nouveau fichier est transmis
         if (image != null && !image.isEmpty()) {
