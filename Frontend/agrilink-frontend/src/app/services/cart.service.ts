@@ -1,29 +1,81 @@
 import { computed, effect, inject, Injectable, signal } from '@angular/core';
-import { CartItem } from '../models/cart.model';
-import { DevProduct } from '../models/order.model';
+import { CartItem, CartOffer } from '../models/cart.model';
 import { AuthService } from './auth.service';
-import { addCartProduct, readCart, setCartQuantity, subtotalMillis, toMillis, totalMillis } from './cart-state';
+import {
+  addCartProduct,
+  mergeCarts,
+  readCart,
+  removeOffer,
+  setCartQuantity,
+  totalMillis,
+} from './cart-state';
+
+const guestKey = 'agrilink.ms3.cart.v3.guest';
+
 @Injectable({ providedIn: 'root' })
 export class CartService {
-  private readonly auth=inject(AuthService);
-  private activeKey='';
-  private readonly state=signal<CartItem[]>([]);
-  readonly items=this.state.asReadonly();
-  readonly lineCount=computed(()=>this.state().length);
-  readonly estimatedTotalMillis=computed(()=>totalMillis(this.state()));
-  constructor(){effect(()=>{
-    const id=this.auth.session()?.keycloakId;
-    const key=id?`agrilink.ms3.cart.v2.${id}`:'';
-    if(key!==this.activeKey){this.activeKey=key;this.state.set(this.restore(key));}
-    try{if(key&&typeof localStorage!=='undefined')localStorage.setItem(key,JSON.stringify(this.state()));}catch{/* in-memory fallback */}
-  });}
-  private restore(key:string):CartItem[]{try{return key&&typeof localStorage!=='undefined'?readCart(localStorage.getItem(key)):[];}catch{return [];}}
-  subtotalMillis(item:CartItem):number{return subtotalMillis(item);}
-  add(product:DevProduct,quantity:number):void{this.state.set(addCartProduct(this.state(),product,quantity));}
-  remove(id:number):void{this.state.update(items=>items.filter(i=>i.productId!==id));}
-  setQuantity(id:number,quantity:number):void{this.state.set(setCartQuantity(this.state(),id,quantity));}
-  increase(id:number):void{const i=this.state().find(x=>x.productId===id);if(i)this.setQuantity(id,(toMillis(i.quantity)+1000)/1000);}
-  decrease(id:number):void{const i=this.state().find(x=>x.productId===id);if(i&&toMillis(i.quantity)>1000)this.setQuantity(id,(toMillis(i.quantity)-1000)/1000);}
-  clear():void{this.state.set([]);}
-  reconcileCatalog(products:DevProduct[]):void{const byId=new Map(products.map(p=>[p.id,p]));this.state.update(items=>items.map(i=>{const p=byId.get(i.productId);return p?{...i,name:p.name,unitPrice:p.unitPrice,availableQuantity:p.availableQuantity}:{...i,availableQuantity:0};}));}
+  private readonly auth = inject(AuthService);
+  private readonly state = signal<CartItem[]>([]);
+  private activeKey = '';
+  private readonly memory = new Map<string, CartItem[]>();
+  readonly items = this.state.asReadonly();
+  readonly lineCount = computed(() => this.items().length);
+  readonly estimatedTotalMillis = computed(() => totalMillis(this.items()));
+
+  constructor() {
+    this.syncScope();
+    effect(() => this.syncScope());
+  }
+
+  private syncScope(): void {
+    const session = this.auth.session();
+    const client = session?.primaryRole === 'CLIENT' && session.keycloakId;
+    const key = client ? `agrilink.ms3.cart.v3.${client}` : guestKey;
+    if (key === this.activeKey) return;
+    this.activeKey = key;
+    const items = this.restore(key);
+    const guest = client ? this.restore(guestKey) : [];
+    if (guest.length) {
+      this.replace(mergeCarts(items, guest));
+      this.store(guestKey, []);
+    } else this.state.set(items);
+  }
+
+  private restore(key: string): CartItem[] {
+    try {
+      return this.memory.get(key) ?? readCart(localStorage.getItem(key));
+    } catch {
+      return [];
+    }
+  }
+
+  private store(key: string, items: CartItem[]): void {
+    this.memory.set(key, items);
+    try {
+      if (items.length) localStorage.setItem(key, JSON.stringify(items));
+      else localStorage.removeItem(key);
+    } catch {
+      /* Private browsing can disable storage. */
+    }
+  }
+
+  replace(items: CartItem[]): void {
+    this.state.set(items);
+    this.store(this.activeKey, items);
+  }
+
+  add(offer: CartOffer, quantity: number): void {
+    this.syncScope();
+    this.replace(addCartProduct(this.items(), offer, quantity));
+  }
+
+  remove(id: string): void {
+    this.replace(removeOffer(this.items(), id));
+  }
+  setQuantity(id: string, quantity: number): void {
+    this.replace(setCartQuantity(this.items(), id, quantity));
+  }
+  clear(): void {
+    this.replace([]);
+  }
 }

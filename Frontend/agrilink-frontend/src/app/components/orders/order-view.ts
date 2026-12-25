@@ -28,3 +28,11 @@ export function orderDate(value: string): string {
 export function orderMoney(value: number): string {
   return Number.isFinite(value) ? value.toFixed(3) : '—';
 }
+
+const legacyNames: Record<number, string> = {
+  101: 'Tomates', 102: 'Pommes de terre', 103: 'Carottes', 104: 'Oignons', 105: 'Pommes',
+};
+
+export function lineName(names: Record<number, string>, id: number): string {
+  return names[id] || legacyNames[id] || `Produit n° ${id}`;
+}

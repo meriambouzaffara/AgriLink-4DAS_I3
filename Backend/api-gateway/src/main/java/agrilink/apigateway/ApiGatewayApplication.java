@@ -26,7 +26,8 @@ public class ApiGatewayApplication {
     public RouteLocator gatewayRoutes(RouteLocatorBuilder builder) {
         return builder.routes()
                 .route("agricultural-management-service", r -> r.path("/api/ms2/**")
-                        .uri("http://localhost:8082"))
+                        .filters(f -> f.filter(new Ms2IdentityFilter()))
+                        .uri("lb://agricultural-management-service"))
                 .route("Customer-relations-service", r -> r.path("/api/ms7/**")
                         .uri("lb://customer-relations-service"))
                 .route("user-management-service", r -> r.path("/api/ms1/**")

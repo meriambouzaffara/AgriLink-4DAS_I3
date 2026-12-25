@@ -2,9 +2,8 @@ import { Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { OrderResponse } from '../../models/order.model';
-import { CustomerContextService } from '../../services/customer-context.service';
 import { OrderApiService } from '../../services/order-api.service';
-import { DELIVERY_STAGES, ORDER_STATUS_LABELS, canCancelOrder, canConfirmOrder, orderDate, orderMoney, orderStageIndex } from './order-view';
+import { DELIVERY_STAGES, ORDER_STATUS_LABELS, lineName, canCancelOrder, canConfirmOrder, orderDate, orderMoney, orderStageIndex } from './order-view';
 
 @Component({
   selector: 'app-order-details',
@@ -16,7 +15,7 @@ import { DELIVERY_STAGES, ORDER_STATUS_LABELS, canCancelOrder, canConfirmOrder, 
 export class OrderDetails {
   private readonly route = inject(ActivatedRoute);
   private readonly api = inject(OrderApiService);
-  readonly customer = inject(CustomerContextService);
+
   readonly order = signal<OrderResponse | null>(null);
   readonly productNames = signal<Record<number, string>>({});
   readonly loading = signal(true);
@@ -43,15 +42,9 @@ export class OrderDetails {
         this.load(id);
       }
     });
-    if (this.customer.developmentMode) {
-      this.api.getDevelopmentProducts().subscribe({
-        next: products => this.productNames.set(Object.fromEntries(products.map(p => [p.id, p.name]))),
-        error: () => this.productNames.set({}),
-      });
-    }
   }
 
-  productName(id: number): string { return this.productNames()[id] ?? `Produit n° ${id}`; }
+  productName(id: number): string { return lineName(this.productNames(), id); }
   stageIndex(order: OrderResponse): number { return orderStageIndex(order.statut); }
 
   refresh(): void {
@@ -64,7 +57,13 @@ export class OrderDetails {
     this.error.set('');
     this.actionError.set('');
     this.api.getOrder(id).subscribe({
-      next: order => { this.order.set(order); this.loading.set(false); },
+      next: order => {
+        this.order.set(order);
+        this.loading.set(false);
+        this.api.productNames([order]).subscribe(names => {
+          if (this.order()?.id === id) this.productNames.set(names);
+        });
+      },
       error: error => {
         this.error.set(/^Order \d+ not found/.test(error.message) ? 'Commande introuvable.' : error.message);
         this.loading.set(false);

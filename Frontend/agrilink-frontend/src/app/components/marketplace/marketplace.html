@@ -31,13 +31,13 @@
       <button class="action-circle" title="Favoris">
         <i class="fa fa-heart"></i>
       </button>
-      <a class="cart-summary" routerLink="/panier" aria-label="Ouvrir le panier de développement">
+      <a class="cart-summary" routerLink="/panier" aria-label="Ouvrir le panier">
         <div class="action-circle cart-circle">
           <i class="fa fa-shopping-basket"></i>
           <span class="cart-count">{{ cart.lineCount() }}</span>
         </div>
         <div class="cart-price-info">
-          <span class="cart-label">Panier démo MS3</span>
+          <span class="cart-label">Mon panier</span>
           <span class="cart-amount">{{ formatMillis(cart.estimatedTotalMillis()) }} TND estimés</span>
         </div>
       </a>
@@ -60,7 +60,7 @@
       @if (auth.hasAnyRole(['AGRICULTEUR'])) {
         <li><a routerLink="/espace-agriculteur">🚜 Espace Agriculteur</a></li>
       }
-      <li><a routerLink="/product/orange-maltaise-succulente">Offres Producteurs</a></li>
+      <li><a routerLink="/marketplace">Offres Producteurs</a></li>
       <li><a routerLink="/services">Nos Services</a></li>
       <li><a routerLink="/contact">Contact</a></li>
     </ul>

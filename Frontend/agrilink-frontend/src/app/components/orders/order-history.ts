@@ -1,9 +1,8 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { OrderResponse, OrderStatus } from '../../models/order.model';
-import { CustomerContextService } from '../../services/customer-context.service';
 import { OrderApiService } from '../../services/order-api.service';
-import { ORDER_STATUS_LABELS, orderDate, orderMoney } from './order-view';
+import { ORDER_STATUS_LABELS, lineName, orderDate, orderMoney } from './order-view';
 
 @Component({
   selector: 'app-order-history',
@@ -14,7 +13,8 @@ import { ORDER_STATUS_LABELS, orderDate, orderMoney } from './order-view';
 })
 export class OrderHistory {
   private readonly api = inject(OrderApiService);
-  readonly customer = inject(CustomerContextService);
+  readonly productNames = signal<Record<number, string>>({});
+  productName(id: number): string { return lineName(this.productNames(), id); }
   readonly orders = signal<OrderResponse[]>([]);
   readonly loading = signal(true);
   readonly error = signal('');
@@ -36,6 +36,7 @@ export class OrderHistory {
     this.error.set('');
     this.api.getCustomerOrders().subscribe({
       next: orders => {
+        this.api.productNames(orders).subscribe(names => this.productNames.set(names));
         this.orders.set([...orders].sort((a, b) =>
           b.dateCommande.localeCompare(a.dateCommande) || b.id - a.id));
         this.loading.set(false);

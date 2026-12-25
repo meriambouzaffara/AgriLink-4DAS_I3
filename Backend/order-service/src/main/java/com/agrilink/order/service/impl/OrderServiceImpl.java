@@ -73,7 +73,7 @@ public class OrderServiceImpl implements OrderService {
                     || product.availableQuantity() == null || product.availableQuantity().signum() < 0)
                 throw new BusinessException("Product information is unavailable for " + entry.getKey());
             checkedPrice(product.unitPrice());
-            if (!products.isAvailable(entry.getKey(), entry.getValue()))
+            if (product.availableQuantity().compareTo(entry.getValue()) < 0)
                 throw new BusinessException("Insufficient stock for product " + entry.getKey());
             info.put(entry.getKey(), product);
         }
@@ -143,7 +143,7 @@ public class OrderServiceImpl implements OrderService {
             order.setExternalCustomerId(externalCustomerId);
         List<StockItem> items = stockItems(order);
         products.reserveStock(orderId, items);
-        onRollback(() -> products.releaseStock(orderId));
+        if (!products.participatesInOrderTransaction()) onRollback(() -> products.releaseStock(orderId));
         try {
             order.setStatut(OrderStatus.CONFIRMED);
             Order saved = orders.saveAndFlush(order);
@@ -152,7 +152,7 @@ public class OrderServiceImpl implements OrderService {
             return response;
         } catch (RuntimeException failure) {
             order.setStatut(OrderStatus.PENDING);
-            products.releaseStock(orderId);
+            if (!products.participatesInOrderTransaction()) products.releaseStock(orderId);
             throw failure;
         }
     }
@@ -173,7 +173,7 @@ public class OrderServiceImpl implements OrderService {
             throw new BusinessException("No matching live stock reservation for order " + orderId);
         boolean[] restored = {false};
         Runnable restore = () -> {
-            if (!restored[0]) {
+            if (!products.participatesInOrderTransaction() && !restored[0]) {
                 products.reserveStock(orderId, items);
                 restored[0] = true;
             }

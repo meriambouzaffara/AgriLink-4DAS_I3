@@ -22,9 +22,14 @@ export interface OrderRequest {
   lignes: { produitId: number; quantite: number }[];
 }
 
-export interface DevProduct {
-  id: number;
+export interface CatalogReference {
+  produitId: number;
+  offerId: string;
+  productId: string;
+  farmerId: string;
   name: string;
+  category: string;
+  imageUrl: string | null;
   unitPrice: number;
-  availableQuantity: number;
+  availableQuantity: number | null;
 }

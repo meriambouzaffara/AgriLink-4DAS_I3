@@ -254,7 +254,7 @@ export class AgriculturalApiService {
 
     switch (err.status) {
       case 0:
-        return "Impossible de joindre l'API Gateway (port 9000) ou le service agricultural-management-service (port 8082).";
+        return "Le catalogue est indisponible. Vérifiez la connexion à la passerelle sur le port 9000.";
       case 400:
         return backendMessage || 'Données invalides pour le service agricole.';
       case 401:
@@ -264,7 +264,9 @@ export class AgriculturalApiService {
       case 404:
         return backendMessage || 'Produit, offre ou récolte introuvable.';
       case 409:
-        return backendMessage || 'Conflit métier : opération impossible dans cet état.';
+        return err.url?.includes('/products/')
+          ? 'Suppression impossible si des récoltes ou des offres sont associées au produit. ' + backendMessage
+          : backendMessage || 'Opération impossible dans cet état.';
       default:
         return backendMessage || fallback;
     }

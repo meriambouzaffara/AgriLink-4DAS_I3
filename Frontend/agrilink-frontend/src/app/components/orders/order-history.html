@@ -36,7 +36,7 @@
       <div class="state empty"><i class="fa fa-box-open" aria-hidden="true"></i>
         <h2>Aucune commande pour le moment</h2>
         <p>Vos futures commandes apparaîtront ici.</p>
-        <a class="btn-primary" routerLink="/panier">Découvrir les produits</a>
+        <a class="btn-primary" routerLink="/marketplace">Découvrir les produits</a>
       </div>
     }
     @else if (!visibleOrders().length) {
@@ -52,7 +52,7 @@
                 <p>{{ date(order.dateCommande) }} · {{ order.lignes.length }} article(s)</p>
                 <div class="line-previews" aria-label="Références des produits commandés">
                   @for (line of order.lignes.slice(0, 3); track line.id) {
-                    <span class="preview-thumb" [attr.data-product]="line.produitId" [title]="'Produit n° ' + line.produitId"><i class="fa fa-leaf" aria-hidden="true"></i></span>
+                    <span class="line-label">{{ productName(line.produitId) }} · {{ line.quantite }} kg</span>
                   }
                   @if (order.lignes.length > 3) { <span class="preview-more">+{{ order.lignes.length - 3 }}</span> }
                 </div></div>

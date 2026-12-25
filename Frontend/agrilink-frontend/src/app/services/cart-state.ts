@@ -1,69 +1,116 @@
-import type { CartItem } from '../models/cart.model';
-import type { DevProduct, OrderRequest } from '../models/order.model';
-const LIMIT=99_999_999_999;
-export function toMillis(value:number):number {
-  if(!Number.isFinite(value)||value<0) throw new Error('Nombre invalide.');
-  const raw=value.toString();
-  if(!/^\d+(?:\.\d{1,3})?$/.test(raw)) throw new Error('Trois décimales maximum.');
-  const [whole,fraction='']=raw.split('.');
-  const n=Number(whole)*1000+Number(fraction.padEnd(3,'0'));
-  if(!Number.isSafeInteger(n)||n>LIMIT) throw new Error('Valeur trop élevée.');
+import type { CartItem, CartOffer } from '../models/cart.model';
+import type { OrderRequest } from '../models/order.model';
+const LIMIT = 99_999_999_999;
+export function toMillis(value: number): number {
+  if (!Number.isFinite(value) || value < 0) throw new Error('Nombre invalide.');
+  const raw = value.toString();
+  if (!/^\d+(?:\.\d{1,3})?$/.test(raw)) throw new Error('Trois décimales maximum.');
+  const [whole, fraction = ''] = raw.split('.');
+  const n = Number(whole) * 1000 + Number(fraction.padEnd(3, '0'));
+  if (!Number.isSafeInteger(n) || n > LIMIT) throw new Error('Valeur trop élevée.');
   return n;
 }
-export function formatMillis(value:number):string { return (value/1000).toFixed(3); }
-export function subtotalMillis(item:CartItem):number {
-  const n=toMillis(item.unitPrice)*toMillis(item.quantity);
-  if(!Number.isSafeInteger(n)) throw new Error('Montant trop élevé.');
-  return Math.floor((n+500)/1000); // HALF_UP
+export function formatMillis(value: number): string {
+  return (value / 1000).toFixed(3);
 }
-export function totalMillis(items:CartItem[]):number {
-  return items.reduce((sum,item)=>{const n=sum+subtotalMillis(item);if(!Number.isSafeInteger(n))throw new Error('Montant trop élevé.');return n;},0);
+export function subtotalMillis(item: CartItem): number {
+  const n = toMillis(item.unitPrice) * toMillis(item.quantity);
+  if (!Number.isSafeInteger(n)) throw new Error('Montant trop élevé.');
+  return Math.floor((n + 500) / 1000); // HALF_UP
 }
-export function validProduct(p:DevProduct):boolean {
-  try{return Number.isSafeInteger(p.id)&&p.id>0&&typeof p.name==='string'&&!!p.name.trim()&&toMillis(p.unitPrice)>0&&toMillis(p.availableQuantity)>=0;}catch{return false;}
+export function totalMillis(items: CartItem[]): number {
+  return items.reduce((sum, item) => {
+    const n = sum + subtotalMillis(item);
+    if (!Number.isSafeInteger(n)) throw new Error('Montant trop élevé.');
+    return n;
+  }, 0);
 }
-export function validCartItem(i:CartItem):boolean {
-  try{return Number.isSafeInteger(i.productId)&&i.productId>0&&typeof i.name==='string'&&!!i.name.trim()&&toMillis(i.unitPrice)>0&&toMillis(i.availableQuantity)>=0&&toMillis(i.quantity)>0;}catch{return false;}
+function validOffer(item: CartOffer): boolean {
+  return (
+    [item.offerId, item.productId, item.farmerId, item.name].every(
+      (v) => typeof v === 'string' && v.trim(),
+    ) &&
+    toMillis(item.unitPrice) > 0 &&
+    toMillis(item.availableQuantity) >= 0
+  );
 }
-export function readCart(raw:string|null):CartItem[] {
-  if(!raw)return [];
-  try{const items:unknown=JSON.parse(raw);if(!Array.isArray(items)||items.length>100)return [];
-    const ids=new Set<number>();
-    for(const item of items){if(!item||typeof item!=='object'||!validCartItem(item as CartItem))return [];
-      const id=(item as CartItem).productId;if(ids.has(id))return [];ids.add(id);}
-    return items as CartItem[];
-  }catch{return [];}
+
+export function readCart(raw: string | null): CartItem[] {
+  if (!raw) return [];
+  try {
+    const items: CartItem[] = JSON.parse(raw);
+    if (!Array.isArray(items) || items.some((i) => !validOffer(i) || !toMillis(i.quantity))) return [];
+    if (new Set(items.map((i) => i.offerId)).size !== items.length) return [];
+    totalMillis(items);
+    return items;
+  } catch {
+    return [];
+  }
 }
-export function setCartQuantity(items:CartItem[],id:number,quantity:number):CartItem[] {
-  const found=items.find(i=>i.productId===id);if(!found)throw new Error('Produit absent du panier.');
-  if(toMillis(quantity)<=0)throw new Error('La quantité doit être positive.');
-  if(toMillis(quantity)>toMillis(found.availableQuantity))throw new Error('Stock disponible insuffisant.');
-  return items.map(i=>i.productId===id?{...i,quantity}:i);
+
+function checked(items: CartItem[]): CartItem[] {
+  totalMillis(items);
+  return items;
 }
-export function addCartProduct(items:CartItem[],product:DevProduct,quantity:number):CartItem[] {
-  if(!validProduct(product))throw new Error('Produit indisponible.');
-  if(toMillis(quantity)<=0)throw new Error('La quantité doit être positive.');
-  const existing=items.find(i=>i.productId===product.id);
-  const next=(existing?toMillis(existing.quantity):0)+toMillis(quantity);
-  if(next>toMillis(product.availableQuantity))throw new Error('Stock disponible insuffisant.');
-  const updated:CartItem={productId:product.id,name:product.name,unitPrice:product.unitPrice,availableQuantity:product.availableQuantity,quantity:next/1000};
-  return existing?items.map(i=>i.productId===product.id?updated:i):[...items,updated];
+
+export function setCartQuantity(items: CartItem[], id: string, quantity: number): CartItem[] {
+  const item = items.find((i) => i.offerId === id);
+  if (!item) throw new Error('Offre absente du panier.');
+  if (!toMillis(quantity)) throw new Error('La quantité doit être positive.');
+  if (quantity > item.availableQuantity) throw new Error('Stock disponible insuffisant.');
+  return checked(items.map((i) => (i === item ? { ...i, quantity } : i)));
 }
-export function validateCart(items:CartItem[]):void {
-  if(!items.length)throw new Error('Le panier est vide.');
-  if(items.some(i=>!validCartItem(i)||toMillis(i.quantity)>toMillis(i.availableQuantity)))throw new Error('Produit indisponible ou stock insuffisant.');
+
+export function addCartProduct(items: CartItem[], offer: CartOffer, quantity: number): CartItem[] {
+  if (!validOffer(offer)) throw new Error('Offre indisponible.');
+  if (!toMillis(quantity)) throw new Error('La quantité doit être positive.');
+  const existing = items.find((i) => i.offerId === offer.offerId);
+  const sum = toMillis(existing?.quantity ?? 0) + toMillis(quantity);
+  if (sum > toMillis(offer.availableQuantity)) throw new Error('Stock disponible insuffisant.');
+  const line = { ...offer, quantity: sum / 1000 };
+  return checked(existing ? items.map((i) => (i === existing ? line : i)) : [...items, line]);
 }
+
+export function removeOffer(items: CartItem[], id: string): CartItem[] {
+  return items.filter((item) => item.offerId !== id);
+}
+
+export function mergeCarts(client: CartItem[], guest: CartItem[]): CartItem[] {
+  const lines = new Map(client.map((item) => [item.offerId, item]));
+  for (const item of guest) {
+    const old = lines.get(item.offerId);
+    if (!old) lines.set(item.offerId, item);
+    else {
+      const sum = toMillis(old.quantity) + toMillis(item.quantity);
+      // Keep an unavailable line visible for removal, never persist a zero quantity.
+      lines.set(item.offerId, {
+        ...item,
+        quantity: item.availableQuantity ? Math.min(item.availableQuantity, sum / 1000) : old.quantity,
+      });
+    }
+  }
+  return checked([...lines.values()]);
+}
+
 export function addressError(address: string): string {
-  const length = address.trim().length;
-  if (!length) return 'Saisissez une adresse de livraison.';
-  return length > 255 ? 'L’adresse de livraison ne doit pas dépasser 255 caractères.' : '';
+  if (!address.trim()) return 'Saisissez une adresse de livraison.';
+  if (/\p{Cc}/u.test(address)) return 'Utilisez uniquement des caractères imprimables.';
+  return address.trim().length > 255 ? 'L’adresse de livraison ne doit pas dépasser 255 caractères.' : '';
 }
+
 export function toOrderRequest(items: CartItem[], address: string): OrderRequest {
-  validateCart(items);
+  if (!items.length) throw new Error('Le panier est vide.');
   const error = addressError(address);
   if (error) throw new Error(error);
   return {
     deliveryAddress: address.trim(),
-    lignes: items.map(i => ({ produitId: i.productId, quantite: i.quantity })),
+    lignes: items.map((item) => {
+      if (!validOffer(item) || !toMillis(item.quantity) || item.quantity > item.availableQuantity)
+        throw new Error(`${item.name} : stock insuffisant (${item.availableQuantity} kg disponibles).`);
+      const produitId = item.ms3ProduitId;
+      if (!produitId || !Number.isSafeInteger(produitId) || produitId < 1000)
+        throw new Error(`Offre non vérifiée pour ${item.name}.`);
+      return { produitId, quantite: item.quantity };
+    }),
   };
 }

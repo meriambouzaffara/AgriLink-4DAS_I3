@@ -1,0 +1,9 @@
+spring:
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:ms2-ledger.sql
+  datasource:
+    hikari:
+      # Re-read committed reservations after acquiring each offer's row lock.
+      transaction-isolation: TRANSACTION_READ_COMMITTED

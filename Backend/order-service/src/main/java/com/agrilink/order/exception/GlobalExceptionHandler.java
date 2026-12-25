@@ -27,9 +27,8 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.UNAUTHORIZED, exception.getMessage(), request, Map.of());
     }
 
-    @ExceptionHandler(IdentityServiceUnavailableException.class)
-    public ResponseEntity<ErrorResponse> identityServiceUnavailable(IdentityServiceUnavailableException exception,
-                                                                    HttpServletRequest request) {
+    @ExceptionHandler({IdentityServiceUnavailableException.class, CatalogUnavailableException.class})
+    public ResponseEntity<ErrorResponse> serviceUnavailable(RuntimeException exception, HttpServletRequest request) {
         return error(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage(), request, Map.of());
     }
 

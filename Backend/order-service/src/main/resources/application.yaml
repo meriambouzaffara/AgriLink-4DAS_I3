@@ -6,9 +6,6 @@ eureka:
     enabled: false
 
 spring:
-  application:
-    name: order-service
-
   datasource:
     url: jdbc:mysql://localhost:3306/agrilink_orders
     username: root

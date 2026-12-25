@@ -2,6 +2,8 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { CartService } from '../../services/cart.service';
+import { switchMap, of, catchError } from 'rxjs';
 import { ProductService } from '../../services/product.service';
 import { Product, FarmerOffer } from '../../models/product.model';
 
@@ -16,6 +18,9 @@ export class ProductDetails implements OnInit {
   private route = inject(ActivatedRoute);
   private productService = inject(ProductService);
 
+  private cart = inject(CartService);
+  readonly loadError = signal('');
+  readonly added = signal(false);
   product = signal<Product | null>(null);
   selectedImage = signal<string>('');
   selectedOffer = signal<FarmerOffer | null>(null);
@@ -30,23 +35,21 @@ export class ProductDetails implements OnInit {
   });
 
   ngOnInit() {
-    this.route.paramMap.subscribe(params => {
-      const id = params.get('id') || 'orange-maltaise-succulente';
-      const localProd = this.productService.getProductById(id);
-      if (localProd) {
-        this.applyProduct(localProd);
-      } else if (this.productService.isUuid(id)) {
-        this.productService.fetchProductByIdFromBackend(id).subscribe({
-          next: (prod) => this.applyProduct(prod),
-          error: () => {
-            const fallback = this.productService.getProductById('orange-maltaise-succulente');
-            if (fallback) this.applyProduct(fallback);
-          },
-        });
-      } else {
-        const fallback = this.productService.getProductById('orange-maltaise-succulente');
-        if (fallback) this.applyProduct(fallback);
-      }
+    this.route.paramMap.pipe(
+      switchMap(params => {
+        this.product.set(null);
+        this.selectedOffer.set(null);
+        this.quantity.set(1);
+        this.loadError.set('');
+        this.addedToCartMessage.set('');
+        const id = params.get('id') ?? '';
+        return this.productService.isUuid(id)
+          ? this.productService.fetchProductByIdFromBackend(id).pipe(catchError(() => of(null)))
+          : of(null);
+      }),
+    ).subscribe(prod => {
+      if (prod) this.applyProduct(prod);
+      else this.loadError.set('Produit indisponible. Revenez au marché pour choisir une autre offre.');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   }
@@ -66,16 +69,18 @@ export class ProductDetails implements OnInit {
 
   selectFarmerOffer(offer: FarmerOffer) {
     this.selectedOffer.set(offer);
+    this.quantity.set(1);
     // Smooth visual feedback
     this.showMessage(`Offre sélectionnée : ${offer.farmerName} (${offer.farmName}) - ${offer.price.toFixed(3)} DT/${offer.unit}`);
   }
 
   incrementQty() {
-    this.quantity.update(q => q + 1);
+    this.quantity.update(q => Math.min(this.selectedOffer()?.availableStock ?? 1,
+      Number.isFinite(q) ? Math.round(q * 1000 + 1000) / 1000 : 1));
   }
 
   decrementQty() {
-    this.quantity.update(q => (q > 1 ? q - 1 : 1));
+    this.quantity.update(q => q > 1 ? Math.round(q * 1000 - 1000) / 1000 : 1);
   }
 
   setTab(tab: 'description' | 'farmers' | 'additional' | 'reviews') {
@@ -89,14 +94,26 @@ export class ProductDetails implements OnInit {
   addToCart() {
     const offer = this.selectedOffer();
     const prod = this.product();
-    if (offer && prod) {
-      this.showMessage('Cette offre marketplace ne peut pas encore être commandée via MS3. Le panier de développement est accessible depuis la navigation.');
+    if (!prod || !offer || offer.ms2Status !== 'PUBLIEE') {
+      this.showMessage('Sélectionnez une offre publiée.');
+      return;
     }
+    try {
+      this.cart.add({
+        offerId: offer.id, productId: prod.id, farmerId: offer.farmerId,
+        name: prod.name, category: prod.ms2Category, imageUrl: prod.image,
+        unitPrice: offer.price, availableQuantity: offer.availableStock,
+      }, this.quantity());
+      this.showMessage(`${prod.name} ajouté au panier.`, true);
+    } catch (error) { this.showMessage((error as Error).message); }
   }
 
-  private showMessage(msg: string) {
+  private toastTimer?: ReturnType<typeof setTimeout>;
+  private showMessage(msg: string, added = false) {
+    clearTimeout(this.toastTimer);
+    this.added.set(added);
     this.addedToCartMessage.set(msg);
-    setTimeout(() => {
+    this.toastTimer = setTimeout(() => {
       this.addedToCartMessage.set('');
     }, 4000);
   }

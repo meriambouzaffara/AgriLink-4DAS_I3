@@ -1,5 +1,9 @@
 # docker compose -p agrilink29b -f docker-compose.yml -f compose.step29b.yml up -d --build
 services:
+  order-service:
+    environment:
+      SPRING_PROFILES_ACTIVE: integration,integration-ms2,rabbitmq
+
   # Keycloak 26.8 : ajouter kc-admin-api aux portées par défaut du client agrilink-user-service.
   rabbitmq:
     ports: !override
