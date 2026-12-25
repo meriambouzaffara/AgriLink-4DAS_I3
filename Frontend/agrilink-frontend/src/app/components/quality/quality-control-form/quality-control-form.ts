@@ -7,6 +7,7 @@ import { ControleQualiteService } from '../../../services/controle-qualite.servi
 import {
   CreateControleQualiteDTO,
   DecisionQualite,
+  RecolteDisponibleDTO,
   StatutControle,
   TypeControle,
   UpdateControleQualiteDTO
@@ -41,8 +42,12 @@ export class QualityControlForm implements OnInit {
   error = signal('');
   success = signal('');
 
+  availableHarvests = signal<RecolteDisponibleDTO[]>([]);
+  harvestsLoading = signal(false);
+  harvestsError = signal('');
+
   dateControle = '';
-  typeControle: TypeControle = 'RECEPTION';
+  typeControle: TypeControle | '' = '';
   decision: DecisionQualite | '' = '';
   recolteId = '';
   observations = '';
@@ -69,6 +74,55 @@ export class QualityControlForm implements OnInit {
       this.isEditMode.set(true);
       this.loadControl(parsedId);
     }
+  }
+
+  onTypeControleChange(): void {
+    this.recolteId = '';
+    this.availableHarvests.set([]);
+    this.harvestsError.set('');
+    this.harvestsLoading.set(false);
+    if (this.typeControle) this.loadAvailableHarvests(this.typeControle);
+  }
+
+  loadAvailableHarvests(type: TypeControle): void {
+    this.harvestsLoading.set(true);
+    this.harvestsError.set('');
+
+    this.service.getAvailableHarvests(type).subscribe({
+      next: harvests => {
+        if (this.typeControle !== type) return;
+        this.availableHarvests.set(harvests);
+        if (this.recolteId && !harvests.some(h => h.id === this.recolteId)) {
+          this.recolteId = '';
+        }
+        this.harvestsLoading.set(false);
+      },
+      error: err => {
+        if (this.typeControle !== type) return;
+        this.harvestsLoading.set(false);
+        this.availableHarvests.set([]);
+        this.harvestsError.set(
+          extractApiErrorMessage(err, 'Impossible de charger la liste des récoltes non contrôlées.')
+        );
+      }
+    });
+  }
+
+  selectedHarvest(): RecolteDisponibleDTO | undefined {
+    return this.availableHarvests().find(harvest => harvest.id === this.recolteId);
+  }
+
+  formatHarvestLabel(recolte: RecolteDisponibleDTO): string {
+    const desc = recolte.description?.trim();
+    const parts: string[] = [];
+    parts.push(desc ? desc : 'Récolte');
+    if (recolte.quantiteTotale != null) {
+      parts.push(`${recolte.quantiteTotale} kg`);
+    }
+    if (recolte.dateRecolte) {
+      parts.push(`du ${recolte.dateRecolte}`);
+    }
+    return `${parts.join(' · ')} (${recolte.id})`;
   }
 
   get isEditable(): boolean {
@@ -109,8 +163,14 @@ export class QualityControlForm implements OnInit {
       return;
     }
 
-    if (!this.dateControle || !this.recolteId.trim()) {
+    if (!this.dateControle || !this.recolteId.trim() || !this.typeControle) {
       this.error.set('Veuillez remplir tous les champs obligatoires avec des valeurs valides.');
+      return;
+    }
+
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!uuidRegex.test(this.recolteId.trim())) {
+      this.error.set('L’identifiant de la récolte doit être un UUID valide.');
       return;
     }
 
@@ -119,7 +179,7 @@ export class QualityControlForm implements OnInit {
     if (this.isEditMode() && this.controlId() !== null) {
       const dto: UpdateControleQualiteDTO = {
         dateControle: this.dateControle,
-        typeControle: this.typeControle,
+        typeControle: this.typeControle as TypeControle,
         decision: this.decision || null,
         observations: this.observations.trim() || null,
         recolteId: this.recolteId.trim()
@@ -145,11 +205,17 @@ export class QualityControlForm implements OnInit {
 
     const dto: CreateControleQualiteDTO = {
       dateControle: this.dateControle,
-      typeControle: this.typeControle,
-      decision: this.decision || null,
+      typeControle: this.typeControle as TypeControle,
+      decision: null,
       recolteId: this.recolteId.trim(),
       observations: this.observations.trim() || null
     };
+
+    if (this.selectedHarvest()?.mesuresCorrectivesRequises && !this.observations.trim()) {
+      this.loading.set(false);
+      this.error.set('Renseignez les mesures correctives dans les observations avant cette nouvelle tentative.');
+      return;
+    }
 
     this.service.create(dto).subscribe({
       next: () => {

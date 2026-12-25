@@ -21,6 +21,10 @@ public class CertificationDTO {
     private LocalDate dateExpiration;
     private StatutCertification statut;
     private String documentCertificat;
+    private String documentNomOriginal;
+    private String documentTypeMime;
+    private Long documentTailleOctets;
+    private boolean documentTeleverse;
     private UUID recolteId;
     private Long idResponsable;
 }

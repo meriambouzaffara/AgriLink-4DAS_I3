@@ -13,5 +13,6 @@ public interface ControleQualiteMapper {
     @Mapping(target = "responsableLastName", ignore = true)
     ControleQualiteDTO toDTO(ControleQualite controle);
 
+    @Mapping(target = "rapports", ignore = true)
     ControleQualite toEntity(ControleQualiteDTO dto);
 }

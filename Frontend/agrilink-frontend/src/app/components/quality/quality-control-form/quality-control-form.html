@@ -66,9 +66,11 @@
               id="typeControle"
               name="typeControle"
               [(ngModel)]="typeControle"
-              [disabled]="!isEditable"
+              (ngModelChange)="onTypeControleChange()"
+              [disabled]="!isEditable || isEditMode()"
               required
             >
+              <option value="" disabled>-- Choisissez d’abord le type de contrôle --</option>
               @for (type of typesControle; track type) {
                 <option [value]="type">{{ typeLabel(type) }}</option>
               }
@@ -76,17 +78,63 @@
           </div>
 
           <div class="form-group">
-            <label for="recolteId">ID de la récolte (UUID) *</label>
-            <input
-              id="recolteId"
-              type="text"
-              name="recolteId"
-              [(ngModel)]="recolteId"
-              placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-              [disabled]="!isEditable"
-              required
-            />
+            <label for="recolteId">{{ isEditMode() ? 'ID de la récolte (UUID) *' : 'Récolte à contrôler *' }}</label>
+            @if (isEditMode()) {
+              <input
+                id="recolteId"
+                type="text"
+                name="recolteId"
+                [(ngModel)]="recolteId"
+                readonly
+                disabled
+              />
+            } @else if (typeControle) {
+              <select
+                id="recolteId"
+                name="recolteId"
+                [(ngModel)]="recolteId"
+                [disabled]="harvestsLoading() || availableHarvests().length === 0"
+                required
+              >
+                <option value="">
+                  {{
+                    harvestsLoading()
+                      ? 'Chargement des récoltes...'
+                      : availableHarvests().length === 0
+                        ? 'Aucune récolte non contrôlée disponible'
+                        : '-- Sélectionnez une récolte --'
+                  }}
+                </option>
+                @for (recolte of availableHarvests(); track recolte.id) {
+                  <option [value]="recolte.id">{{ formatHarvestLabel(recolte) }}</option>
+                }
+              </select>
+              @if (harvestsError()) {
+                <small style="color: #b91c1c;">
+                  {{ harvestsError() }}
+                  <button type="button" class="btn-icon-action" (click)="loadAvailableHarvests(typeControle)">
+                    Réessayer
+                  </button>
+                </small>
+          } @else if (!harvestsLoading() && availableHarvests().length === 0) {
+            <small>Aucune récolte n’est admissible pour cette étape de contrôle.</small>
+              }
+            } @else {
+              <select id="recolteId" name="recolteId" disabled>
+                <option value="">Choisissez d’abord un type de contrôle</option>
+              </select>
+            }
           </div>
+
+          @if (selectedHarvest()?.mesuresCorrectivesRequises) {
+            <div class="form-group full-width q-alert q-alert-warning" role="note">
+              <strong>Nouvelle tentative après non-conformité.</strong>
+              @if (selectedHarvest()?.motifDerniereNonConformite) {
+                <span>Dernières observations : {{ selectedHarvest()?.motifDerniereNonConformite }}</span>
+              }
+              <span>Décrivez les mesures correctives dans le champ Observations.</span>
+            </div>
+          }
 
           <div class="form-group">
             <label for="decision">Décision qualité</label>
@@ -94,12 +142,15 @@
               id="decision"
               name="decision"
               [(ngModel)]="decision"
-              [disabled]="!isEditable"
+              [disabled]="!isEditable || !isEditMode()"
             >
               <option value="">Non renseignée</option>
               <option value="CONFORME">Conforme</option>
               <option value="NON_CONFORME">Non conforme</option>
             </select>
+            @if (!isEditMode()) {
+              <small>La décision qualité sera renseignée lors de la modification du contrôle.</small>
+            }
           </div>
 
           <div class="form-group full-width">
@@ -122,7 +173,7 @@
             <i class="fa fa-info-circle"></i>
             <span>
               Le contrôle sera créé avec le statut <strong>En cours</strong>. Vous pourrez renseigner ou modifier
-              la décision qualité avant sa finalisation.
+              la décision qualité lors de l’enregistrement des modifications; le contrôle sera alors terminé.
             </span>
           </div>
         }
@@ -150,7 +201,11 @@
             Annuler
           </button>
 
-          <button type="submit" class="btn-q-primary" [disabled]="loading() || !isEditable">
+          <button
+            type="submit"
+            class="btn-q-primary"
+            [disabled]="loading() || !isEditable || (!isEditMode() && (!typeControle || harvestsLoading() || !recolteId))"
+          >
             <i class="fa fa-check"></i>
             <span>
               {{

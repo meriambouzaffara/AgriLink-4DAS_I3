@@ -96,16 +96,56 @@
           </div>
 
           <div class="form-group">
-            <label for="recolteId">ID de la récolte (UUID) *</label>
-            <input
-              id="recolteId"
-              type="text"
-              name="recolteId"
-              [(ngModel)]="recolteId"
-              placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-              [disabled]="!isEditable"
-              required
-            />
+            <label for="recolteId">Récolte associée *</label>
+            @if (harvestsLoading()) {
+              <select id="recolteId" disabled>
+                <option>Chargement des récoltes depuis MS2...</option>
+              </select>
+              <small role="status">Récupération des récoltes en cours.</small>
+            } @else if (harvestsError()) {
+              <select id="recolteId" disabled>
+                <option>Liste des récoltes indisponible</option>
+              </select>
+              <small class="q-alert-error" role="alert">
+                {{ harvestsError() }}
+                <button type="button" class="btn-icon-action" (click)="loadHarvests()">Réessayer</button>
+              </small>
+            } @else if (availableHarvests().length === 0) {
+              <select id="recolteId" disabled>
+                <option>Aucune récolte disponible dans MS2</option>
+              </select>
+              <small>Aucune récolte n’a été renvoyée par MS2.</small>
+            } @else {
+              <input
+                type="search"
+                name="rechercheRecolte"
+                aria-label="Rechercher une récolte"
+                placeholder="Rechercher par désignation, quantité, date ou UUID..."
+                [ngModel]="harvestSearch()"
+                (ngModelChange)="harvestSearch.set($event)"
+                [disabled]="!isEditable"
+              />
+              <select
+                id="recolteId"
+                name="recolteId"
+                [(ngModel)]="recolteId"
+                [disabled]="!isEditable || filteredHarvests().length === 0"
+                required
+              >
+                <option value="">-- Sélectionnez une récolte --</option>
+                @for (recolte of filteredHarvests(); track recolte.id) {
+                  <option [value]="recolte.id">
+                    {{ formatHarvestLabel(recolte) }} — UUID : {{ recolte.id }}
+                  </option>
+                }
+              </select>
+              @if (filteredHarvests().length === 0) {
+                <small>Aucune récolte ne correspond à la recherche.</small>
+              }
+              @if (recolteId) {
+                <small>UUID sélectionné : {{ recolteId }}</small>
+              }
+            }
           </div>
 
           <div class="form-group">
@@ -123,16 +163,44 @@
           </div>
 
           <div class="form-group full-width">
-            <label for="documentCertificat">Document certificat (URL ou référence) *</label>
-            <input
-              id="documentCertificat"
-              type="text"
-              name="documentCertificat"
-              [(ngModel)]="documentCertificat"
-              placeholder="https://... ou référence du fichier certificat"
-              [disabled]="!isEditable"
-              required
-            />
+            <label>Téléverser le certificat officiel {{ isEditMode() ? '(facultatif)' : '*' }}</label>
+            @if (isEditMode()) {
+              @if (documentNomOriginal) {
+                <small>Document actuel : {{ documentNomOriginal }} — {{ documentTypeMime }} — {{ formatFileSize(documentTailleOctets || 0) }}. Il sera conservé si aucun nouveau fichier n’est choisi.</small>
+              } @else if (legacyDocumentReference) {
+                <small>Référence historique conservée : {{ legacyDocumentReference }}</small>
+              } @else {
+                <small>Aucun document enregistré. Vous pouvez en téléverser un maintenant.</small>
+              }
+            }
+            <label
+              class="quality-card"
+              style="display:block; padding:1rem; border:1px dashed #7a9b82; cursor:pointer;"
+              (dragover)="preventDocumentDrop($event)"
+              (drop)="onDocumentDrop($event)"
+            >
+              <input
+                #documentInput
+                type="file"
+                accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                (change)="onDocumentInput($event)"
+                [disabled]="!isEditable"
+                style="display:none"
+              />
+              <span><i class="fa fa-cloud-arrow-up"></i> Déposer un fichier ici ou cliquer pour le sélectionner</span>
+              <small>PDF recommandé · PDF, JPG, JPEG ou PNG · 10 Mo maximum</small>
+            </label>
+            @if (selectedDocument(); as file) {
+              <div class="document-selected" role="status">
+                <span>{{ file.name }} — {{ formatFileSize(file.size) }}</span>
+                <button type="button" class="btn-icon-action" (click)="removeSelectedDocument()">Retirer</button>
+              </div>
+            } @else if (!isEditMode()) {
+              <small>Un document officiel est obligatoire pour créer une certification.</small>
+            }
+            @if (documentError()) {
+              <small class="q-alert-error" role="alert">{{ documentError() }}</small>
+            }
           </div>
         </div>
 
@@ -159,7 +227,7 @@
             Annuler
           </button>
 
-          <button type="submit" class="btn-q-accent" [disabled]="loading() || !isEditable">
+          <button type="submit" class="btn-q-accent" [disabled]="loading() || !isEditable || harvestsLoading() || !!harvestsError() || !hasSelectedHarvest() || (!isEditMode() && !selectedDocument())">
             <i class="fa fa-check"></i>
             <span>
               {{

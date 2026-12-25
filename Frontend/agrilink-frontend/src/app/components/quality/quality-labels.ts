@@ -109,7 +109,7 @@ export function extractApiErrorMessage(err: unknown, fallback: string): string {
     error?: unknown;
   };
   if (httpErr.status === 0) {
-    return 'Impossible de joindre le microservice MS6 (port 8086). Vérifiez qu’il est démarré.';
+    return 'Impossible de joindre l’API Gateway (port 9000) ou le microservice MS6 (port 8086). Vérifiez qu’ils sont démarrés.';
   }
   const body = httpErr.error;
   if (typeof body === 'string' && body.trim().length > 0) {

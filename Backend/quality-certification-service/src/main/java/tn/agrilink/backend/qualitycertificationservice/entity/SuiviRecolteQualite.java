@@ -38,7 +38,7 @@ public class SuiviRecolteQualite {
     private LocalDate harvestDate;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 30)
+    @Column(nullable = false, length = 50)
     private StatutSuiviQualite statutSuivi = StatutSuiviQualite.EN_ATTENTE_CONTROLE;
 
     @Column(nullable = false, length = 100)
@@ -53,6 +53,19 @@ public class SuiviRecolteQualite {
     public enum StatutSuiviQualite {
         EN_ATTENTE_CONTROLE,
         CONTROLE_EN_COURS,
-        CONTROLE_TERMINE
+        CONTROLE_TERMINE,
+        EN_ATTENTE_RECEPTION,
+        RECEPTION_EN_COURS,
+        RECEPTION_NON_CONFORME,
+        EN_ATTENTE_STOCKAGE,
+        STOCKAGE_EN_COURS,
+        STOCKAGE_NON_CONFORME,
+        EN_ATTENTE_AVANT_COMMERCIALISATION,
+        AVANT_COMMERCIALISATION_EN_COURS,
+        AVANT_COMMERCIALISATION_NON_CONFORME,
+        EN_ATTENTE_EXPEDITION,
+        EXPEDITION_EN_COURS,
+        EXPEDITION_NON_CONFORME,
+        QUALITE_VALIDEE
     }
 }
