@@ -59,8 +59,12 @@ export class ComplaintsController {
   }
 
   @Get()
-  @Roles(UserRole.ADMIN, UserRole.SERVICE_CLIENT, UserRole.AGRICULTEUR)
-  @ApiOperation({ summary: 'Consulter toutes les réclamations' })
+  @Roles(UserRole.ADMIN, UserRole.AGRICULTEUR)
+  @ApiOperation({
+    summary: 'Consulter les réclamations',
+    description:
+      "ADMIN consulte toutes les réclamations ; AGRICULTEUR consulte uniquement les réclamations qui le concernent.",
+  })
   @ApiOkResponse({ description: 'Liste des réclamations' })
   obtenirToutesLesReclamations(
     @CurrentUser() utilisateur: UtilisateurReferenceDto,
@@ -69,12 +73,7 @@ export class ComplaintsController {
   }
 
   @Get(':id')
-  @Roles(
-    UserRole.CLIENT,
-    UserRole.ADMIN,
-    UserRole.SERVICE_CLIENT,
-    UserRole.AGRICULTEUR,
-  )
+  @Roles(UserRole.CLIENT, UserRole.ADMIN, UserRole.AGRICULTEUR)
   @ApiOperation({ summary: "Consulter le détail d'une réclamation" })
   @ApiQuery({
     name: 'includeUsers',
@@ -101,11 +100,11 @@ export class ComplaintsController {
   }
 
   @Patch(':id/status')
-  @Roles(UserRole.ADMIN, UserRole.SERVICE_CLIENT, UserRole.AGRICULTEUR)
+  @Roles(UserRole.ADMIN, UserRole.AGRICULTEUR)
   @ApiOperation({
     summary: 'Modifier le statut ou clôturer une réclamation',
     description:
-      'Le statut CLOSED est réservé à ADMIN et SERVICE_CLIENT. Les autres transitions sont ouvertes à ADMIN, SERVICE_CLIENT et AGRICULTEUR.',
+      "Ouvert à ADMIN et à l'AGRICULTEUR concerné (y compris pour clôturer avec le statut CLOSED).",
   })
   @ApiOkResponse({ description: 'Statut mis à jour' })
   modifierStatut(

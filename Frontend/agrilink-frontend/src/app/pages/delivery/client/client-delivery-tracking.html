@@ -1,0 +1,277 @@
+<section class="delivery-hero">
+  <div class="container delivery-hero__content">
+    <span class="delivery-hero__subtitle">Espace Client • Traçabilité de votre acheminement</span>
+    <h1 class="delivery-hero__title">Suivi de mes livraisons</h1>
+    <div class="delivery-hero__brush"></div>
+    <p class="client-hero__welcome">
+      Bonjour <strong>{{ clientName() }}</strong>. Consultez la liste de vos livraisons, suivez
+      l'historique complet et confirmez la réception dès que votre commande est livrée.
+    </p>
+  </div>
+</section>
+
+<main class="client-page-body">
+  <div class="container">
+    @if (!clientUuid()) {
+      <app-delivery-feedback
+        variant="error"
+        title="Identité client requise"
+        message="Votre identifiant Keycloak (UUID) est absent ou invalide dans la session courante. Veuillez vous connecter avec votre compte CLIENT pour consulter le suivi de vos livraisons."
+      />
+    } @else {
+      <!-- LISTE DES LIVRAISONS DU CLIENT CONNECTÉ -->
+      <section class="delivery-card" aria-labelledby="client-list-heading">
+        <div class="delivery-card__header">
+          <h2 id="client-list-heading" class="delivery-card__title">
+            <i class="fa fa-box" aria-hidden="true"></i>
+            <span>Mes livraisons ({{ deliveries().length }})</span>
+          </h2>
+          <button
+            type="button"
+            class="delivery-btn delivery-btn--secondary"
+            [disabled]="listLoading()"
+            (click)="loadClientDeliveries()"
+          >
+            <i class="fa fa-arrows-rotate" [class.fa-spin]="listLoading()" aria-hidden="true"></i>
+            <span>Actualiser</span>
+          </button>
+        </div>
+
+        @if (listLoading()) {
+          <app-delivery-feedback
+            variant="loading"
+            message="Chargement de vos livraisons..."
+          />
+        } @else if (listError()) {
+          <app-delivery-feedback
+            variant="error"
+            title="Chargement impossible"
+            [message]="listError()!"
+            [dismissible]="true"
+            (dismissed)="listError.set(null)"
+          />
+        } @else if (deliveries().length === 0) {
+          <app-delivery-feedback
+            variant="empty"
+            title="Aucune livraison pour le moment"
+            message="Aucune livraison n'est encore associée à votre compte client."
+          />
+        } @else {
+          <div class="delivery-table-wrap">
+            <table class="delivery-table">
+              <thead>
+                <tr>
+                  <th>Commande</th>
+                  <th>Adresse</th>
+                  <th>Date prévue</th>
+                  <th>Transporteur</th>
+                  <th>Statut</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of deliveries(); track item.id) {
+                  <tr [class.is-selected]="delivery()?.id === item.id">
+                    <td>
+                      <code class="delivery-mono delivery-short-id" [title]="item.orderId">{{ item.orderId }}</code>
+                    </td>
+                    <td>{{ item.deliveryAddress }}</td>
+                    <td>{{ formatDate(item.expectedDeliveryDate) }}</td>
+                    <td>
+                      @if (item.transporterId) {
+                        <code class="delivery-mono delivery-short-id" [title]="item.transporterId">{{ item.transporterId }}</code>
+                      } @else {
+                        <span>En attente d'affectation</span>
+                      }
+                    </td>
+                    <td><app-delivery-status-badge [status]="item.status" /></td>
+                    <td>
+                      <button
+                        type="button"
+                        class="delivery-btn delivery-btn--secondary"
+                        (click)="selectDeliveryFromList(item)"
+                      >
+                        Suivre
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+
+      <!-- RECHERCHE DIRECTE PAR UUID DE COMMANDE -->
+      <section class="delivery-card" aria-labelledby="client-search-heading">
+        <div class="delivery-card__header">
+          <h2 id="client-search-heading" class="delivery-card__title">
+            <i class="fa fa-magnifying-glass" aria-hidden="true"></i>
+            <span>Rechercher ma livraison par UUID de commande</span>
+          </h2>
+
+          @if (lastSearchedOrderId()) {
+            <button
+              type="button"
+              class="delivery-btn delivery-btn--secondary"
+              [disabled]="searchLoading()"
+              (click)="refreshDelivery()"
+            >
+              <i class="fa fa-arrows-rotate" [class.fa-spin]="searchLoading()" aria-hidden="true"></i>
+              <span>Actualiser</span>
+            </button>
+          }
+        </div>
+
+        <app-delivery-search-form
+          label="Identifiant UUID de votre commande"
+          placeholder="Ex: 11111111-2222-3333-4444-555555555555"
+          buttonLabel="Suivre la livraison"
+          [loading]="searchLoading()"
+          [initialValue]="initialOrderId()"
+          (searchSubmitted)="onSearch($event)"
+          (searchCleared)="clearSearch()"
+        />
+      </section>
+
+      <!-- ÉTATS -->
+      @if (searchLoading()) {
+        <app-delivery-feedback
+          variant="loading"
+          message="Recherche de votre livraison et vérification des droits d'accès..."
+        />
+      } @else if (searchError()) {
+        <app-delivery-feedback
+          variant="error"
+          title="Suivi indisponible"
+          [message]="searchError()!"
+          [dismissible]="true"
+          (dismissed)="searchError.set(null)"
+        />
+      }
+
+      <!-- DÉTAILS, CONFIRMATION RÉCEPTION & SUIVI -->
+      @if (delivery(); as currentDelivery) {
+        <section class="delivery-card client-status-summary" aria-labelledby="client-summary-heading">
+          <div class="client-status-summary__info">
+            <span class="client-status-summary__eyebrow">Statut actuel de votre livraison</span>
+            <h2 id="client-summary-heading" class="client-status-summary__title">
+              Livraison de la commande <code class="delivery-mono">{{ currentDelivery.orderId }}</code>
+            </h2>
+            <p class="client-status-summary__meta">
+              <span>
+                <i class="fa fa-calendar-check" aria-hidden="true"></i>
+                Date prévue : <strong>{{ formatDate(currentDelivery.expectedDeliveryDate) }}</strong>
+              </span>
+              @if (currentDelivery.deliveredAt) {
+                <span>
+                  <i class="fa fa-circle-check" aria-hidden="true"></i>
+                  Livrée le : <strong>{{ formatDate(currentDelivery.deliveredAt) }}</strong>
+                </span>
+              }
+              <span>
+                <i class="fa fa-truck" aria-hidden="true"></i>
+                Transporteur :
+                @if (currentDelivery.transporterId) {
+                  <strong class="delivery-mono">{{ currentDelivery.transporterId }}</strong>
+                } @else {
+                  <strong>En attente d'affectation</strong>
+                }
+              </span>
+            </p>
+          </div>
+
+          <div class="client-status-summary__actions">
+            <app-delivery-status-badge [status]="currentDelivery.status" />
+            <button
+              type="button"
+              class="delivery-btn delivery-btn--secondary"
+              [disabled]="searchLoading() || trackingLoading()"
+              (click)="refreshDelivery()"
+            >
+              <i
+                class="fa fa-arrows-rotate"
+                [class.fa-spin]="searchLoading() || trackingLoading()"
+                aria-hidden="true"
+              ></i>
+              <span>Actualiser le suivi</span>
+            </button>
+          </div>
+        </section>
+
+        @if (confirmSuccess()) {
+          <app-delivery-feedback
+            variant="success"
+            [message]="confirmSuccess()!"
+            [dismissible]="true"
+            (dismissed)="confirmSuccess.set(null)"
+          />
+        }
+
+        @if (confirmError()) {
+          <app-delivery-feedback
+            variant="error"
+            [message]="confirmError()!"
+            [dismissible]="true"
+            (dismissed)="confirmError.set(null)"
+          />
+        }
+
+        @if (canConfirmReception()) {
+          <section class="delivery-card client-confirm-box" aria-labelledby="client-confirm-heading">
+            <div>
+              <h2 id="client-confirm-heading" class="delivery-card__title">
+                <i class="fa fa-check-circle" aria-hidden="true"></i>
+                <span>Confirmer la réception</span>
+              </h2>
+              <p class="client-confirm-box__text">
+                Votre commande est actuellement <strong>en cours de livraison</strong>.
+                Si vous l'avez bien reçue, confirmez la réception pour clôturer la livraison.
+              </p>
+            </div>
+            <button
+              type="button"
+              class="delivery-btn delivery-btn--primary"
+              [disabled]="confirming()"
+              (click)="confirmDeliveryReception()"
+            >
+              @if (confirming()) {
+                <i class="fa fa-spinner fa-spin" aria-hidden="true"></i>
+                <span>Confirmation en cours...</span>
+              } @else {
+                <i class="fa fa-check-circle" aria-hidden="true"></i>
+                <span>Confirmer la réception</span>
+              }
+            </button>
+          </section>
+        }
+
+        <app-delivery-details
+          [delivery]="currentDelivery"
+          title="Informations de livraison"
+        />
+
+        @if (trackingError()) {
+          <app-delivery-feedback
+            variant="error"
+            [message]="trackingError()!"
+            [dismissible]="true"
+            (dismissed)="trackingError.set(null)"
+          />
+        }
+
+        <app-delivery-tracking-timeline
+          [events]="trackingEvents()"
+          [loading]="trackingLoading()"
+          title="Historique chronologique de suivi"
+        />
+      } @else if (!listLoading() && !searchLoading() && !hasSearched() && deliveries().length > 0) {
+        <app-delivery-feedback
+          variant="info"
+          title="Sélectionnez une livraison"
+          message="Cliquez sur « Suivre » dans le tableau ci-dessus ou saisissez un UUID de commande pour voir les détails et la chronologie."
+        />
+      }
+    }
+  </div>
+</main>

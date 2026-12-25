@@ -1,0 +1,834 @@
+<section class="delivery-hero">
+  <div class="container delivery-hero__content">
+    <span class="delivery-hero__subtitle">Supervision Logistique AgriLink (MS4)</span>
+    <h1 class="delivery-hero__title">Administration des livraisons</h1>
+    <div class="delivery-hero__brush"></div>
+    <p class="admin-hero__welcome">
+      Connecté en tant que <strong>{{ adminName() }}</strong>. Supervisez toutes les livraisons,
+      créez une livraison, affectez un transporteur validé via MS1, modifiez l'adresse ou la date
+      prévue et pilotez les transitions autorisées.
+    </p>
+  </div>
+</section>
+
+<main class="admin-delivery-page-body">
+  <div class="container">
+    @if (!isAdmin()) {
+      <app-delivery-feedback
+        variant="error"
+        title="Accès refusé"
+        message="Cette interface est strictement réservée aux utilisateurs disposant du rôle ADMIN. Aucune opération MS4 n'est autorisée pour votre rôle actuel."
+      />
+    } @else {
+      <!-- STATISTIQUES RÉELLES PAR STATUT -->
+      <section aria-label="Statistiques des livraisons par statut" class="delivery-stats-grid">
+        <button
+          type="button"
+          class="delivery-stat-card"
+          [class.is-active]="statusFilter() === 'ALL'"
+          (click)="setStatusFilter('ALL')"
+        >
+          <span class="delivery-stat-card__label">Total</span>
+          <strong class="delivery-stat-card__value">{{ statusCounts()['ALL'] }}</strong>
+        </button>
+        @for (st of allStatuses; track st) {
+          <button
+            type="button"
+            class="delivery-stat-card"
+            [class.is-active]="statusFilter() === st"
+            (click)="setStatusFilter(st)"
+          >
+            <span class="delivery-stat-card__label">{{ statusLabel(st) }}</span>
+            <strong class="delivery-stat-card__value">{{ statusCounts()[st] }}</strong>
+          </button>
+        }
+      </section>
+
+      <!-- LISTING GLOBAL ADMIN -->
+      <section class="delivery-card" aria-labelledby="admin-list-heading">
+        <div class="delivery-card__header">
+          <h2 id="admin-list-heading" class="delivery-card__title">
+            <i class="fa fa-list" aria-hidden="true"></i>
+            <span>Toutes les livraisons ({{ filteredDeliveries().length }})</span>
+          </h2>
+          <button
+            type="button"
+            class="delivery-btn delivery-btn--secondary"
+            [disabled]="listLoading()"
+            (click)="loadAllDeliveries()"
+          >
+            <i class="fa fa-arrows-rotate" [class.fa-spin]="listLoading()" aria-hidden="true"></i>
+            <span>Actualiser la liste</span>
+          </button>
+        </div>
+
+        <div class="delivery-toolbar">
+          <input
+            type="search"
+            class="delivery-input"
+            placeholder="Filtrer par UUID livraison, commande, client, transporteur ou adresse..."
+            [value]="filterQuery()"
+            (input)="onFilterQueryChange($event)"
+            aria-label="Filtrer les livraisons"
+          />
+          <select
+            class="delivery-select"
+            [value]="statusFilter()"
+            (change)="onStatusFilterChange($event)"
+            aria-label="Filtrer par statut"
+          >
+            <option value="ALL">Tous les statuts</option>
+            @for (st of allStatuses; track st) {
+              <option [value]="st">{{ statusLabel(st) }}</option>
+            }
+          </select>
+          @if (filterQuery() || statusFilter() !== 'ALL') {
+            <button
+              type="button"
+              class="delivery-btn delivery-btn--secondary"
+              (click)="resetFilters()"
+            >
+              Réinitialiser
+            </button>
+          }
+        </div>
+
+        @if (listLoading()) {
+          <app-delivery-feedback
+            variant="loading"
+            message="Chargement de la liste globale des livraisons..."
+          />
+        } @else if (listError()) {
+          <app-delivery-feedback
+            variant="error"
+            title="Impossible de charger les livraisons"
+            [message]="listError()!"
+            [dismissible]="true"
+            (dismissed)="listError.set(null)"
+          />
+        } @else if (filteredDeliveries().length === 0) {
+          <app-delivery-feedback
+            variant="empty"
+            title="Aucune livraison trouvée"
+            [message]="
+              deliveries().length === 0
+                ? 'Aucune livraison enregistrée dans MS4 pour le moment.'
+                : 'Aucune livraison ne correspond aux filtres sélectionnés.'
+            "
+          />
+        } @else {
+          <div class="delivery-table-wrap">
+            <table class="delivery-table">
+              <thead>
+                <tr>
+                  <th>Livraison</th>
+                  <th>Commande</th>
+                  <th>Client</th>
+                  <th>Transporteur</th>
+                  <th>Date prévue</th>
+                  <th>Statut</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of filteredDeliveries(); track item.id) {
+                  <tr [class.is-selected]="delivery()?.id === item.id">
+                    <td>
+                      <code class="delivery-mono delivery-short-id" [title]="item.id">{{ item.id }}</code>
+                    </td>
+                    <td>
+                      <code class="delivery-mono delivery-short-id" [title]="item.orderId">{{ item.orderId }}</code>
+                    </td>
+                    <td>
+                      <code class="delivery-mono delivery-short-id" [title]="item.clientId">{{ item.clientId }}</code>
+                    </td>
+                    <td>
+                      @if (item.transporterId) {
+                        <code class="delivery-mono delivery-short-id" [title]="item.transporterId">{{ item.transporterId }}</code>
+                      } @else {
+                        <span>Non affecté</span>
+                      }
+                    </td>
+                    <td>{{ formatDate(item.expectedDeliveryDate) }}</td>
+                    <td><app-delivery-status-badge [status]="item.status" /></td>
+                    <td>
+                      <button
+                        type="button"
+                        class="delivery-btn delivery-btn--secondary"
+                        (click)="selectDeliveryFromList(item)"
+                      >
+                        Gérer
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+
+      <!-- GRILLE PRINCIPALE : CRÉATION & RECHERCHE -->
+      <div class="admin-delivery-grid">
+        <!-- A. CRÉATION MANUELLE D'UNE LIVRAISON -->
+        <section class="delivery-card" aria-labelledby="admin-create-heading">
+          <div class="delivery-card__header">
+            <h2 id="admin-create-heading" class="delivery-card__title">
+              <i class="fa fa-plus-circle" aria-hidden="true"></i>
+              <span>Créer une livraison</span>
+            </h2>
+          </div>
+
+          @if (createSuccess()) {
+            <app-delivery-feedback
+              variant="success"
+              [message]="createSuccess()!"
+              [dismissible]="true"
+              (dismissed)="createSuccess.set(null)"
+            />
+          }
+
+          @if (createdDeliveryId(); as createdId) {
+            <div class="created-uuid-box" role="status">
+              <div>
+                <span class="created-uuid-box__label">UUID de livraison généré par MS4</span>
+                <code class="delivery-mono created-uuid-box__value">{{ createdId }}</code>
+              </div>
+              <button
+                type="button"
+                class="delivery-btn delivery-btn--secondary"
+                (click)="copyCreatedUuid()"
+              >
+                <i class="fa" [class]="copiedDeliveryId() ? 'fa-check' : 'fa-copy'" aria-hidden="true"></i>
+                <span>{{ copiedDeliveryId() ? 'Copié' : "Copier l'UUID" }}</span>
+              </button>
+            </div>
+          }
+
+          @if (createError()) {
+            <app-delivery-feedback
+              variant="error"
+              [message]="createError()!"
+              [dismissible]="true"
+              (dismissed)="createError.set(null)"
+            />
+          }
+
+          <form [formGroup]="createForm" (ngSubmit)="submitCreateDelivery()" class="admin-form" novalidate>
+            <div class="delivery-field">
+              <label class="delivery-label" for="admin-create-order-id">
+                ID de commande (UUID) *
+              </label>
+              <input
+                id="admin-create-order-id"
+                type="text"
+                formControlName="orderId"
+                class="delivery-input delivery-mono"
+                [class.invalid]="
+                  createForm.controls.orderId.touched && createForm.controls.orderId.invalid
+                "
+                placeholder="Ex: 11111111-2222-3333-4444-555555555555"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              @if (
+                createForm.controls.orderId.touched &&
+                createForm.controls.orderId.hasError('required')
+              ) {
+                <small class="delivery-field-error" role="alert">
+                  L'identifiant de la commande est obligatoire.
+                </small>
+              } @else if (
+                createForm.controls.orderId.touched &&
+                createForm.controls.orderId.hasError('pattern')
+              ) {
+                <small class="delivery-field-error" role="alert">
+                  Veuillez saisir un UUID de commande valide.
+                </small>
+              }
+            </div>
+
+            <div class="delivery-field">
+              <label class="delivery-label" for="admin-create-client-id">
+                ID client Keycloak (UUID) *
+              </label>
+              <input
+                id="admin-create-client-id"
+                type="text"
+                formControlName="clientId"
+                class="delivery-input delivery-mono"
+                [class.invalid]="
+                  createForm.controls.clientId.touched && createForm.controls.clientId.invalid
+                "
+                placeholder="Ex: aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              @if (
+                createForm.controls.clientId.touched &&
+                createForm.controls.clientId.hasError('required')
+              ) {
+                <small class="delivery-field-error" role="alert">
+                  L'identifiant Keycloak du client est obligatoire.
+                </small>
+              } @else if (
+                createForm.controls.clientId.touched &&
+                createForm.controls.clientId.hasError('pattern')
+              ) {
+                <small class="delivery-field-error" role="alert">
+                  Veuillez saisir un UUID client valide.
+                </small>
+              }
+            </div>
+
+            <div class="delivery-field">
+              <label class="delivery-label" for="admin-create-address">
+                Adresse de livraison *
+              </label>
+              <input
+                id="admin-create-address"
+                type="text"
+                maxlength="255"
+                formControlName="deliveryAddress"
+                class="delivery-input"
+                [class.invalid]="
+                  createForm.controls.deliveryAddress.touched &&
+                  createForm.controls.deliveryAddress.invalid
+                "
+                placeholder="Ex: 15 Avenue Habib Bourguiba, Tunis"
+              />
+              <div class="field-meta-row">
+                <small class="delivery-field-hint">
+                  {{ createForm.controls.deliveryAddress.value.length }} / 255 caractères
+                </small>
+              </div>
+              @if (
+                createForm.controls.deliveryAddress.touched &&
+                (createForm.controls.deliveryAddress.hasError('required') ||
+                  createForm.controls.deliveryAddress.hasError('blank'))
+              ) {
+                <small class="delivery-field-error" role="alert">
+                  L'adresse de livraison est obligatoire.
+                </small>
+              } @else if (
+                createForm.controls.deliveryAddress.touched &&
+                createForm.controls.deliveryAddress.hasError('maxlength')
+              ) {
+                <small class="delivery-field-error" role="alert">
+                  L'adresse ne doit pas dépasser 255 caractères.
+                </small>
+              }
+            </div>
+
+            <div class="delivery-field">
+              <label class="delivery-label" for="admin-create-expected-date">
+                Date et heure de livraison prévue (dans le futur) *
+              </label>
+              <input
+                id="admin-create-expected-date"
+                type="datetime-local"
+                formControlName="expectedDeliveryDate"
+                class="delivery-input"
+                [class.invalid]="
+                  createForm.controls.expectedDeliveryDate.touched &&
+                  createForm.controls.expectedDeliveryDate.invalid
+                "
+              />
+              @if (
+                createForm.controls.expectedDeliveryDate.touched &&
+                createForm.controls.expectedDeliveryDate.hasError('required')
+              ) {
+                <small class="delivery-field-error" role="alert">
+                  La date de livraison prévue est obligatoire.
+                </small>
+              } @else if (
+                createForm.controls.expectedDeliveryDate.touched &&
+                createForm.controls.expectedDeliveryDate.hasError('pastDate')
+              ) {
+                <small class="delivery-field-error" role="alert">
+                  La date de livraison prévue doit être dans le futur.
+                </small>
+              } @else if (
+                createForm.controls.expectedDeliveryDate.touched &&
+                createForm.controls.expectedDeliveryDate.hasError('invalidDate')
+              ) {
+                <small class="delivery-field-error" role="alert">
+                  Format de date invalide.
+                </small>
+              }
+            </div>
+
+            <button
+              type="submit"
+              class="delivery-btn delivery-btn--primary admin-form__submit"
+              [disabled]="creating()"
+            >
+              @if (creating()) {
+                <i class="fa fa-spinner fa-spin" aria-hidden="true"></i>
+                <span>Création en cours...</span>
+              } @else {
+                <i class="fa fa-check" aria-hidden="true"></i>
+                <span>Créer la livraison</span>
+              }
+            </button>
+          </form>
+        </section>
+
+        <!-- B. RECHERCHE PAR UUID + COMPTEUR ACTIF TRANSPORTEUR -->
+        <div class="admin-side-stack">
+          <section class="delivery-card" aria-labelledby="admin-search-heading">
+            <div class="delivery-card__header">
+              <h2 id="admin-search-heading" class="delivery-card__title">
+                <i class="fa fa-magnifying-glass" aria-hidden="true"></i>
+                <span>Rechercher une livraison</span>
+              </h2>
+
+              <div class="search-mode-switch" role="group" aria-label="Critère de recherche UUID">
+                <button
+                  type="button"
+                  class="mode-btn"
+                  [class.active]="searchMode() === 'delivery'"
+                  [attr.aria-pressed]="searchMode() === 'delivery'"
+                  (click)="setSearchMode('delivery')"
+                >
+                  <span>Par UUID livraison</span>
+                </button>
+                <button
+                  type="button"
+                  class="mode-btn"
+                  [class.active]="searchMode() === 'order'"
+                  [attr.aria-pressed]="searchMode() === 'order'"
+                  (click)="setSearchMode('order')"
+                >
+                  <span>Par UUID commande</span>
+                </button>
+              </div>
+            </div>
+
+            <app-delivery-search-form
+              [label]="searchMode() === 'delivery' ? 'Identifiant de la livraison (UUID)' : 'Identifiant de la commande (UUID)'"
+              [placeholder]="searchMode() === 'delivery' ? 'Ex: 76b1d0e3-ad40-46e3-b3b9-c78d40a4e155' : 'Ex: 11111111-2222-3333-4444-555555555555'"
+              buttonLabel="Rechercher"
+              [loading]="searchLoading()"
+              (searchSubmitted)="onSearch($event)"
+              (searchCleared)="clearSearch()"
+            />
+
+            @if (delivery()) {
+              <div class="admin-refresh-row">
+                <button
+                  type="button"
+                  class="delivery-btn delivery-btn--secondary"
+                  [disabled]="searchLoading() || trackingLoading()"
+                  (click)="refreshCurrentDelivery()"
+                >
+                  <i
+                    class="fa fa-arrows-rotate"
+                    [class.fa-spin]="searchLoading() || trackingLoading()"
+                    aria-hidden="true"
+                  ></i>
+                  <span>Actualiser détails et suivi</span>
+                </button>
+              </div>
+            }
+          </section>
+
+          <section class="delivery-card" aria-labelledby="admin-active-count-heading">
+            <div class="delivery-card__header">
+              <h2 id="admin-active-count-heading" class="delivery-card__title">
+                <i class="fa fa-gauge" aria-hidden="true"></i>
+                <span>Charge active transporteur</span>
+              </h2>
+            </div>
+
+            <form
+              [formGroup]="activeCountForm"
+              (ngSubmit)="submitActiveCountLookup()"
+              class="assign-form__row"
+              novalidate
+            >
+              <input
+                type="text"
+                formControlName="transporterId"
+                class="delivery-input delivery-mono"
+                placeholder="UUID Keycloak du transporteur"
+                aria-label="UUID Keycloak du transporteur pour le compteur actif"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <button
+                type="submit"
+                class="delivery-btn delivery-btn--secondary"
+                [disabled]="activeCountLoading()"
+              >
+                @if (activeCountLoading()) {
+                  <i class="fa fa-spinner fa-spin" aria-hidden="true"></i>
+                } @else {
+                  <span>Consulter</span>
+                }
+              </button>
+            </form>
+
+            @if (
+              activeCountForm.controls.transporterId.touched &&
+              activeCountForm.controls.transporterId.invalid
+            ) {
+              <small class="delivery-field-error" role="alert">
+                Veuillez saisir un UUID Keycloak transporteur valide.
+              </small>
+            }
+
+            @if (activeCountError()) {
+              <app-delivery-feedback variant="error" [message]="activeCountError()!" />
+            } @else if (activeCountValue() !== null) {
+              <p class="active-count-result" role="status">
+                Livraisons actives pour <code class="delivery-mono">{{ activeCountTransporterId() }}</code> :
+                <strong>{{ activeCountValue() }}</strong>
+              </p>
+            }
+          </section>
+        </div>
+      </div>
+
+      <!-- ÉTATS DE RECHERCHE -->
+      @if (searchLoading()) {
+        <app-delivery-feedback
+          variant="loading"
+          message="Chargement des informations de la livraison..."
+        />
+      } @else if (searchError()) {
+        <app-delivery-feedback
+          variant="error"
+          title="Erreur lors de la récupération"
+          [message]="searchError()!"
+          [dismissible]="true"
+          (dismissed)="searchError.set(null)"
+        />
+      } @else if (!hasSearched() && !delivery()) {
+        <app-delivery-feedback
+          variant="empty"
+          title="Aucune livraison sélectionnée"
+          message="Sélectionnez une livraison dans le tableau, créez-en une nouvelle ou recherchez un UUID existant."
+        />
+      }
+
+      <!-- RÉSULTAT RÉEL : DÉTAILS, AFFECTATION, ÉDITION, STATUT & TRACKING -->
+      @if (delivery(); as currentDelivery) {
+        <app-delivery-details
+          [delivery]="currentDelivery"
+          title="Détails de la livraison"
+        />
+
+        <!-- C. AFFECTATION D'UN TRANSPORTEUR -->
+        <section class="delivery-card" aria-labelledby="admin-assign-heading">
+          <div class="delivery-card__header">
+            <h2 id="admin-assign-heading" class="delivery-card__title">
+              <i class="fa fa-user-check" aria-hidden="true"></i>
+              <span>Affectation d'un transporteur</span>
+            </h2>
+            <app-delivery-status-badge [status]="currentDelivery.status" />
+          </div>
+
+          @if (assignSuccess()) {
+            <app-delivery-feedback
+              variant="success"
+              [message]="assignSuccess()!"
+              [dismissible]="true"
+              (dismissed)="assignSuccess.set(null)"
+            />
+          }
+
+          @if (assignError()) {
+            <app-delivery-feedback
+              variant="error"
+              [message]="assignError()!"
+              [dismissible]="true"
+              (dismissed)="assignError.set(null)"
+            />
+          }
+
+          @if (canAssignTransporter()) {
+            <p class="assign-intro">
+              Cette livraison est au statut <strong>En attente</strong>. Le backend MS4 validera
+              auprès de MS1 que l'UUID Keycloak existe, est actif et possède le rôle
+              <strong>TRANSPORTEUR</strong>.
+            </p>
+
+            <form
+              class="assign-form"
+              [formGroup]="assignForm"
+              (ngSubmit)="submitAssignTransporter()"
+              novalidate
+            >
+              <div class="delivery-field assign-form__field">
+                <label class="delivery-label" for="admin-assign-transporter-id">
+                  UUID Keycloak du transporteur *
+                </label>
+                <div class="assign-form__row">
+                  <input
+                    id="admin-assign-transporter-id"
+                    type="text"
+                    formControlName="transporterId"
+                    class="delivery-input delivery-mono"
+                    [class.invalid]="
+                      assignForm.controls.transporterId.touched &&
+                      assignForm.controls.transporterId.invalid
+                    "
+                    placeholder="Ex: e4427809-d82a-4b0b-bb95-878c62c40ae5"
+                    autocomplete="off"
+                    spellcheck="false"
+                  />
+                  <button
+                    type="submit"
+                    class="delivery-btn delivery-btn--accent"
+                    [disabled]="assigning()"
+                  >
+                    @if (assigning()) {
+                      <i class="fa fa-spinner fa-spin" aria-hidden="true"></i>
+                      <span>Affectation...</span>
+                    } @else {
+                      <i class="fa fa-truck" aria-hidden="true"></i>
+                      <span>Affecter le transporteur</span>
+                    }
+                  </button>
+                </div>
+
+                @if (
+                  assignForm.controls.transporterId.touched &&
+                  assignForm.controls.transporterId.hasError('required')
+                ) {
+                  <small class="delivery-field-error" role="alert">
+                    L'identifiant Keycloak du transporteur est obligatoire.
+                  </small>
+                } @else if (
+                  assignForm.controls.transporterId.touched &&
+                  assignForm.controls.transporterId.hasError('pattern')
+                ) {
+                  <small class="delivery-field-error" role="alert">
+                    Format UUID invalide pour l'identifiant du transporteur.
+                  </small>
+                }
+              </div>
+            </form>
+          } @else {
+            <app-delivery-feedback
+              variant="info"
+              [message]="
+                currentDelivery.transporterId
+                  ? 'Affectation non disponible : cette livraison est au statut « ' +
+                    statusLabel(currentDelivery.status) +
+                    ' » avec le transporteur ' +
+                    currentDelivery.transporterId +
+                    '.'
+                  : 'Affectation non disponible au statut actuel (« ' +
+                    statusLabel(currentDelivery.status) +
+                    ' »).'
+              "
+            />
+          }
+        </section>
+
+        <!-- D. MODIFICATION ADRESSE & DATE PRÉVUE (PENDING / ASSIGNED) -->
+        <section class="delivery-card" aria-labelledby="admin-edit-heading">
+          <div class="delivery-card__header">
+            <h2 id="admin-edit-heading" class="delivery-card__title">
+              <i class="fa fa-pen-to-square" aria-hidden="true"></i>
+              <span>Modifier l'adresse ou la date prévue</span>
+            </h2>
+          </div>
+
+          @if (editSuccess()) {
+            <app-delivery-feedback
+              variant="success"
+              [message]="editSuccess()!"
+              [dismissible]="true"
+              (dismissed)="editSuccess.set(null)"
+            />
+          }
+
+          @if (editError()) {
+            <app-delivery-feedback
+              variant="error"
+              [message]="editError()!"
+              [dismissible]="true"
+              (dismissed)="editError.set(null)"
+            />
+          }
+
+          @if (canEditDelivery()) {
+            <form [formGroup]="editForm" (ngSubmit)="submitUpdateDeliveryInfo()" class="admin-form" novalidate>
+              <div class="delivery-field">
+                <label class="delivery-label" for="admin-edit-address">Nouvelle adresse</label>
+                <input
+                  id="admin-edit-address"
+                  type="text"
+                  maxlength="255"
+                  formControlName="deliveryAddress"
+                  class="delivery-input"
+                />
+              </div>
+              <div class="delivery-field">
+                <label class="delivery-label" for="admin-edit-date">Nouvelle date prévue (dans le futur)</label>
+                <input
+                  id="admin-edit-date"
+                  type="datetime-local"
+                  formControlName="expectedDeliveryDate"
+                  class="delivery-input"
+                />
+                @if (
+                  editForm.controls.expectedDeliveryDate.touched &&
+                  editForm.controls.expectedDeliveryDate.hasError('pastDate')
+                ) {
+                  <small class="delivery-field-error" role="alert">
+                    La date de livraison prévue doit être dans le futur.
+                  </small>
+                }
+              </div>
+              <button
+                type="submit"
+                class="delivery-btn delivery-btn--primary admin-form__submit"
+                [disabled]="editing()"
+              >
+                @if (editing()) {
+                  <i class="fa fa-spinner fa-spin" aria-hidden="true"></i>
+                  <span>Enregistrement...</span>
+                } @else {
+                  <i class="fa fa-save" aria-hidden="true"></i>
+                  <span>Enregistrer les modifications</span>
+                }
+              </button>
+            </form>
+          } @else {
+            <app-delivery-feedback
+              variant="info"
+              [message]="
+                'Modification impossible au statut « ' +
+                statusLabel(currentDelivery.status) +
+                ' ». Autorisée uniquement en En attente (PENDING) ou Assignée (ASSIGNED).'
+              "
+            />
+          }
+        </section>
+
+        <!-- E. GESTION DES STATUTS ADMIN (INCLUT CANCELLED) -->
+        <section class="delivery-card" aria-labelledby="admin-status-heading">
+          <div class="delivery-card__header">
+            <h2 id="admin-status-heading" class="delivery-card__title">
+              <i class="fa fa-sliders" aria-hidden="true"></i>
+              <span>Transitions de statut (ADMIN)</span>
+            </h2>
+            <app-delivery-status-badge [status]="currentDelivery.status" />
+          </div>
+
+          @if (statusSuccess()) {
+            <app-delivery-feedback
+              variant="success"
+              [message]="statusSuccess()!"
+              [dismissible]="true"
+              (dismissed)="statusSuccess.set(null)"
+            />
+          }
+
+          @if (statusError()) {
+            <app-delivery-feedback
+              variant="error"
+              [message]="statusError()!"
+              [dismissible]="true"
+              (dismissed)="statusError.set(null)"
+            />
+          }
+
+          @if (isTerminalStatus()) {
+            <app-delivery-feedback
+              variant="info"
+              [message]="
+                'Cette livraison est au statut terminal « ' +
+                statusLabel(currentDelivery.status) +
+                ' ». Aucune transition supplémentaire n\'est autorisée.'
+              "
+            />
+          } @else if (adminAllowedTransitions().length === 0) {
+            <app-delivery-feedback
+              variant="info"
+              message="Aucune transition de statut disponible depuis cet état."
+            />
+          } @else {
+            <div class="status-actions-row">
+              @for (nextStatus of adminAllowedTransitions(); track nextStatus) {
+                <button
+                  type="button"
+                  [class]="getStatusActionButtonClass(nextStatus)"
+                  [disabled]="updatingStatus()"
+                  (click)="triggerAdminStatusTransition(nextStatus)"
+                >
+                  <i class="fa" [class]="getStatusActionIcon(nextStatus)" aria-hidden="true"></i>
+                  <span>{{ getStatusActionLabel(nextStatus) }}</span>
+                </button>
+              }
+            </div>
+
+            @if (showFailureForm()) {
+              <form
+                class="failure-reason-box"
+                [formGroup]="failureForm"
+                (ngSubmit)="submitFailureStatus()"
+                novalidate
+              >
+                <div class="delivery-field">
+                  <label class="delivery-label" for="admin-failure-reason">
+                    Motif d'échec obligatoire *
+                  </label>
+                  <textarea
+                    id="admin-failure-reason"
+                    rows="3"
+                    maxlength="255"
+                    formControlName="failureReason"
+                    class="delivery-textarea"
+                  ></textarea>
+                  @if (
+                    failureForm.controls.failureReason.touched &&
+                    failureForm.controls.failureReason.hasError('required')
+                  ) {
+                    <small class="delivery-field-error" role="alert">
+                      La raison d'échec est obligatoire pour passer au statut Échouée.
+                    </small>
+                  }
+                </div>
+                <div class="failure-reason-actions">
+                  <button
+                    type="button"
+                    class="delivery-btn delivery-btn--secondary"
+                    (click)="cancelFailureForm()"
+                  >
+                    Annuler
+                  </button>
+                  <button
+                    type="submit"
+                    class="delivery-btn delivery-btn--danger"
+                    [disabled]="updatingStatus()"
+                  >
+                    Confirmer l'échec
+                  </button>
+                </div>
+              </form>
+            }
+          }
+        </section>
+
+        @if (trackingError()) {
+          <app-delivery-feedback
+            variant="error"
+            [message]="trackingError()!"
+            [dismissible]="true"
+            (dismissed)="trackingError.set(null)"
+          />
+        }
+
+        <app-delivery-tracking-timeline
+          [events]="trackingEvents()"
+          [loading]="trackingLoading()"
+        />
+      }
+    }
+  </div>
+</main>

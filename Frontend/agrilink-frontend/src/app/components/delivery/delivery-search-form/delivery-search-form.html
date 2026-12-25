@@ -1,0 +1,65 @@
+<form class="delivery-search-form" [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
+  <div class="delivery-field delivery-search-form__field">
+    <label class="delivery-label" [for]="inputId">{{ label() }}</label>
+
+    <div class="delivery-search-form__row">
+      <div class="delivery-search-form__input-wrap">
+        <i class="fa fa-search delivery-search-form__icon" aria-hidden="true"></i>
+        <input
+          [id]="inputId"
+          type="text"
+          formControlName="uuid"
+          class="delivery-input delivery-mono delivery-search-form__input"
+          [class.invalid]="hasValidationError"
+          [placeholder]="placeholder()"
+          [attr.aria-invalid]="hasValidationError"
+          [attr.aria-describedby]="hasValidationError ? errorId : (hint() ? hintId : null)"
+          autocomplete="off"
+          spellcheck="false"
+        />
+      </div>
+
+      <div class="delivery-search-form__actions">
+        <button
+          type="submit"
+          class="delivery-btn delivery-btn--primary"
+          [disabled]="loading()"
+        >
+          @if (loading()) {
+            <i class="fa fa-spinner fa-spin" aria-hidden="true"></i>
+            <span>Recherche...</span>
+          } @else {
+            <i class="fa fa-search" aria-hidden="true"></i>
+            <span>{{ buttonLabel() }}</span>
+          }
+        </button>
+
+        @if (form.controls.uuid.value) {
+          <button
+            type="button"
+            class="delivery-btn delivery-btn--secondary"
+            [disabled]="loading()"
+            (click)="onReset()"
+          >
+            <i class="fa fa-times" aria-hidden="true"></i>
+            <span>Effacer</span>
+          </button>
+        }
+      </div>
+    </div>
+
+    @if (hint()) {
+      <small [id]="hintId" class="delivery-field-hint">{{ hint() }}</small>
+    }
+
+    @if (showRequiredError) {
+      <small [id]="errorId" class="delivery-field-error" role="alert">
+        Veuillez saisir un identifiant UUID valide.
+      </small>
+    } @else if (showPatternError) {
+      <small [id]="errorId" class="delivery-field-error" role="alert">
+        Format UUID invalide (ex. 76b1d0e3-ad40-46e3-b3b9-c78d40a4e155).
+      </small>
+    }
+  </div>
+</form>

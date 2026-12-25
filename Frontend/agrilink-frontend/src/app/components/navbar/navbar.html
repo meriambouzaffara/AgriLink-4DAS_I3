@@ -9,7 +9,11 @@
       <!-- NAV LINKS -->
       <ul class="navbar__links" [class.open]="mobileMenuOpen()">
         @for (link of navLinks; track link.label) {
-          @if ((!link.isAdmin || auth.currentRole() === 'ADMIN') && (!link.isFarmer || auth.hasAnyRole(['AGRICULTEUR']))) {
+          @if (
+            (!link.isAdmin || auth.currentRole() === 'ADMIN') &&
+            (!link.isFarmer || auth.hasAnyRole(['AGRICULTEUR'])) &&
+            (!link.roles || auth.hasAnyRole(link.roles))
+          ) {
             <li>
               <a 
                 [routerLink]="link.href" 

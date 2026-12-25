@@ -1,0 +1,71 @@
+<section class="delivery-card" aria-labelledby="delivery-details-heading">
+  <div class="delivery-card__header">
+    <h2 id="delivery-details-heading" class="delivery-card__title">
+      <i class="fa fa-truck" aria-hidden="true"></i>
+      <span>{{ title() }}</span>
+    </h2>
+    <app-delivery-status-badge [status]="delivery().status" />
+  </div>
+
+  <dl class="delivery-detail-grid">
+    <div class="delivery-detail-item">
+      <dt class="delivery-detail-label">ID de livraison (UUID)</dt>
+      <dd class="delivery-detail-value delivery-mono">{{ delivery().id }}</dd>
+    </div>
+
+    <div class="delivery-detail-item">
+      <dt class="delivery-detail-label">ID de commande (UUID)</dt>
+      <dd class="delivery-detail-value delivery-mono">{{ delivery().orderId }}</dd>
+    </div>
+
+    @if (showClientId()) {
+      <div class="delivery-detail-item">
+        <dt class="delivery-detail-label">ID client (Keycloak UUID)</dt>
+        <dd class="delivery-detail-value delivery-mono">{{ delivery().clientId }}</dd>
+      </div>
+    }
+
+    @if (showTransporterId()) {
+      <div class="delivery-detail-item">
+        <dt class="delivery-detail-label">ID transporteur (Keycloak UUID)</dt>
+        <dd class="delivery-detail-value" [class.delivery-mono]="!!delivery().transporterId">
+          {{ delivery().transporterId || 'Non affecté pour le moment' }}
+        </dd>
+      </div>
+    }
+
+    <div class="delivery-detail-item delivery-detail-item--full">
+      <dt class="delivery-detail-label">Adresse de livraison</dt>
+      <dd class="delivery-detail-value">{{ delivery().deliveryAddress || 'Non renseignée' }}</dd>
+    </div>
+
+    <div class="delivery-detail-item">
+      <dt class="delivery-detail-label">Date prévue de livraison</dt>
+      <dd class="delivery-detail-value">{{ formatDate(delivery().expectedDeliveryDate) }}</dd>
+    </div>
+
+    <div class="delivery-detail-item">
+      <dt class="delivery-detail-label">Date de livraison effective</dt>
+      <dd class="delivery-detail-value">
+        {{ delivery().deliveredAt ? formatDate(delivery().deliveredAt) : 'Non encore livrée' }}
+      </dd>
+    </div>
+
+    <div class="delivery-detail-item">
+      <dt class="delivery-detail-label">Créée le</dt>
+      <dd class="delivery-detail-value">{{ formatDate(delivery().createdAt) }}</dd>
+    </div>
+
+    <div class="delivery-detail-item">
+      <dt class="delivery-detail-label">Dernière mise à jour</dt>
+      <dd class="delivery-detail-value">{{ formatDate(delivery().updatedAt) }}</dd>
+    </div>
+
+    @if (delivery().failureReason) {
+      <div class="delivery-detail-item delivery-detail-item--full delivery-detail-item--error">
+        <dt class="delivery-detail-label">Motif d'échec</dt>
+        <dd class="delivery-detail-value">{{ delivery().failureReason }}</dd>
+      </div>
+    }
+  </dl>
+</section>

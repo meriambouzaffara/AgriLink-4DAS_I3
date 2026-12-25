@@ -16,6 +16,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     req.url.startsWith('/realms/') ||
     req.url === MS1_API_CONFIG.keycloak.tokenUrl;
   const isMs1Request = req.url.startsWith(MS1_API_CONFIG.usersBaseUrl);
+<<<<<<< HEAD
   const ms2Path = req.url.startsWith(`${MS1_API_CONFIG.gatewayBaseUrl}/`)
     ? req.url.slice(MS1_API_CONFIG.gatewayBaseUrl.length)
     : req.url;
@@ -29,6 +30,14 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const isMs7Request = req.url === MS7_BASE_URL || req.url.startsWith(`${MS7_BASE_URL}/`);
   const requiresAuthentication = isMs1Request || isMs2Request || isMs5Request || isQualityRequest || isMs3Request || isMs7Request;
   const requiresToken = requiresAuthentication && !isPublicRegister && !isKeycloakToken && !isPublicCatalog;
+=======
+  const isMs2Request = req.url.startsWith('/api/ms2') || req.url.startsWith(`${MS1_API_CONFIG.gatewayBaseUrl}/api/ms2/`);
+  const isMs4Request = req.url.startsWith('/api/ms4') || req.url.startsWith(`${MS1_API_CONFIG.gatewayBaseUrl}/api/ms4/`);
+  const isMs5Request = req.url.startsWith('/api/ms5') || req.url.startsWith(`${MS1_API_CONFIG.gatewayBaseUrl}/api/ms5/`);
+  const isQualityRequest = req.url.startsWith(QUALITY_API_CONFIG.baseUrl);
+  const requiresAuthentication = isMs1Request || isMs2Request || isMs4Request || isMs5Request || isQualityRequest;
+  const requiresToken = requiresAuthentication && !isPublicRegister && !isKeycloakToken;
+>>>>>>> origin/main
 
   const attachToken = (token: string | null) => {
     if (!token) {

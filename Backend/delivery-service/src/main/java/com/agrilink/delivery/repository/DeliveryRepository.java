@@ -17,6 +17,8 @@ public interface DeliveryRepository extends JpaRepository<Delivery, UUID> {
 
     boolean existsByOrderId(UUID orderId);
 
+    List<Delivery> findByClientId(UUID clientId);
+
     List<Delivery> findByTransporterId(UUID transporterId);
 
     List<Delivery> findByStatus(DeliveryStatus status);

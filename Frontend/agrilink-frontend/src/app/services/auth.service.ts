@@ -104,7 +104,7 @@ export class AuthService {
       case 'AGRICULTEUR':
         return '/espace-agriculteur';
       case 'TRANSPORTEUR':
-        return '/profil/transporteur';
+        return '/espace-transporteur';
       case 'RESPONSABLE_COOPERATIVE':
         return '/espace-cooperative';
       case 'RESPONSABLE_QUALITE':

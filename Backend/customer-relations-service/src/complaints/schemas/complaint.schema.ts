@@ -10,6 +10,9 @@ export class Complaint {
   clientId: string;
 
   @Prop({ required: true, trim: true })
+  agriculteurId: string;
+
+  @Prop({ required: true, trim: true })
   commandeId: string;
 
   @Prop({ required: true, trim: true, minlength: 3, maxlength: 150 })
@@ -36,4 +39,5 @@ export class Complaint {
 export const ComplaintSchema = SchemaFactory.createForClass(Complaint);
 
 ComplaintSchema.index({ clientId: 1, dateCreation: -1 });
+ComplaintSchema.index({ agriculteurId: 1, dateCreation: -1 });
 ComplaintSchema.index({ statut: 1, dateCreation: -1 });
