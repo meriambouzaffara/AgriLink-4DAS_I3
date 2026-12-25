@@ -6,6 +6,7 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { CertificationService } from '../../../services/certification.service';
 import {
   CreateCertificationDTO,
+  RecolteCertificationDTO,
   StatutCertification
 } from '../../../models/certification.model';
 
@@ -36,18 +37,43 @@ export class CertificationForm implements OnInit {
   initialLoading = signal(false);
   error = signal('');
   success = signal('');
+  selectedDocument = signal<File | null>(null);
+  documentError = signal('');
+  availableHarvests = signal<RecolteCertificationDTO[]>([]);
+  harvestsLoading = signal(false);
+  harvestsError = signal('');
+  harvestSearch = signal('');
 
   nomCertification = '';
   numeroCertification = '';
   dateDelivrance = '';
   dateExpiration = '';
   statut: Exclude<StatutCertification, 'ARCHIVEE'> = 'VALIDEE';
-  documentCertificat = '';
   recolteId = '';
+  documentNomOriginal = '';
+  documentTypeMime = '';
+  documentTailleOctets = 0;
+  legacyDocumentReference = '';
+
+  readonly maxDocumentSize = 10 * 1024 * 1024;
 
   readonly statusLabel = getStatutCertificationLabel;
 
+  filteredHarvests(): RecolteCertificationDTO[] {
+    const query = this.harvestSearch().trim().toLowerCase();
+    if (!query) return this.availableHarvests();
+    return this.availableHarvests().filter(harvest =>
+      [harvest.description, harvest.id, harvest.quantiteTotale, harvest.dateRecolte]
+        .some(value => String(value ?? '').toLowerCase().includes(query))
+    );
+  }
+
+  hasSelectedHarvest(): boolean {
+    return this.availableHarvests().some(harvest => harvest.id === this.recolteId);
+  }
+
   ngOnInit(): void {
+    this.loadHarvests();
     const idParam = this.route.snapshot.paramMap.get('id');
     if (idParam) {
       const parsedId = Number(idParam);
@@ -59,6 +85,87 @@ export class CertificationForm implements OnInit {
       this.isEditMode.set(true);
       this.loadCertification(parsedId);
     }
+  }
+
+  loadHarvests(): void {
+    this.harvestsLoading.set(true);
+    this.harvestsError.set('');
+    this.service.getHarvests().subscribe({
+      next: harvests => {
+        this.availableHarvests.set(harvests ?? []);
+        this.harvestsLoading.set(false);
+      },
+      error: err => {
+        this.availableHarvests.set([]);
+        this.harvestsLoading.set(false);
+        this.harvestsError.set(
+          extractApiErrorMessage(err, 'Impossible de récupérer les récoltes depuis MS2. Vérifiez que MS2 est disponible puis réessayez.')
+        );
+      }
+    });
+  }
+
+  formatHarvestLabel(harvest: RecolteCertificationDTO): string {
+    const parts = [harvest.description?.trim() || 'Récolte'];
+    if (harvest.quantiteTotale != null) parts.push(`${harvest.quantiteTotale} kg`);
+    if (harvest.dateRecolte) parts.push(`récoltée le ${this.formatHarvestDate(harvest.dateRecolte)}`);
+    return parts.join(' – ');
+  }
+
+  private formatHarvestDate(date: string): string {
+    const [year, month, day] = date.split('-');
+    return year && month && day ? `${day}/${month}/${year}` : date;
+  }
+
+  onDocumentInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.item(0) ?? null;
+    if (file) this.selectDocument(file);
+    input.value = '';
+  }
+
+  onDocumentDrop(event: DragEvent): void {
+    event.preventDefault();
+    const file = event.dataTransfer?.files.item(0) ?? null;
+    if (file) this.selectDocument(file);
+  }
+
+  preventDocumentDrop(event: DragEvent): void {
+    event.preventDefault();
+  }
+
+  removeSelectedDocument(): void {
+    this.selectedDocument.set(null);
+    this.documentError.set('');
+  }
+
+  formatFileSize(size: number): string {
+    return size < 1024 * 1024 ? `${(size / 1024).toFixed(0)} Ko` : `${(size / (1024 * 1024)).toFixed(2)} Mo`;
+  }
+
+  selectDocument(file: File): void {
+    this.documentError.set('');
+    const ext = file.name.toLowerCase().split('.').pop();
+    const allowed = new Map([
+      ['pdf', 'application/pdf'],
+      ['jpg', 'image/jpeg'],
+      ['jpeg', 'image/jpeg'],
+      ['png', 'image/png']
+    ]);
+    const expectedType = ext ? allowed.get(ext) : undefined;
+    if (!expectedType || file.type !== expectedType) {
+      this.documentError.set('Format refusé. Sélectionnez un fichier PDF, JPEG ou PNG valide.');
+      return;
+    }
+    if (file.size <= 0) {
+      this.documentError.set('Le document sélectionné est vide.');
+      return;
+    }
+    if (file.size > this.maxDocumentSize) {
+      this.documentError.set('Le document dépasse la taille maximale de 10 Mo.');
+      return;
+    }
+    this.selectedDocument.set(file);
   }
 
   get isEditable(): boolean {
@@ -77,7 +184,10 @@ export class CertificationForm implements OnInit {
         this.dateDelivrance = toDateInput(cert.dateDelivrance);
         this.dateExpiration = toDateInput(cert.dateExpiration);
         this.statut = cert.statut === 'EXPIREE' ? 'EXPIREE' : 'VALIDEE';
-        this.documentCertificat = cert.documentCertificat;
+        this.documentNomOriginal = cert.documentNomOriginal ?? '';
+        this.documentTypeMime = cert.documentTypeMime ?? '';
+        this.documentTailleOctets = cert.documentTailleOctets ?? 0;
+        this.legacyDocumentReference = cert.documentCertificat ?? '';
         this.recolteId = cert.recolteId;
         this.initialLoading.set(false);
       },
@@ -104,10 +214,20 @@ export class CertificationForm implements OnInit {
       !this.numeroCertification.trim() ||
       !this.dateDelivrance ||
       !this.dateExpiration ||
-      !this.documentCertificat.trim() ||
-      !this.recolteId.trim()
+      !this.recolteId
     ) {
       this.error.set('Veuillez remplir tous les champs obligatoires avec des valeurs valides.');
+      return;
+    }
+
+    if (!this.isEditMode() && !this.selectedDocument()) {
+      this.documentError.set('Téléversez le certificat officiel avant de créer la certification.');
+      return;
+    }
+    this.documentError.set('');
+
+    if (!this.hasSelectedHarvest()) {
+      this.error.set('Sélectionnez une récolte chargée depuis MS2.');
       return;
     }
 
@@ -116,20 +236,32 @@ export class CertificationForm implements OnInit {
       return;
     }
 
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const isExpired = this.dateExpiration < todayIso;
+    if (!this.isEditMode()) {
+      if (isExpired && this.statut === 'VALIDEE') {
+        this.error.set('Une certification dont la date d’expiration est dépassée doit avoir le statut « Expirée ».');
+        return;
+      }
+      if (!isExpired && this.statut === 'EXPIREE') {
+        this.error.set('Une certification dont la date d’expiration est future ne peut pas être créée avec le statut « Expirée ».');
+        return;
+      }
+    }
+
     const dto: CreateCertificationDTO = {
       nomCertification: this.nomCertification.trim(),
       numeroCertification: this.numeroCertification.trim(),
       dateDelivrance: this.dateDelivrance,
       dateExpiration: this.dateExpiration,
       statut: this.statut,
-      documentCertificat: this.documentCertificat.trim(),
-      recolteId: this.recolteId.trim()
+      recolteId: this.recolteId
     };
 
     this.loading.set(true);
 
     if (this.isEditMode() && this.certificationId() !== null) {
-      this.service.update(this.certificationId()!, dto).subscribe({
+      this.service.update(this.certificationId()!, dto, this.selectedDocument()).subscribe({
         next: () => {
           this.loading.set(false);
           this.success.set('Certification mise à jour avec succès.');
@@ -147,7 +279,7 @@ export class CertificationForm implements OnInit {
       return;
     }
 
-    this.service.create(dto).subscribe({
+    this.service.create(dto, this.selectedDocument()).subscribe({
       next: () => {
         this.loading.set(false);
         this.success.set('Certification créée avec succès.');

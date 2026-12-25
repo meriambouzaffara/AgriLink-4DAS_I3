@@ -50,3 +50,17 @@ export interface UpdateControleQualiteDTO {
 export interface ChangerStatutControleDTO {
   statut: StatutControle;
 }
+
+export interface RecolteDisponibleDTO {
+  id: string;
+  produitId: string;
+  agriculteurId: string;
+  quantiteTotale: number;
+  quantiteDisponible: number;
+  dateRecolte: string;
+  dateDisponibilite: string;
+  description: string | null;
+  statut: string;
+  mesuresCorrectivesRequises?: boolean;
+  motifDerniereNonConformite?: string | null;
+}

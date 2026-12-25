@@ -4,6 +4,7 @@ package tn.agrilink.backend.qualitycertificationservice.services;
 import tn.agrilink.backend.qualitycertificationservice.dto.ControleQualiteDTO;
 import tn.agrilink.backend.qualitycertificationservice.dto.RecolteRemoteDTO;
 import tn.agrilink.backend.qualitycertificationservice.enums.StatutControle;
+import tn.agrilink.backend.qualitycertificationservice.enums.TypeControle;
 
 import java.util.List;
 import java.util.UUID;
@@ -28,4 +29,6 @@ public interface IControleQualiteService {
     List<ControleQualiteDTO> historique(UUID recolteId);
 
     RecolteRemoteDTO consulterRecolteMS2(UUID recolteId);
+
+    List<RecolteRemoteDTO> getRecoltesDisponiblesMS2(TypeControle typeControle);
 }
