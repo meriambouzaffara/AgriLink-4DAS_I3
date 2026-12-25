@@ -29,6 +29,57 @@ services:
         condition: service_healthy
       keycloak:
         condition: service_healthy
+  # MS4 - Delivery Management (Livraisons)
+  ms4-database:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: "${MS4_MYSQL_ROOT_PASSWORD:-root_password_local}"
+      MYSQL_DATABASE: "${MS4_DB_NAME:-delivery_db}"
+      MYSQL_USER: "${MS4_DB_USERNAME:-ms4app}"
+      MYSQL_PASSWORD: "${MS4_DB_PASSWORD:-ms4_password_local}"
+    volumes:
+      - ms4-database:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u$${MYSQL_USER} -p$${MYSQL_PASSWORD} --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  delivery-service:
+    build:
+      context: ./delivery-service
+    image: agrilink-delivery-service:latest
+    ports:
+      - "8084:8084"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      CONFIG_SERVER_URL: "${CONFIG_SERVER_URL:-http://host.docker.internal:8888}"
+      SERVER_PORT: "8084"
+      DB_HOST: ms4-database
+      DB_PORT: "3306"
+      DB_NAME: "${MS4_DB_NAME:-delivery_db}"
+      DB_USERNAME: "${MS4_DB_USERNAME:-ms4app}"
+      DB_PASSWORD: "${MS4_DB_PASSWORD:-ms4_password_local}"
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USERNAME: "${MS4_RABBITMQ_USERNAME:-guest}"
+      RABBITMQ_PASSWORD: "${MS4_RABBITMQ_PASSWORD:-guest}"
+      DELIVERY_RABBITMQ_BUSINESS_ENABLED: "${DELIVERY_RABBITMQ_BUSINESS_ENABLED:-false}"
+      KEYCLOAK_ISSUER_URI: http://localhost:8081/realms/agrilink
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/agrilink/protocol/openid-connect/certs
+    depends_on:
+      ms4-database:
+        condition: service_healthy
+      eureka:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+
   # MS5 - Gestion cooperative
   ms5-database:
     image: mysql:8.4
@@ -246,6 +297,7 @@ services:
 
 volumes:
   ms3-database:
+  ms4-database:
   ms5-database:
   ms2-database:
   ms6-database:

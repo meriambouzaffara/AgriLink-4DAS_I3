@@ -1,0 +1,12 @@
+target/
+.idea/
+.git/
+.gitignore
+.gitattributes
+*.iml
+postman/
+*.postman_collection.json
+README.md
+MS3-MS4-CONTRACT.md
+Dockerfile
+.dockerignore
