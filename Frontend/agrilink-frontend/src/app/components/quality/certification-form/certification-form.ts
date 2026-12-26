@@ -84,6 +84,12 @@ export class CertificationForm implements OnInit {
       this.certificationId.set(parsedId);
       this.isEditMode.set(true);
       this.loadCertification(parsedId);
+      return;
+    }
+
+    const queryRecolteId = this.route.snapshot.queryParamMap?.get('recolteId')?.trim();
+    if (queryRecolteId) {
+      this.recolteId = queryRecolteId;
     }
   }
 

@@ -102,7 +102,15 @@
 
         <!-- RIGHT: PRODUCT DETAILS & PURCHASE -->
         <div class="product-info-panel">
-          <h1 class="prod-title">{{ prod.name }}</h1>
+          <div class="prod-title-row">
+            <h1 class="prod-title">{{ prod.name }}</h1>
+            @if (isProductControlled(prod.id)) {
+              <span class="prod-control-badge prod-control-done">
+                <i class="fa fa-check-circle"></i>
+                Contrôlé
+              </span>
+            }
+          </div>
 
           <!-- RATING -->
           <div class="prod-rating-row">
@@ -232,6 +240,18 @@
           >
             <!-- CARD TOP BADGES -->
             <div class="offer-card__top">
+              <span
+                class="offer-pill"
+                [class.control-done-pill]="isOfferControlled(prod.id, offer.farmerId)"
+                [class.control-pending-pill]="!isOfferControlled(prod.id, offer.farmerId)"
+              >
+                <i
+                  class="fa"
+                  [class.fa-check-circle]="isOfferControlled(prod.id, offer.farmerId)"
+                  [class.fa-clock]="!isOfferControlled(prod.id, offer.farmerId)"
+                ></i>
+                {{ isOfferControlled(prod.id, offer.farmerId) ? 'Contrôlé' : "N'est pas contrôlé" }}
+              </span>
               @if (offer.isBestPrice) {
                 <span class="offer-pill best-price-pill">
                   <i class="fa fa-award"></i> Meilleur Prix

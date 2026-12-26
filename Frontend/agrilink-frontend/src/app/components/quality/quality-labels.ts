@@ -5,6 +5,7 @@ import {
 } from '../../models/controle-qualite.model';
 import { StatutCertification } from '../../models/certification.model';
 import { TypeRapport } from '../../models/rapport.model';
+import { StatutSuiviQualite } from '../../models/suivi-recolte.model';
 
 export const TYPE_CONTROLE_LABELS: Record<TypeControle, string> = {
   RECEPTION: 'Réception',
@@ -34,6 +35,66 @@ export const TYPE_RAPPORT_LABELS: Record<TypeRapport, string> = {
   CONTROLE_QUALITE: 'Contrôles qualité',
   CERTIFICATION: 'Certifications'
 };
+
+export const STATUT_SUIVI_LABELS: Record<StatutSuiviQualite, string> = {
+  EN_ATTENTE_CONTROLE: 'En attente de contrôle',
+  CONTROLE_EN_COURS: 'Contrôle en cours',
+  CONTROLE_TERMINE: 'Contrôle terminé',
+  EN_ATTENTE_RECEPTION: 'En attente : Réception',
+  RECEPTION_EN_COURS: 'Réception en cours',
+  RECEPTION_NON_CONFORME: 'Réception non conforme',
+  EN_ATTENTE_STOCKAGE: 'En attente : Stockage',
+  STOCKAGE_EN_COURS: 'Stockage en cours',
+  STOCKAGE_NON_CONFORME: 'Stockage non conforme',
+  EN_ATTENTE_AVANT_COMMERCIALISATION: 'En attente : Avant vente',
+  AVANT_COMMERCIALISATION_EN_COURS: 'Avant vente en cours',
+  AVANT_COMMERCIALISATION_NON_CONFORME: 'Avant vente non conforme',
+  EN_ATTENTE_EXPEDITION: 'En attente : Expédition',
+  EXPEDITION_EN_COURS: 'Expédition en cours',
+  EXPEDITION_NON_CONFORME: 'Expédition non conforme',
+  QUALITE_VALIDEE: 'Qualité validée'
+};
+
+export function getStatutSuiviLabel(statut: StatutSuiviQualite): string {
+  return STATUT_SUIVI_LABELS[statut] ?? statut;
+}
+
+export function isSuiviControlled(statut: StatutSuiviQualite): boolean {
+  return statut !== 'EN_ATTENTE_CONTROLE' && statut !== 'EN_ATTENTE_RECEPTION';
+}
+
+export function getStatutSuiviTone(statut: StatutSuiviQualite): 'waiting' | 'progress' | 'danger' | 'validated' {
+  if (statut === 'QUALITE_VALIDEE' || statut === 'CONTROLE_TERMINE') {
+    return 'validated';
+  }
+  if (statut.endsWith('_NON_CONFORME')) {
+    return 'danger';
+  }
+  if (statut.endsWith('_EN_COURS')) {
+    return 'progress';
+  }
+  return 'waiting';
+}
+
+export function getNextControlTypeForSuivi(statut: StatutSuiviQualite): TypeControle | null {
+  switch (statut) {
+    case 'EN_ATTENTE_CONTROLE':
+    case 'EN_ATTENTE_RECEPTION':
+    case 'RECEPTION_NON_CONFORME':
+      return 'RECEPTION';
+    case 'EN_ATTENTE_STOCKAGE':
+    case 'STOCKAGE_NON_CONFORME':
+      return 'STOCKAGE';
+    case 'EN_ATTENTE_AVANT_COMMERCIALISATION':
+    case 'AVANT_COMMERCIALISATION_NON_CONFORME':
+      return 'AVANT_COMMERCIALISATION';
+    case 'EN_ATTENTE_EXPEDITION':
+    case 'EXPEDITION_NON_CONFORME':
+      return 'EXPEDITION';
+    default:
+      return null;
+  }
+}
 
 export function getTypeControleLabel(type: TypeControle): string {
   return TYPE_CONTROLE_LABELS[type] ?? type;

@@ -19,6 +19,7 @@ import { QualityControlForm } from './components/quality/quality-control-form/qu
 import { Certifications } from './components/quality/certifications/certifications';
 import { CertificationForm } from './components/quality/certification-form/certification-form';
 import { QualityReports } from './components/quality/quality-reports/quality-reports';
+import { QualityHarvestTracking } from './components/quality/quality-harvest-tracking/quality-harvest-tracking';
 import { TransporterDashboard } from './pages/delivery/transporter/transporter-dashboard';
 import { ClientDeliveryTracking } from './pages/delivery/client/client-delivery-tracking';
 import { AdminDeliveryManagement } from './pages/delivery/admin/admin-delivery-management';
@@ -81,6 +82,7 @@ export const routes: Routes = [
 
   //MS6:controle des qualités 
   { path: 'espace-qualite', component: QualityDashboard, canActivate: [roleGuard], data: { roles: ['RESPONSABLE_QUALITE'] } },
+  { path: 'espace-qualite/suivis-recoltes', component: QualityHarvestTracking, canActivate: [roleGuard], data: { roles: ['RESPONSABLE_QUALITE'] } },
   { path: 'espace-qualite/controles/nouveau', component: QualityControlForm, canActivate: [roleGuard], data: { roles: ['RESPONSABLE_QUALITE'] } },
   { path: 'espace-qualite/controles/:id/modifier', component: QualityControlForm, canActivate: [roleGuard], data: { roles: ['RESPONSABLE_QUALITE'] } },
   { path: 'espace-qualite/controles', component: QualityControls, canActivate: [roleGuard], data: { roles: ['RESPONSABLE_QUALITE'] } },

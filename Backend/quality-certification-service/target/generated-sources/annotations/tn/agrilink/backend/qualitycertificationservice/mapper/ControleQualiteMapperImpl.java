@@ -7,8 +7,8 @@ import tn.agrilink.backend.qualitycertificationservice.entity.ControleQualite;
 
 @Generated(
     value = "org.mapstruct.ap.MappingProcessor",
-    date = "2026-12-26T00:47:49+0100",
-    comments = "version: 1.6.3, compiler: javac, environment: Java 24.0.2 (Oracle Corporation)"
+    date = "2026-12-26T03:00:46+0100",
+    comments = "version: 1.6.3, compiler: javac, environment: Java 23.0.2 (Oracle Corporation)"
 )
 @Component
 public class ControleQualiteMapperImpl implements ControleQualiteMapper {

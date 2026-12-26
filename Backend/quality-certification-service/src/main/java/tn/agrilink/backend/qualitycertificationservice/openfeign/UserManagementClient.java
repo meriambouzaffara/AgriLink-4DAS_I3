@@ -21,4 +21,7 @@ public interface UserManagementClient {
 
     @GetMapping("/api/ms1/users/{id}")
     ResponsableRemoteDTO getUserById(@PathVariable("id") Long id);
+
+    @GetMapping("/api/ms1/users/keycloak/{keycloakId}")
+    UserRemoteDTO getUserByKeycloakId(@PathVariable("keycloakId") String keycloakId);
 }

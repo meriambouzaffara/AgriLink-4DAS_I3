@@ -7,20 +7,24 @@ import { Observable, catchError, forkJoin, of } from 'rxjs';
 import { ControleQualiteService } from '../../../services/controle-qualite.service';
 import { CertificationService } from '../../../services/certification.service';
 import { RapportService } from '../../../services/rapport.service';
+import { SuiviRecolteService } from '../../../services/suivi-recolte.service';
 
 import { ControleQualiteDTO } from '../../../models/controle-qualite.model';
 import { CertificationDTO } from '../../../models/certification.model';
 import { RapportDTO } from '../../../models/rapport.model';
+import { SuiviRecolteQualiteDTO } from '../../../models/suivi-recolte.model';
 
 import { QualityHeader } from '../quality-header/quality-header';
 import {
   getDecisionLabel,
   getStatutCertificationLabel,
   getStatutControleLabel,
+  getStatutSuiviLabel,
+  getStatutSuiviTone,
   getTypeControleLabel
 } from '../quality-labels';
 
-type DashboardSection = 'controls' | 'certifications' | 'reports';
+type DashboardSection = 'controls' | 'certifications' | 'reports' | 'tracked';
 interface SectionFailure {
   section: DashboardSection;
   status: number | null;
@@ -37,16 +41,23 @@ export class QualityDashboard implements OnInit {
   private readonly controleService = inject(ControleQualiteService);
   private readonly certificationService = inject(CertificationService);
   private readonly rapportService = inject(RapportService);
+  private readonly suiviService = inject(SuiviRecolteService);
 
   controls = signal<ControleQualiteDTO[]>([]);
   certifications = signal<CertificationDTO[]>([]);
   reports = signal<RapportDTO[]>([]);
+  trackedHarvests = signal<SuiviRecolteQualiteDTO[]>([]);
 
   loading = signal(true);
   hasError = signal(false);
   failedSections = signal<SectionFailure[]>([]);
   readonly failureDetails = computed(() => this.failedSections().map(({ section, status }) => {
-    const label = { controls: 'Contrôles', certifications: 'Certifications', reports: 'Rapports' }[section];
+    const label = {
+      controls: 'Contrôles',
+      certifications: 'Certifications',
+      reports: 'Rapports',
+      tracked: 'Récoltes reçues'
+    }[section];
     return `${label} (${status === 0 ? 'connexion impossible' : status ?? 'erreur inconnue'})`;
   }).join(', '));
 
@@ -87,6 +98,18 @@ export class QualityDashboard implements OnInit {
   // Statistiques des rapports
   totalReports = computed(() => this.reports().length);
 
+  // Statistiques des suivis asynchrones MS2 -> MS6
+  totalTracked = computed(() => this.trackedHarvests().length);
+
+  recentTracked = computed(() =>
+    [...this.trackedHarvests()]
+      .sort((a, b) => {
+        const diff = this.safeTime(b.dateDeclarationRecue) - this.safeTime(a.dateDeclarationRecue);
+        return diff !== 0 ? diff : b.idSuivi - a.idSuivi;
+      })
+      .slice(0, 5)
+  );
+
   // Derniers contrôles
   recentControls = computed(() =>
     [...this.controls()]
@@ -111,6 +134,8 @@ export class QualityDashboard implements OnInit {
   readonly decisionLabel = getDecisionLabel;
   readonly controlStatusLabel = getStatutControleLabel;
   readonly certificationStatusLabel = getStatutCertificationLabel;
+  readonly suiviStatusLabel = getStatutSuiviLabel;
+  readonly suiviStatusTone = getStatutSuiviTone;
 
   ngOnInit(): void {
     this.loadDashboard();
@@ -136,12 +161,14 @@ export class QualityDashboard implements OnInit {
     forkJoin({
       controls: this.loadSection('controls', this.controleService.getAll()),
       certifications: this.loadSection('certifications', this.certificationService.getAll()),
-      reports: this.loadSection('reports', this.rapportService.getAll())
+      reports: this.loadSection('reports', this.rapportService.getAll()),
+      tracked: this.loadSection('tracked', this.suiviService.getAll())
     }).subscribe({
       next: result => {
         if (result.controls !== null) this.controls.set(result.controls);
         if (result.certifications !== null) this.certifications.set(result.certifications);
         if (result.reports !== null) this.reports.set(result.reports);
+        if (result.tracked !== null) this.trackedHarvests.set(result.tracked);
         this.loading.set(false);
       },
       error: () => {

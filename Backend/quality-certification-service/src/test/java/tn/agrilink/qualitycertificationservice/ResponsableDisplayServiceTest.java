@@ -67,6 +67,11 @@ class ResponsableDisplayServiceTest {
             }
             return profile;
         }
+
+        @Override
+        public UserRemoteDTO getUserByKeycloakId(String keycloakId) {
+            return null;
+        }
     }
 
     private static class ProfileUnavailable extends FeignException {

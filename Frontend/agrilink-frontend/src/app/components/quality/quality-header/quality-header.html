@@ -31,6 +31,18 @@
       </a>
 
       <a
+        routerLink="/espace-qualite/suivis-recoltes"
+        routerLinkActive="active"
+        class="tab-link"
+      >
+        <i class="fa fa-satellite-dish"></i>
+        <span>Récoltes reçues</span>
+        @if (trackedCount() !== null) {
+          <span class="tab-badge">{{ trackedCount() }}</span>
+        }
+      </a>
+
+      <a
         routerLink="/espace-qualite/controles"
         routerLinkActive="active"
         class="tab-link"

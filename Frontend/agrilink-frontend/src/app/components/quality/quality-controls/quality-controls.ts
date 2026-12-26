@@ -1,7 +1,7 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterModule } from '@angular/router';
+import { RouterModule, ActivatedRoute } from '@angular/router';
 
 import { ControleQualiteService } from '../../../services/controle-qualite.service';
 import {
@@ -27,6 +27,7 @@ import {
 })
 export class QualityControls implements OnInit {
   private readonly service = inject(ControleQualiteService);
+  private readonly route = inject(ActivatedRoute);
 
   responsableLabel(control: ControleQualiteDTO): string {
     const nom = [control.responsableFirstName, control.responsableLastName]
@@ -100,6 +101,10 @@ export class QualityControls implements OnInit {
 
   ngOnInit(): void {
     this.loadControls();
+    const recolteId = this.route.snapshot.queryParamMap?.get('recolteId')?.trim();
+    if (recolteId) {
+      this.loadHarvestHistory(recolteId);
+    }
   }
 
   loadControls(): void {

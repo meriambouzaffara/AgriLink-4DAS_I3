@@ -4,6 +4,7 @@
   [controlsCount]="sectionFailed('controls') ? null : totalControls()"
   [certificationsCount]="sectionFailed('certifications') ? null : totalCertifications()"
   [reportsCount]="sectionFailed('reports') ? null : totalReports()"
+  [trackedCount]="sectionFailed('tracked') ? null : totalTracked()"
 />
 
 <main class="quality-page-body">
@@ -161,6 +162,44 @@
             <i class="fa fa-folder-open"></i> Ouvrir les rapports
           </a>
         </div>
+      </section>
+
+      <!-- DECLARATIONS DE RECOLTES RECUES -->
+      <section class="dash-box" style="margin-bottom: 24px;">
+        <div class="box-header">
+          <div>
+            <h3><i class="fa fa-satellite-dish"></i> Déclarations reçues</h3>
+            <p>
+              Suivi des récoltes déclarées prêtes pour le contrôle qualité
+              @if (!sectionFailed('tracked')) {
+                · {{ totalTracked() }} reçue(s)
+              }
+            </p>
+          </div>
+          <a routerLink="/espace-qualite/suivis-recoltes">Gérer les suivis →</a>
+        </div>
+
+        @if (sectionFailed('tracked')) {
+          <p class="empty-state-inline">Suivis des récoltes indisponibles.</p>
+        } @else if (recentTracked().length > 0) {
+          @for (suivi of recentTracked(); track suivi.idSuivi) {
+            <div class="data-row">
+              <div class="data-info">
+                <strong>
+                  Suivi #{{ suivi.idSuivi }} · {{ suivi.totalQuantity | number }} kg
+                </strong>
+                <span>
+                  Récolte {{ suivi.recolteId }} · Reçue le {{ suivi.dateDeclarationRecue | date:'dd/MM/yyyy HH:mm' }}
+                </span>
+              </div>
+              <span class="status-badge" [class]="'status-suivi-' + suiviStatusTone(suivi.statutSuivi)">
+                {{ suiviStatusLabel(suivi.statutSuivi) }}
+              </span>
+            </div>
+          }
+        } @else {
+          <p class="empty-state-inline">Aucune déclaration de récolte reçue pour le moment.</p>
+        }
       </section>
 
       <!-- RECENT DATA -->

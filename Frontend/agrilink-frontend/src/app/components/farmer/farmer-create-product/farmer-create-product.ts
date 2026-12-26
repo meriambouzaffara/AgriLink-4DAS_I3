@@ -107,12 +107,6 @@ export class FarmerCreateProduct {
     );
   }
 
-  onImageUrlInput(url: string) {
-    this.prodImage.set(url);
-    this.revokePreviewUrl();
-    this.selectedImageFile.set(null);
-  }
-
   onImageFileSelected(event: Event) {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0] ?? null;
