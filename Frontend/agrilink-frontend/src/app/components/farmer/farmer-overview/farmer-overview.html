@@ -6,30 +6,7 @@
 <main class="overview-body">
   <div class="container">
 
-    <section class="my-products">
-      <h2>Mes produits</h2>
-      @if (message()) { <p role="status">{{ message() }}</p> }
-      @for (p of products(); track p.id) {
-        <article>
-          <img [src]="p.image" alt="" width="52" height="52">
-          @if (editing() === p.id) {
-            <div class="product-editor">
-              <label>Nom<input [(ngModel)]="name" maxlength="120"></label>
-              <label>Catégorie<select [(ngModel)]="category">
-                @for (c of categories; track c.value) { <option [value]="c.value">{{ c.label }}</option> }
-              </select></label>
-              <label>Description<textarea [(ngModel)]="description" maxlength="500"></textarea></label>
-            </div>
-            <button [disabled]="busy()" (click)="save(p)">Enregistrer</button>
-            <button [disabled]="busy()" (click)="editing.set(null)">Annuler</button>
-          } @else {
-            <div><strong>{{ p.name }}</strong><br><small>{{ p.ms2Category }}</small></div>
-            <button [disabled]="busy()" (click)="edit(p)">Modifier</button>
-            <button class="remove" [disabled]="busy()" (click)="remove(p)">Supprimer</button>
-          }
-        </article>
-      } @empty { <a routerLink="/espace-agriculteur/nouveau-produit">Créer mon premier produit</a> }
-    </section>
+    <!-- 4 KPI CARDS -->
     <div class="kpi-grid">
       <div class="kpi-card kpi-offers">
         <div class="kpi-icon-circle">
@@ -177,7 +154,7 @@
                     <span>{{ h.harvestDate }}</span>
                   </div>
                   <span class="badge-status" [class]="'badge-' + h.status.toLowerCase()">
-                    {{ h.ms2Status }}
+                    {{ h.status }}
                   </span>
                 </div>
               }

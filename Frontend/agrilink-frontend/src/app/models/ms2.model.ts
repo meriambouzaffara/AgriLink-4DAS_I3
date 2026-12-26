@@ -88,14 +88,22 @@ export interface SpringPage<T> {
   last?: boolean;
 }
 
-export const MS2_CATEGORIES: { value: Ms2Categorie; label: string }[] = [
-  { value: 'FRUIT', label: 'Fruits' },
-  { value: 'LEGUME', label: 'Légumes' },
-  { value: 'PLANTE_AROMATIQUE', label: 'Herbes aromatiques' },
-  { value: 'CEREALE', label: 'Céréales' },
-  { value: 'OLEAGINEUX', label: 'Oléagineux' },
-  { value: 'AUTRE', label: 'Autre' },
-];
+export function toMs2Categorie(
+  frontCategory: 'Fruits' | 'Legumes' | 'Herbes' | 'Epicerie' | string
+): Ms2Categorie {
+  switch (frontCategory) {
+    case 'Fruits':
+      return 'FRUIT';
+    case 'Legumes':
+      return 'LEGUME';
+    case 'Herbes':
+      return 'PLANTE_AROMATIQUE';
+    case 'Epicerie':
+      return 'OLEAGINEUX';
+    default:
+      return 'AUTRE';
+  }
+}
 
 export function toFrontCategory(
   categorie: Ms2Categorie | string
@@ -144,5 +152,20 @@ export function toFrontHarvestStatus(
       return 'Planifiée';
     default:
       return 'Récoltée';
+  }
+}
+
+export function toMs2HarvestStatus(
+  frontStatus: 'Planifiée' | 'En cours' | 'Récoltée' | 'Commercialisée' | string
+): Ms2StatutRecolte {
+  switch (frontStatus) {
+    case 'Commercialisée':
+      return 'PARTIELLEMENT_DISPONIBLE';
+    case 'Planifiée':
+      return 'INDISPONIBLE';
+    case 'En cours':
+    case 'Récoltée':
+    default:
+      return 'DISPONIBLE';
   }
 }

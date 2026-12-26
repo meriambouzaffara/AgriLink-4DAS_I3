@@ -1,7 +1,4 @@
-import type { Ms2Categorie, Ms2StatutOffre, Ms2StatutRecolte } from './ms2.model';
-
 export interface FarmerOffer {
-  ms2Status: Ms2StatutOffre;
   id: string;
   farmerId: string;
   farmerName: string;
@@ -29,9 +26,6 @@ export interface FarmerOffer {
 }
 
 export interface Harvest {
-  ms2Status: Ms2StatutRecolte;
-  availableDate: string;
-  availableQuantity: number;
   id: string;
   farmerId: string;
   productId: string;
@@ -65,8 +59,6 @@ export interface FarmerProfile {
 }
 
 export interface Product {
-  ms2Category: Ms2Categorie;
-  ownerId: string;
   id: string;
   name: string;
   frenchName: string;

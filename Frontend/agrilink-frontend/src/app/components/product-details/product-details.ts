@@ -6,6 +6,7 @@ import { CartService } from '../../services/cart.service';
 import { switchMap, of, catchError } from 'rxjs';
 import { ProductService } from '../../services/product.service';
 import { Product, FarmerOffer } from '../../models/product.model';
+import { toMs2Categorie } from '../../models/ms2.model';
 
 @Component({
   selector: 'app-product-details',
@@ -94,14 +95,14 @@ export class ProductDetails implements OnInit {
   addToCart() {
     const offer = this.selectedOffer();
     const prod = this.product();
-    if (!prod || !offer || offer.ms2Status !== 'PUBLIEE') {
+    if (!prod || !offer || offer.status !== 'Actif') {
       this.showMessage('Sélectionnez une offre publiée.');
       return;
     }
     try {
       this.cart.add({
         offerId: offer.id, productId: prod.id, farmerId: offer.farmerId,
-        name: prod.name, category: prod.ms2Category, imageUrl: prod.image,
+        name: prod.name, category: toMs2Categorie(prod.category), imageUrl: prod.image,
         unitPrice: offer.price, availableQuantity: offer.availableStock,
       }, this.quantity());
       this.showMessage(`${prod.name} ajouté au panier.`, true);
