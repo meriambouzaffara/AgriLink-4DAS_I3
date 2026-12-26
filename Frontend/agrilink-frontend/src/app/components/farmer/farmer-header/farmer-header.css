@@ -127,20 +127,17 @@
   width: 76px;
   height: 76px;
   border-radius: 50%;
-  object-fit: cover;
-  border: 3px solid #1a5c38;
-}
-
-.fpc-avatar-initial {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(135deg, #1a5c38, #2e7d32);
+  background: linear-gradient(135deg, #1a5c38, #2d7a4f);
   color: #ffffff;
   font-family: 'Josefin Sans', sans-serif;
   font-size: 32px;
-  font-weight: 800;
-  text-transform: uppercase;
+  font-weight: 900;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 3px solid #f5a623;
+  flex-shrink: 0;
   user-select: none;
 }
 
