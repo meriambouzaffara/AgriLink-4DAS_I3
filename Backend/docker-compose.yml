@@ -176,7 +176,7 @@ services:
     ports:
       - "8087:8087"
     environment:
-      SPRING_PROFILES_ACTIVE: integration,integration-demo,rabbitmq
+      SPRING_PROFILES_ACTIVE: integration,integration-ms2,rabbitmq
       # No Config Server in this stack. Avoid contacting container localhost.
       SPRING_CLOUD_CONFIG_ENABLED: "false"
       MS3_INTEGRATION_PORT: "8087"
