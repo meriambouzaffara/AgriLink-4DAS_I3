@@ -50,7 +50,7 @@ public class InternalUserController {
                     content = @Content(schema = @Schema(hidden = true)))
     })
     @GetMapping("/keycloak/{keycloakId}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESPONSABLE_QUALITE')")
     public UserSummaryResponse getSummary(
             @Parameter(description = "Identifiant Keycloak de l'utilisateur", required = true)
             @PathVariable String keycloakId

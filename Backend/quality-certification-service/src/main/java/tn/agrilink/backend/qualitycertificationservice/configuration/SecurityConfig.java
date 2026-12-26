@@ -3,6 +3,7 @@ package tn.agrilink.backend.qualitycertificationservice.configuration;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -34,6 +35,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(authorize -> authorize
                         // Autoriser la console H2
                         .requestMatchers("/h2", "/h2/**").permitAll()
+                        // Endpoints publics de consultation qualite pour le Marketplace
+                        .requestMatchers(HttpMethod.GET, "/api/qualite-agricole/public/**").permitAll()
                         // Swagger et Health / Info
                         .requestMatchers(
                                 "/actuator/health",

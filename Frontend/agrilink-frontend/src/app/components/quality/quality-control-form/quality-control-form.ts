@@ -73,6 +73,19 @@ export class QualityControlForm implements OnInit {
       this.controlId.set(parsedId);
       this.isEditMode.set(true);
       this.loadControl(parsedId);
+      return;
+    }
+
+    const queryType = this.route.snapshot.queryParamMap?.get('typeControle') as TypeControle | null;
+    const queryRecolteId = this.route.snapshot.queryParamMap?.get('recolteId')?.trim() ?? '';
+    if (queryType && this.typesControle.includes(queryType)) {
+      this.typeControle = queryType;
+      if (queryRecolteId) {
+        this.recolteId = queryRecolteId;
+      }
+      this.loadAvailableHarvests(queryType);
+    } else if (queryRecolteId) {
+      this.recolteId = queryRecolteId;
     }
   }
 

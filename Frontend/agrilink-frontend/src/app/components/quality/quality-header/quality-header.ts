@@ -15,4 +15,5 @@ export class QualityHeader {
   controlsCount = input<number | null>(null);
   certificationsCount = input<number | null>(null);
   reportsCount = input<number | null>(null);
+  trackedCount = input<number | null>(null);
 }

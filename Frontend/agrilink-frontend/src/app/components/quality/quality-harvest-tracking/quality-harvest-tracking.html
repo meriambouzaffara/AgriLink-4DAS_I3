@@ -1,0 +1,652 @@
+<app-quality-header
+  pageTitle="SUIVI DES RÉCOLTES DÉCLARÉES"
+  currentPage="Récoltes reçues"
+  [trackedCount]="totalCount()"
+/>
+
+<main class="quality-page-body">
+  <div class="container">
+
+    <div class="quality-toolbar">
+      <div class="quality-toolbar-title">
+        <h2>Suivis qualité reçus</h2>
+        <p>
+          Consultez les déclarations de récoltes reçues et lancez vos contrôles qualité étape par étape.
+        </p>
+      </div>
+
+      <div class="quality-toolbar-actions">
+        <button
+          type="button"
+          class="btn-q-secondary"
+          [class.auto-refresh-active]="autoRefresh()"
+          (click)="toggleAutoRefresh()"
+          [attr.aria-pressed]="autoRefresh()"
+        >
+          <i class="fa" [class.fa-pause-circle]="autoRefresh()" [class.fa-play-circle]="!autoRefresh()"></i>
+          <span>{{ autoRefresh() ? 'Actualisation auto ON' : 'Actualisation auto' }}</span>
+        </button>
+
+        <button type="button" class="btn-q-refresh" (click)="loadSuivis()" [disabled]="loading()">
+          <i class="fa fa-arrows-rotate" [class.fa-spin]="loading()"></i>
+          <span>Actualiser</span>
+        </button>
+      </div>
+    </div>
+
+    @if (lastUpdatedAt(); as updated) {
+      <div class="sync-strip">
+        <span class="sync-strip-info">
+          <i class="fa fa-check-circle"></i>
+          Dernière mise à jour à <strong>{{ updated | date:'HH:mm:ss' }}</strong>
+        </span>
+        <span class="sync-strip-meta">{{ totalCount() }} demande(s) enregistrée(s)</span>
+      </div>
+    }
+
+    @if (errorMessage()) {
+      <div class="q-alert q-alert-error" role="alert">
+        <div class="q-alert-main">
+          <i class="fa fa-exclamation-circle"></i>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <button type="button" class="q-alert-close" (click)="errorMessage.set('')" aria-label="Fermer">×</button>
+      </div>
+    }
+
+    <!-- KPI SUMMARY -->
+    <section class="suivi-kpi-grid" aria-label="Indicateurs des suivis récoltes">
+      <div class="suivi-kpi-card">
+        <span class="suivi-kpi-icon icon-total"><i class="fa fa-inbox"></i></span>
+        <div>
+          <span class="suivi-kpi-label">Demandes reçues</span>
+          <strong class="suivi-kpi-value">{{ totalCount() }}</strong>
+        </div>
+      </div>
+
+      <div class="suivi-kpi-card">
+        <span class="suivi-kpi-icon icon-waiting"><i class="fa fa-hourglass-half"></i></span>
+        <div>
+          <span class="suivi-kpi-label">En attente</span>
+          <strong class="suivi-kpi-value">{{ waitingCount() }}</strong>
+        </div>
+      </div>
+
+      <div class="suivi-kpi-card">
+        <span class="suivi-kpi-icon icon-progress"><i class="fa fa-spinner"></i></span>
+        <div>
+          <span class="suivi-kpi-label">En cours</span>
+          <strong class="suivi-kpi-value">{{ inProgressCount() }}</strong>
+        </div>
+      </div>
+
+      <div class="suivi-kpi-card">
+        <span class="suivi-kpi-icon icon-danger"><i class="fa fa-triangle-exclamation"></i></span>
+        <div>
+          <span class="suivi-kpi-label">Non conformes</span>
+          <strong class="suivi-kpi-value">{{ nonCompliantCount() }}</strong>
+        </div>
+      </div>
+
+      <div class="suivi-kpi-card">
+        <span class="suivi-kpi-icon icon-validated"><i class="fa fa-check-circle"></i></span>
+        <div>
+          <span class="suivi-kpi-label">Validées</span>
+          <strong class="suivi-kpi-value">{{ validatedCount() }}</strong>
+        </div>
+      </div>
+    </section>
+
+    <!-- FILTERS -->
+    <section class="quality-card suivi-filters-grid">
+      <div class="search-box">
+        <i class="fa fa-search"></i>
+        <input
+          type="text"
+          placeholder="Rechercher par produit, parcelle, référence ou statut..."
+          [ngModel]="searchTerm()"
+          (ngModelChange)="searchTerm.set($event)"
+        />
+      </div>
+
+      <div class="filter-field">
+        <label for="groupFilter">Catégorie de statut</label>
+        <select
+          id="groupFilter"
+          [ngModel]="groupFilter()"
+          (ngModelChange)="groupFilter.set($event)"
+        >
+          <option value="TOUS">Tous les états</option>
+          <option value="WAITING">En attente</option>
+          <option value="PROGRESS">En cours</option>
+          <option value="DANGER">Non conformes</option>
+          <option value="VALIDATED">Validées</option>
+        </select>
+      </div>
+
+      <div class="filter-field">
+        <label for="statutFilter">Étape détaillée</label>
+        <select
+          id="statutFilter"
+          [ngModel]="statutFilter()"
+          (ngModelChange)="statutFilter.set($event)"
+        >
+          <option value="TOUS">Toutes les étapes</option>
+          @for (statut of availableStatuses(); track statut) {
+            <option [value]="statut">{{ statutLabel(statut) }}</option>
+          }
+        </select>
+      </div>
+
+      <button type="button" class="btn-reset-filters" (click)="resetFilters()" title="Réinitialiser les filtres">
+        <i class="fa fa-rotate-left"></i>
+      </button>
+    </section>
+
+    <!-- TABLE -->
+    <section class="quality-card">
+      <div class="table-header">
+        <div>
+          <h3>Suivis qualité reçus</h3>
+          <p>{{ filteredSuivis().length }} récolte(s) affichée(s)</p>
+        </div>
+        <span class="total-badge">Total : {{ totalCount() }}</span>
+      </div>
+
+      @if (loading()) {
+        <div class="loading-state" role="status">
+          <i class="fa fa-spinner fa-spin"></i>
+          Chargement des déclarations de récoltes...
+        </div>
+      } @else if (filteredSuivis().length > 0) {
+        <div class="table-responsive">
+          <table class="q-table suivi-table">
+            <thead>
+              <tr>
+                <th>N°</th>
+                <th>Produit &amp; récolte</th>
+                <th>Producteur</th>
+                <th>Quantité</th>
+                <th>Date récolte</th>
+                <th>Reçue le</th>
+                <th>Statut qualité</th>
+                <th class="col-actions">Actions</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              @for (suivi of filteredSuivis(); track suivi.idSuivi) {
+                <tr>
+                  <td class="id-cell">#{{ suivi.idSuivi }}</td>
+
+                  <td>
+                    <div class="harvest-identity">
+                      @if (productImage(suivi); as img) {
+                        <img [src]="img" [alt]="productName(suivi)" class="harvest-thumb" />
+                      } @else {
+                        <span class="harvest-thumb-fallback" aria-hidden="true">
+                          <i class="fa fa-seedling"></i>
+                        </span>
+                      }
+                      <div class="harvest-identity-text">
+                        <div class="harvest-title-row">
+                          <strong class="harvest-product-name">{{ productName(suivi) }}</strong>
+                          @if (productCategory(suivi); as cat) {
+                            <span class="category-chip">{{ cat }}</span>
+                          }
+                        </div>
+                        @if (harvestDescription(suivi); as desc) {
+                          <span class="harvest-desc" [title]="desc">{{ desc }}</span>
+                        }
+                        <span class="harvest-ref" [title]="suivi.recolteId">
+                          Réf. {{ shortRef(suivi.recolteId) }}
+                        </span>
+                      </div>
+                    </div>
+                  </td>
+
+                  <td>
+                    <div class="producer-cell">
+                      <span class="producer-avatar" aria-hidden="true">{{ producerInitials(suivi) }}</span>
+                      <div class="producer-cell-text">
+                        <strong class="producer-name">{{ producerFullName(suivi) }}</strong>
+                        @if (suivi.agriculteurPhone || suivi.agriculteurAddress) {
+                          <span class="producer-sub">
+                            {{ suivi.agriculteurPhone || suivi.agriculteurAddress }}
+                          </span>
+                        } @else {
+                          <span class="producer-sub" [title]="suivi.agriculteurId">
+                            Réf. {{ shortRef(suivi.agriculteurId) }}
+                          </span>
+                        }
+                      </div>
+                    </div>
+                  </td>
+
+                  <td>
+                    <span class="qty-pill">
+                      <i class="fa fa-weight-hanging"></i>
+                      {{ suivi.totalQuantity | number }} kg
+                    </span>
+                  </td>
+
+                  <td class="date-cell">
+                    <strong>{{ suivi.harvestDate | date:'dd/MM/yyyy' }}</strong>
+                  </td>
+
+                  <td class="date-cell">
+                    <strong>{{ suivi.dateDeclarationRecue | date:'dd/MM/yyyy' }}</strong>
+                    <small>{{ suivi.dateDeclarationRecue | date:'HH:mm' }}</small>
+                  </td>
+
+                  <td>
+                    <div class="status-stack">
+                      <span
+                        class="control-state-badge"
+                        [class.control-state-done]="isControlled(suivi)"
+                        [class.control-state-pending]="!isControlled(suivi)"
+                      >
+                        <i
+                          class="fa"
+                          [class.fa-check-circle]="isControlled(suivi)"
+                          [class.fa-clock]="!isControlled(suivi)"
+                        ></i>
+                        {{ controlStateLabel(suivi) }}
+                      </span>
+                      <span [class]="badgeClass(suivi.statutSuivi)">
+                        {{ statutLabel(suivi.statutSuivi) }}
+                      </span>
+                    </div>
+                  </td>
+
+                  <td class="col-actions">
+                    <div class="row-actions row-actions-nowrap">
+                      <button
+                        type="button"
+                        class="btn-icon-action"
+                        (click)="openDetails(suivi)"
+                        title="Voir les détails de la demande"
+                      >
+                        <i class="fa fa-eye"></i>
+                        <span>Détails</span>
+                      </button>
+
+                      @if (nextControlType(suivi); as nextType) {
+                        <a
+                          class="btn-icon-action btn-action-success"
+                          [routerLink]="['/espace-qualite/controles/nouveau']"
+                          [queryParams]="controlQueryParams(suivi)"
+                          [title]="'Créer un contrôle : ' + typeLabel(nextType)"
+                        >
+                          <i class="fa fa-clipboard-check"></i>
+                          <span>Contrôler</span>
+                        </a>
+                      }
+
+                      @if (suivi.statutSuivi === 'QUALITE_VALIDEE') {
+                        <a
+                          class="btn-icon-action btn-action-warn"
+                          [routerLink]="['/espace-qualite/certifications/nouvelle']"
+                          [queryParams]="{ recolteId: suivi.recolteId }"
+                          title="Délivrer une certification pour cette récolte"
+                        >
+                          <i class="fa fa-award"></i>
+                          <span>Certifier</span>
+                        </a>
+                      }
+
+                      <a
+                        class="btn-icon-action btn-icon-only"
+                        [routerLink]="['/espace-qualite/controles']"
+                        [queryParams]="{ recolteId: suivi.recolteId }"
+                        title="Consulter l'historique des contrôles"
+                        aria-label="Consulter l'historique des contrôles"
+                      >
+                        <i class="fa fa-history"></i>
+                      </a>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <div class="empty-state">
+          <i class="fa fa-envelope-open-text"></i>
+          <h3>Aucune déclaration reçue</h3>
+          <p>
+            Dès qu’un agriculteur déclare une nouvelle récolte, la demande de suivi qualité apparaîtra automatiquement ici.
+          </p>
+          <button type="button" class="btn-q-refresh" (click)="loadSuivis()">
+            <i class="fa fa-arrows-rotate"></i> Vérifier à nouveau
+          </button>
+        </div>
+      }
+    </section>
+
+    <!-- RECHERCHE PAR REFERENCE DE RECOLTE -->
+    <section class="quality-card">
+      <div class="table-header">
+        <div>
+          <h3><i class="fa fa-search"></i> Rechercher une demande par référence</h3>
+          <p>Retrouvez rapidement l'état qualité d'une récolte à partir de sa référence complète.</p>
+        </div>
+        @if (lookupQueried()) {
+          <button type="button" class="btn-icon-action" (click)="clearLookup()">
+            <i class="fa fa-times"></i> Réinitialiser
+          </button>
+        }
+      </div>
+
+      <form class="lookup-bar" (ngSubmit)="lookupByRecolteId()">
+        <div class="search-box">
+          <i class="fa fa-seedling"></i>
+          <input
+            type="text"
+            name="lookupRecolteId"
+            placeholder="Collez la référence complète d'une récolte..."
+            [ngModel]="lookupRecolteId()"
+            (ngModelChange)="lookupRecolteId.set($event)"
+          />
+        </div>
+        <button type="submit" class="btn-q-primary" [disabled]="lookupLoading()">
+          <i class="fa fa-search"></i>
+          <span>{{ lookupLoading() ? 'Recherche...' : 'Vérifier' }}</span>
+        </button>
+      </form>
+
+      @if (lookupError()) {
+        <div class="q-alert q-alert-warning" role="alert">
+          <div class="q-alert-main">
+            <i class="fa fa-exclamation-triangle"></i>
+            <span>{{ lookupError() }}</span>
+          </div>
+        </div>
+      }
+
+      @if (lookupResult(); as res) {
+        <div class="lookup-result-card">
+          <div class="lookup-result-head">
+            <div>
+              <strong>{{ productName(res) }} · Suivi #{{ res.idSuivi }}</strong>
+              <span class="lookup-ref-inline">Réf. {{ shortRef(res.recolteId) }}</span>
+            </div>
+            <div class="lookup-badges">
+              <span
+                class="control-state-badge"
+                [class.control-state-done]="isControlled(res)"
+                [class.control-state-pending]="!isControlled(res)"
+              >
+                <i
+                  class="fa"
+                  [class.fa-check-circle]="isControlled(res)"
+                  [class.fa-clock]="!isControlled(res)"
+                ></i>
+                {{ controlStateLabel(res) }}
+              </span>
+              <span [class]="badgeClass(res.statutSuivi)">{{ statutLabel(res.statutSuivi) }}</span>
+            </div>
+          </div>
+          <div class="lookup-result-meta">
+            <span><i class="fa fa-user"></i> {{ producerFullName(res) }}</span>
+            @if (res.agriculteurPhone) {
+              <span><i class="fa fa-phone"></i> {{ res.agriculteurPhone }}</span>
+            }
+            @if (res.agriculteurAddress) {
+              <span><i class="fa fa-location-dot"></i> {{ res.agriculteurAddress }}</span>
+            }
+            <span><i class="fa fa-weight-hanging"></i> {{ res.totalQuantity | number }} kg</span>
+            <span><i class="fa fa-calendar"></i> Récolte : {{ res.harvestDate | date:'dd/MM/yyyy' }}</span>
+            <span><i class="fa fa-clock"></i> Reçue le : {{ res.dateDeclarationRecue | date:'dd/MM/yyyy à HH:mm' }}</span>
+          </div>
+          @if (cleanObservation(res.observationsInitiales); as remark) {
+            <p class="lookup-result-obs">{{ remark }}</p>
+          }
+          <div class="lookup-actions">
+            <button type="button" class="btn-icon-action" (click)="openDetails(res)">
+              <i class="fa fa-eye"></i> Voir les détails
+            </button>
+            @if (nextControlType(res); as nextType) {
+              <a
+                class="btn-icon-action btn-action-success"
+                [routerLink]="['/espace-qualite/controles/nouveau']"
+                [queryParams]="controlQueryParams(res)"
+              >
+                <i class="fa fa-clipboard-check"></i> Créer un contrôle ({{ typeLabel(nextType) }})
+              </a>
+            }
+          </div>
+        </div>
+      }
+    </section>
+
+  </div>
+</main>
+
+<!-- MODALE DÉTAILS DE LA DEMANDE -->
+@if (selectedSuivi(); as suivi) {
+  <div class="q-modal-backdrop" (click)="closeDetails()">
+    <div class="q-modal-dialog q-modal-wide" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+      <div class="q-modal-header">
+        <div class="q-modal-title">
+          <i class="fa fa-clipboard-list"></i>
+          <h3>Détails du suivi qualité #{{ suivi.idSuivi }}</h3>
+        </div>
+        <button type="button" class="q-modal-close" (click)="closeDetails()" aria-label="Fermer">×</button>
+      </div>
+
+      <div class="q-modal-body">
+        <!-- BANDEAU PRODUIT -->
+        <div class="modal-product-banner">
+          @if (productImage(suivi); as img) {
+            <img [src]="img" [alt]="productName(suivi)" class="modal-product-img" />
+          } @else {
+            <span class="modal-product-img-fallback" aria-hidden="true">
+              <i class="fa fa-seedling"></i>
+            </span>
+          }
+
+          <div class="modal-product-info">
+            <div class="modal-product-title-row">
+              <h4>{{ productName(suivi) }}</h4>
+              <div class="lookup-badges">
+                <span
+                  class="control-state-badge"
+                  [class.control-state-done]="isControlled(suivi)"
+                  [class.control-state-pending]="!isControlled(suivi)"
+                >
+                  <i
+                    class="fa"
+                    [class.fa-check-circle]="isControlled(suivi)"
+                    [class.fa-clock]="!isControlled(suivi)"
+                  ></i>
+                  {{ controlStateLabel(suivi) }}
+                </span>
+                <span [class]="badgeClass(suivi.statutSuivi)">
+                  {{ statutLabel(suivi.statutSuivi) }}
+                </span>
+              </div>
+            </div>
+            <div class="modal-product-meta">
+              @if (productCategory(suivi); as cat) {
+                <span class="category-chip">{{ cat }}</span>
+              }
+              <span class="qty-pill">
+                <i class="fa fa-weight-hanging"></i> {{ suivi.totalQuantity | number }} kg
+              </span>
+            </div>
+            @if (productDescription(suivi); as prodDesc) {
+              <p class="modal-product-desc">{{ prodDesc }}</p>
+            }
+          </div>
+        </div>
+
+        <!-- CARTE PRODUCTEUR -->
+        <div class="producer-detail-card">
+          <div class="producer-detail-head">
+            <span class="producer-avatar producer-avatar-lg" aria-hidden="true">{{ producerInitials(suivi) }}</span>
+            <div>
+              <span class="producer-detail-eyebrow">Producteur</span>
+              <h4>{{ producerFullName(suivi) }}</h4>
+            </div>
+            @if (suivi.agriculteurStatus) {
+              <span
+                class="producer-status-pill"
+                [class.producer-status-active]="suivi.agriculteurStatus === 'ACTIVE'"
+                [class.producer-status-inactive]="suivi.agriculteurStatus !== 'ACTIVE'"
+              >
+                {{ producerStatusLabel(suivi.agriculteurStatus) }}
+              </span>
+            }
+          </div>
+
+          <div class="producer-detail-grid">
+            <div class="producer-detail-item">
+              <span class="detail-label">Téléphone</span>
+              @if (suivi.agriculteurPhone) {
+                <a class="producer-phone-link" [href]="'tel:' + suivi.agriculteurPhone">
+                  <i class="fa fa-phone"></i> {{ suivi.agriculteurPhone }}
+                </a>
+              } @else {
+                <span class="detail-value muted-value">Non renseigné</span>
+              }
+            </div>
+
+            <div class="producer-detail-item">
+              <span class="detail-label">Adresse / Localité</span>
+              <span class="detail-value" [class.muted-value]="!suivi.agriculteurAddress">
+                <i class="fa fa-location-dot detail-icon"></i>
+                {{ suivi.agriculteurAddress || 'Non renseignée' }}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- INFORMATIONS PRINCIPALES -->
+        <div class="detail-grid">
+          <div class="detail-item">
+            <span class="detail-label">Date de récolte</span>
+            <span class="detail-value">
+              <i class="fa fa-calendar-day detail-icon"></i>
+              {{ suivi.harvestDate | date:'dd/MM/yyyy' }}
+            </span>
+          </div>
+
+          <div class="detail-item">
+            <span class="detail-label">Demande reçue le</span>
+            <span class="detail-value">
+              <i class="fa fa-clock detail-icon"></i>
+              {{ suivi.dateDeclarationRecue | date:'dd/MM/yyyy à HH:mm' }}
+            </span>
+          </div>
+
+          @if (harvestDescription(suivi); as hDesc) {
+            <div class="detail-item full-width">
+              <span class="detail-label">Parcelle / Description de la récolte</span>
+              <span class="detail-value">{{ hDesc }}</span>
+            </div>
+          }
+
+          <div class="detail-item full-width">
+            <span class="detail-label">Remarque</span>
+            <span class="detail-value">
+              {{ cleanObservation(suivi.observationsInitiales) || 'Aucune remarque particulière.' }}
+            </span>
+          </div>
+        </div>
+
+        <!-- REFERENCES DU DOSSIER -->
+        <div class="references-panel">
+          <h5><i class="fa fa-fingerprint"></i> Références du dossier</h5>
+
+          <div class="reference-row">
+            <span class="ref-name">Référence récolte</span>
+            <div class="ref-value-group">
+              <code class="ref-code" [title]="suivi.recolteId">{{ suivi.recolteId }}</code>
+              <button
+                type="button"
+                class="btn-copy-ref"
+                (click)="copyReference(suivi.recolteId, 'recolte')"
+                title="Copier la référence"
+              >
+                <i class="fa" [class.fa-check]="copiedKey() === 'recolte'" [class.fa-copy]="copiedKey() !== 'recolte'"></i>
+                <span>{{ copiedKey() === 'recolte' ? 'Copié' : 'Copier' }}</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="reference-row">
+            <span class="ref-name">Référence produit</span>
+            <div class="ref-value-group">
+              <code class="ref-code" [title]="suivi.productId">{{ suivi.productId }}</code>
+              <button
+                type="button"
+                class="btn-copy-ref"
+                (click)="copyReference(suivi.productId, 'produit')"
+                title="Copier la référence"
+              >
+                <i class="fa" [class.fa-check]="copiedKey() === 'produit'" [class.fa-copy]="copiedKey() !== 'produit'"></i>
+                <span>{{ copiedKey() === 'produit' ? 'Copié' : 'Copier' }}</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="reference-row">
+            <span class="ref-name">Référence producteur</span>
+            <div class="ref-value-group">
+              <code class="ref-code" [title]="suivi.agriculteurId">{{ suivi.agriculteurId }}</code>
+              <button
+                type="button"
+                class="btn-copy-ref"
+                (click)="copyReference(suivi.agriculteurId, 'agriculteur')"
+                title="Copier la référence"
+              >
+                <i class="fa" [class.fa-check]="copiedKey() === 'agriculteur'" [class.fa-copy]="copiedKey() !== 'agriculteur'"></i>
+                <span>{{ copiedKey() === 'agriculteur' ? 'Copié' : 'Copier' }}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="q-modal-footer">
+        @if (nextControlType(suivi); as nextType) {
+          <a
+            class="btn-q-primary"
+            [routerLink]="['/espace-qualite/controles/nouveau']"
+            [queryParams]="controlQueryParams(suivi)"
+            (click)="closeDetails()"
+          >
+            <i class="fa fa-clipboard-check"></i>
+            <span>Lancer le contrôle : {{ typeLabel(nextType) }}</span>
+          </a>
+        }
+
+        @if (suivi.statutSuivi === 'QUALITE_VALIDEE') {
+          <a
+            class="btn-q-accent"
+            [routerLink]="['/espace-qualite/certifications/nouvelle']"
+            [queryParams]="{ recolteId: suivi.recolteId }"
+            (click)="closeDetails()"
+          >
+            <i class="fa fa-award"></i>
+            <span>Délivrer une certification</span>
+          </a>
+        }
+
+        <a
+          class="btn-q-secondary"
+          [routerLink]="['/espace-qualite/controles']"
+          [queryParams]="{ recolteId: suivi.recolteId }"
+          (click)="closeDetails()"
+        >
+          <i class="fa fa-history"></i>
+          <span>Historique</span>
+        </a>
+
+        <button type="button" class="btn-icon-action" (click)="closeDetails()">Fermer</button>
+      </div>
+    </div>
+  </div>
+}

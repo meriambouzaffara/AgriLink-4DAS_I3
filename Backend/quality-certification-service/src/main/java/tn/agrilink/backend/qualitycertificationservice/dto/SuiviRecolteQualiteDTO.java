@@ -26,4 +26,25 @@ public class SuiviRecolteQualiteDTO {
     private String eventId;
     private LocalDateTime dateDeclarationRecue;
     private String observationsInitiales;
+    private String agriculteurFirstName;
+    private String agriculteurLastName;
+    private String agriculteurPhone;
+    private String agriculteurAddress;
+    private String agriculteurStatus;
+
+    public SuiviRecolteQualiteDTO(
+            Long idSuivi,
+            UUID recolteId,
+            UUID productId,
+            UUID agriculteurId,
+            Double totalQuantity,
+            LocalDate harvestDate,
+            StatutSuiviQualite statutSuivi,
+            String eventId,
+            LocalDateTime dateDeclarationRecue,
+            String observationsInitiales) {
+        this(idSuivi, recolteId, productId, agriculteurId, totalQuantity, harvestDate,
+                statutSuivi, eventId, dateDeclarationRecue, observationsInitiales,
+                null, null, null, null, null);
+    }
 }

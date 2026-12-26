@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { CartService } from '../../services/cart.service';
 import { switchMap, of, catchError } from 'rxjs';
 import { ProductService } from '../../services/product.service';
+import { SuiviRecolteService } from '../../services/suivi-recolte.service';
 import { Product, FarmerOffer } from '../../models/product.model';
 import { toMs2Categorie } from '../../models/ms2.model';
 
@@ -18,10 +19,13 @@ import { toMs2Categorie } from '../../models/ms2.model';
 export class ProductDetails implements OnInit {
   private route = inject(ActivatedRoute);
   private productService = inject(ProductService);
+  private suiviService = inject(SuiviRecolteService);
 
   private cart = inject(CartService);
   readonly loadError = signal('');
   readonly added = signal(false);
+  readonly controlledProductIds = signal<Set<string>>(new Set());
+  readonly controlledOfferKeys = signal<Set<string>>(new Set());
   product = signal<Product | null>(null);
   selectedImage = signal<string>('');
   selectedOffer = signal<FarmerOffer | null>(null);
@@ -36,6 +40,16 @@ export class ProductDetails implements OnInit {
   });
 
   ngOnInit() {
+    this.suiviService
+      .getControlledProductIds()
+      .pipe(catchError(() => of([] as string[])))
+      .subscribe(ids => this.controlledProductIds.set(new Set(ids ?? [])));
+
+    this.suiviService
+      .getControlledOfferKeys()
+      .pipe(catchError(() => of([] as string[])))
+      .subscribe(keys => this.controlledOfferKeys.set(new Set(keys ?? [])));
+
     this.route.paramMap.pipe(
       switchMap(params => {
         this.product.set(null);
@@ -62,6 +76,14 @@ export class ProductDetails implements OnInit {
       const best = prod.offers.find(o => o.isBestPrice) || prod.offers[0];
       this.selectedOffer.set(best);
     }
+  }
+
+  isProductControlled(productId: string): boolean {
+    return this.controlledProductIds().has(productId);
+  }
+
+  isOfferControlled(productId: string, farmerId: string): boolean {
+    return this.controlledOfferKeys().has(`${productId}|${farmerId}`);
   }
 
   setImage(img: string) {

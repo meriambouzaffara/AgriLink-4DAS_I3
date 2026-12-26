@@ -2,9 +2,11 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { catchError, of } from 'rxjs';
 import { ProductService } from '../../services/product.service';
 import { CartService } from '../../services/cart.service';
 import { AuthService } from '../../services/auth.service';
+import { SuiviRecolteService } from '../../services/suivi-recolte.service';
 import { formatMillis } from '../../services/cart-state';
 import { Product } from '../../models/product.model';
 
@@ -17,12 +19,14 @@ import { Product } from '../../models/product.model';
 })
 export class Marketplace implements OnInit {
   private productService = inject(ProductService);
+  private suiviService = inject(SuiviRecolteService);
   readonly cart = inject(CartService);
   readonly auth = inject(AuthService);
   readonly formatMillis = formatMillis;
 
   readonly isLoading = this.productService.isLoading;
   readonly lastError = this.productService.lastError;
+  readonly controlledProductIds = signal<Set<string>>(new Set());
 
   // Filters & State
   selectedCategory = signal<string>('Tous les produits');
@@ -47,10 +51,25 @@ export class Marketplace implements OnInit {
 
   ngOnInit(): void {
     this.productService.loadCatalogFromBackend();
+    this.loadControlledProducts();
   }
 
   refreshCatalog(): void {
     this.productService.loadCatalogFromBackend();
+    this.loadControlledProducts();
+  }
+
+  private loadControlledProducts(): void {
+    this.suiviService
+      .getControlledProductIds()
+      .pipe(catchError(() => of([] as string[])))
+      .subscribe(ids => {
+        this.controlledProductIds.set(new Set(ids ?? []));
+      });
+  }
+
+  isProductControlled(productId: string): boolean {
+    return this.controlledProductIds().has(productId);
   }
 
   filteredProducts = computed(() => {

@@ -50,9 +50,11 @@
           <i class="fa fa-shopping-basket"></i>
           <span class="badge">{{ cart.lineCount() }}</span>
         </a>
-        <a routerLink="/commandes" class="icon-btn" aria-label="Mes commandes" title="Mes commandes">
-          <i class="fa fa-receipt" aria-hidden="true"></i>
-        </a>
+        @if (auth.hasAnyRole(['CLIENT'])) {
+          <a routerLink="/commandes" class="icon-btn" aria-label="Mes commandes" title="Mes commandes">
+            <i class="fa fa-receipt" aria-hidden="true"></i>
+          </a>
+        }
         <div class="user-menu-wrap">
           <button
             type="button"

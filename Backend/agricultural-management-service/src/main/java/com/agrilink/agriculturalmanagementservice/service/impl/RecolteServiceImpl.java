@@ -14,6 +14,7 @@ import com.agrilink.agriculturalmanagementservice.exception.DonneesInvalidesExce
 import com.agrilink.agriculturalmanagementservice.exception.ConflitMetierException;
 import com.agrilink.agriculturalmanagementservice.exception.RessourceIntrouvableException;
 import com.agrilink.agriculturalmanagementservice.mapper.RecolteMapper;
+import com.agrilink.agriculturalmanagementservice.producer.RecolteOutboxService;
 import com.agrilink.agriculturalmanagementservice.repository.ProduitRepository;
 import com.agrilink.agriculturalmanagementservice.repository.RecolteRepository;
 import com.agrilink.agriculturalmanagementservice.repository.ReservationRecolteRepository;
@@ -37,19 +38,22 @@ public class RecolteServiceImpl implements RecolteService {
     private final SecuriteService securiteService;
     private final ReservationRecolteRepository reservationRepository;
     private final ReceptionRecolteEventRepository receptionEventRepository;
+    private final RecolteOutboxService recolteOutboxService;
 
     public RecolteServiceImpl(RecolteRepository recolteRepository,
                               ProduitRepository produitRepository,
                               RecolteMapper recolteMapper,
                               SecuriteService securiteService,
                               ReservationRecolteRepository reservationRepository,
-                              ReceptionRecolteEventRepository receptionEventRepository) {
+                              ReceptionRecolteEventRepository receptionEventRepository,
+                              RecolteOutboxService recolteOutboxService) {
         this.recolteRepository = recolteRepository;
         this.produitRepository = produitRepository;
         this.recolteMapper = recolteMapper;
         this.securiteService = securiteService;
         this.reservationRepository = reservationRepository;
         this.receptionEventRepository = receptionEventRepository;
+        this.recolteOutboxService = recolteOutboxService;
     }
 
     @Override
@@ -85,6 +89,8 @@ public class RecolteServiceImpl implements RecolteService {
         recolte.setStatut(StatutRecolte.DISPONIBLE);
 
         Recolte enregistree = recolteRepository.save(recolte);
+        // Publie l'événement RecolteDeclared de manière fiable (pattern Outbox) vers MS6 via RabbitMQ
+        recolteOutboxService.enregistrerEvenementRecolteDeclared(enregistree);
         return recolteMapper.toDto(enregistree);
     }
 

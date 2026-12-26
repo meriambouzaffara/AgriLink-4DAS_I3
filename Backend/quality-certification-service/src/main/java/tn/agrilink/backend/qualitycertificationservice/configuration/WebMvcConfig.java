@@ -17,6 +17,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(responsableQualiteInterceptor)
-                .addPathPatterns("/api/qualite-agricole/**");
+                .addPathPatterns("/api/qualite-agricole/**")
+                .excludePathPatterns("/api/qualite-agricole/public/**");
     }
 }

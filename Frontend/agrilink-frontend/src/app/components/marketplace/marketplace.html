@@ -139,15 +139,6 @@
               <span class="toggle-checkmark"></span>
               <span class="toggle-label">🌿 100% Bio Certifié</span>
             </label>
-            <label class="toggle-option">
-              <input 
-                type="checkbox" 
-                [checked]="onlyNonTraite()"
-                (change)="onlyNonTraite.set(!onlyNonTraite())"
-              >
-              <span class="toggle-checkmark"></span>
-              <span class="toggle-label">✨ Non Traité après récolte</span>
-            </label>
           </div>
 
           <!-- ACTIVE FILTERS -->
@@ -164,12 +155,6 @@
                 <span class="filter-chip">
                   Bio
                   <button (click)="onlyBio.set(false)">×</button>
-                </span>
-              }
-              @if (onlyNonTraite()) {
-                <span class="filter-chip">
-                  Non Traité
-                  <button (click)="onlyNonTraite.set(false)">×</button>
                 </span>
               }
             </div>
@@ -241,10 +226,13 @@
                     <span class="badge-text">bio</span>
                   </span>
                 }
-                @if (prod.isNonTraite) {
-                  <span class="badge-nontraite" title="Non traité après récolte">
-                    <span class="badge-icon">✓</span>
-                    <span class="badge-text">NON TRAITÉ</span>
+                @if (isProductControlled(prod.id)) {
+                  <span
+                    class="badge-controlled"
+                    title="Récolte contrôlée par le service qualité"
+                  >
+                    <i class="fa fa-check-circle"></i>
+                    <span class="badge-text">Contrôlé</span>
                   </span>
                 }
               </div>

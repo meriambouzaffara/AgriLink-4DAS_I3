@@ -207,6 +207,26 @@
   color: #66726c;
 }
 
+.status-suivi-waiting {
+  background: #edf4fc;
+  color: #2b6cb0;
+}
+
+.status-suivi-progress {
+  background: #fff5df;
+  color: #b77b12;
+}
+
+.status-suivi-danger {
+  background: #fbecea;
+  color: #c45445;
+}
+
+.status-suivi-validated {
+  background: #e8f5e9;
+  color: #1a5c38;
+}
+
 /* Table */
 .table-header {
   display: flex;
