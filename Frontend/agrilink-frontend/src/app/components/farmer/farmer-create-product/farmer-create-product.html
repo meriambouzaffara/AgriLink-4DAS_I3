@@ -37,23 +37,156 @@
             <h3>Informations Générales du Produit</h3>
           </div>
 
-          <fieldset class="form-grid-2" [disabled]="isSubmitting()" style="border:0">
-            <label class="form-label">Nom du produit
-              <input class="form-control" name="name" required maxlength="120" [(ngModel)]="name">
-            </label>
-            <label class="form-label">Catégorie
-              <select class="form-control" name="category" [(ngModel)]="category">
-                @for (c of categories; track c.value) { <option [value]="c.value">{{ c.label }}</option> }
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label class="form-label">Nom du Produit *</label>
+              <input 
+                type="text" 
+                class="form-control" 
+                placeholder="Ex: Pêches Rouges de Mornag, Figues de Djebba..."
+                [value]="prodName()"
+                (input)="prodName.set($any($event.target).value)"
+                required
+              >
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Catégorie *</label>
+              <select 
+                class="form-control"
+                [value]="prodCategory()"
+                (change)="prodCategory.set($any($event.target).value)"
+              >
+                <option value="Fruits">Fruits</option>
+                <option value="Legumes">Légumes</option>
+                <option value="Herbes">Herbes Aromatiques</option>
+                <option value="Epicerie">Épicerie Fermière</option>
               </select>
+            </div>
+          </div>
+
+          <div class="form-grid-3">
+            <div class="form-group">
+              <label class="form-label">Variété Cultivée</label>
+              <input 
+                type="text" 
+                class="form-control" 
+                placeholder="Ex: Variété Précoce, Hass, Chetoui..."
+                [value]="prodVariety()"
+                (input)="prodVariety.set($any($event.target).value)"
+              >
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Unité de Mesure Principale *</label>
+              <select 
+                class="form-control"
+                [value]="prodUnit()"
+                (change)="prodUnit.set($any($event.target).value)"
+              >
+                <option value="Kg">Kg</option>
+                <option value="Pièce">Pièce</option>
+                <option value="500g">500g</option>
+                <option value="Botte">Botte</option>
+                <option value="Bouteille 1L">Bouteille 1L</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Terroir d'Origine</label>
+              <input 
+                type="text" 
+                class="form-control" 
+                placeholder="Ex: Nabeul, Bizerte..."
+                [value]="prodOrigin()"
+                (input)="prodOrigin.set($any($event.target).value)"
+              >
+            </div>
+          </div>
+
+          <!-- Image & Presets -->
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label class="form-label">Photo du Produit (URL)</label>
+              <input 
+                type="text" 
+                class="form-control" 
+                [value]="prodImage()"
+                (input)="prodImage.set($any($event.target).value)"
+              >
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Ou téléverser une photo (Cloudinary MS2)</label>
+              <input 
+                type="file" 
+                accept="image/*"
+                class="form-control" 
+                (change)="onImageFileSelected($event)"
+              >
+            </div>
+          </div>
+
+          <div class="image-preset-picker">
+            <span class="ipp-label">Suggestions de photos agricoles en 1 clic :</span>
+            <div class="ipp-chips">
+              @for (preset of imagePresets; track preset.label) {
+                <button 
+                  type="button" 
+                  class="ipp-chip" 
+                  [class.active]="prodImage() === preset.url"
+                  (click)="prodImage.set(preset.url)"
+                >
+                  {{ preset.label }}
+                </button>
+              }
+            </div>
+          </div>
+
+          <!-- Live Image Preview -->
+          <div class="image-preview-box">
+            <img [src]="prodImage()" alt="Aperçu Produit" class="ipb-img">
+            <div class="ipb-text">
+              <strong>Aperçu du Produit</strong>
+              <span>Ce visuel apparaîtra sur la Marketplace et la fiche produit détaillée.</span>
+            </div>
+          </div>
+
+          <div class="checkbox-row">
+            <label class="custom-checkbox">
+              <input 
+                type="checkbox" 
+                [checked]="prodIsBio()" 
+                (change)="prodIsBio.set(!prodIsBio())"
+              >
+              <span>🌿 Certifié 100% Biologique</span>
             </label>
-            <label class="form-label">Description
-              <textarea class="form-control" required name="description" maxlength="500" [(ngModel)]="description"></textarea>
+
+            <label class="custom-checkbox">
+              <input 
+                type="checkbox" 
+                [checked]="prodIsNonTraite()" 
+                (change)="prodIsNonTraite.set(!prodIsNonTraite())"
+              >
+              <span>✓ Non Traité après récolte</span>
             </label>
-            <label class="form-label">Photo facultative (5 Mo maximum)
-              <input class="form-control" type="file" accept=".jpg,.jpeg,.png,.webp,.gif" (change)="image = $any($event.target).files[0]">
-            </label>
-          </fieldset>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Description du Produit &amp; Conseil de Dégustation</label>
+            <textarea 
+              class="form-control" 
+              rows="3" 
+              placeholder="Ex: Chair fondante et parfumée, idéal en salade ou jus frais..."
+              [value]="prodDesc()"
+              (input)="prodDesc.set($any($event.target).value)"
+            ></textarea>
+          </div>
         </div>
+
+        <!-- ============================================== -->
+        <!-- SECTION 2: AFFECTATION COMMERCIALE (OFFRE) -->
+        <!-- ============================================== -->
         <div class="form-block" [class.form-block-disabled]="!attachOffer()">
           <div class="form-block__title">
             <span class="step-num step-offer">2</span>
@@ -74,23 +207,98 @@
           @if (attachOffer()) {
             <div class="form-block__content animate-fade">
               <div class="form-grid-2">
-                <label class="form-label">Prix en TND / kg
-                  <input class="form-control" type="number" min="0.01" step="0.001" name="price" [(ngModel)]="price">
-                </label>
-                <label class="form-label">Quantité proposée (kg)
-                  <input class="form-control" type="number" min="0.01" step="0.001" name="stock" [(ngModel)]="stock">
-                </label>
+                <div class="form-group">
+                  <label class="form-label">Votre Prix de Vente (DT / {{ prodUnit() }}) *</label>
+                  <input 
+                    type="number" 
+                    step="0.100" 
+                    class="form-control price-input" 
+                    [value]="offerPrice()"
+                    (input)="offerPrice.set(+$any($event.target).value)"
+                    required
+                  >
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label">Prix barré / Promo (Optionnel)</label>
+                  <input 
+                    type="number" 
+                    step="0.100" 
+                    class="form-control" 
+                    placeholder="Ex: 3.500"
+                    [value]="offerOriginalPrice() || ''"
+                    (input)="offerOriginalPrice.set($any($event.target).value ? +$any($event.target).value : null)"
+                  >
+                </div>
               </div>
-              @if (!attachHarvest()) { <p>Une récolte de même quantité sera déclarée aujourd’hui avant la publication.</p> }
+
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label class="form-label">Stock Initial Disponible ({{ prodUnit() }}s) *</label>
+                  <input 
+                    type="number" 
+                    class="form-control" 
+                    [value]="offerStock()"
+                    (input)="offerStock.set(+$any($event.target).value)"
+                    required
+                  >
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label">Commande Minimale</label>
+                  <input 
+                    type="number" 
+                    class="form-control" 
+                    [value]="offerMinQty()"
+                    (input)="offerMinQty.set(+$any($event.target).value)"
+                  >
+                </div>
+              </div>
+
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label class="form-label">Date de Récolte / Fraîcheur</label>
+                  <input 
+                    type="text" 
+                    class="form-control" 
+                    [value]="offerHarvestDate()"
+                    (input)="offerHarvestDate.set($any($event.target).value)"
+                  >
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label">Délai de Livraison Directe</label>
+                  <input 
+                    type="text" 
+                    class="form-control" 
+                    [value]="offerDeliveryTime()"
+                    (input)="offerDeliveryTime.set($any($event.target).value)"
+                  >
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">Mot de l'Agriculteur aux Consommateurs</label>
+                <textarea 
+                  class="form-control" 
+                  rows="2" 
+                  [value]="offerFarmerNote()"
+                  (input)="offerFarmerNote.set($any($event.target).value)"
+                ></textarea>
+              </div>
             </div>
           }
         </div>
+
+        <!-- ============================================== -->
+        <!-- SECTION 3: AFFECTATION D'UNE RÉCOLTE DE PARCELLE -->
+        <!-- ============================================== -->
         <div class="form-block" [class.form-block-disabled]="!attachHarvest()">
           <div class="form-block__title">
             <span class="step-num step-harvest">3</span>
             <div class="fbt-text">
               <h3>Affecter une Récolte de Parcelle (Traçabilité)</h3>
-              <p>Activez cette section pour enregistrer la quantité récoltée et la date de cueillette.</p>
+              <p>Activez cette section pour enregistrer la parcelle, la quantité récoltée et la date de cueillette.</p>
             </div>
             <label class="switch-toggle">
               <input 
@@ -105,25 +313,88 @@
           @if (attachHarvest()) {
             <div class="form-block__content animate-fade">
               <div class="form-grid-2">
-                <label class="form-label">Date de récolte
-                  <input class="form-control" type="date" name="date" [(ngModel)]="date">
-                </label>
-                <label class="form-label">Quantité totale (kg)
-                  <input class="form-control" type="number" min="0.01" step="0.001" name="quantity" [(ngModel)]="quantity">
-                </label>
-                <label class="form-label">Notes
-                  <textarea class="form-control" maxlength="500" name="notes" [(ngModel)]="notes"></textarea>
-                </label>
+                <div class="form-group">
+                  <label class="form-label">Nom de la Parcelle / Verger / Serre *</label>
+                  <input 
+                    type="text" 
+                    class="form-control" 
+                    placeholder="Ex: Verger Sud, Serre 2, Colline Est..."
+                    [value]="harvestParcel()"
+                    (input)="harvestParcel.set($any($event.target).value)"
+                    required
+                  >
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label">Date de la Récolte *</label>
+                  <input 
+                    type="date" 
+                    class="form-control" 
+                    [value]="harvestDate()"
+                    (input)="harvestDate.set($any($event.target).value)"
+                    required
+                  >
+                </div>
+              </div>
+
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label class="form-label">Quantité récoltée ({{ prodUnit() }}s) *</label>
+                  <input 
+                    type="number" 
+                    class="form-control" 
+                    [value]="harvestQty()"
+                    (input)="harvestQty.set(+$any($event.target).value)"
+                    required
+                  >
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label">État de la Récolte *</label>
+                  <select 
+                    class="form-control"
+                    [value]="harvestStatus()"
+                    (change)="harvestStatus.set($any($event.target).value)"
+                  >
+                    <option value="Récoltée">Récoltée (Prête en stock)</option>
+                    <option value="En cours">En cours de cueillette</option>
+                    <option value="Planifiée">Planifiée (Prévisionnelle)</option>
+                    <option value="Commercialisée">Commercialisée</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label class="form-label">Calibre / Qualité</label>
+                  <input 
+                    type="text" 
+                    class="form-control" 
+                    [value]="harvestGrade()"
+                    (input)="harvestGrade.set($any($event.target).value)"
+                  >
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label">Méthode de Cueillette</label>
+                  <input 
+                    type="text" 
+                    class="form-control" 
+                    [value]="harvestMethod()"
+                    (input)="harvestMethod.set($any($event.target).value)"
+                  >
+                </div>
               </div>
             </div>
           }
         </div>
+
         <!-- SUBMIT BAR -->
         <div class="submit-action-bar">
           <a routerLink="/espace-agriculteur" class="btn-cancel-large">Annuler</a>
-          <button type="submit" [disabled]="isSubmitting()" class="btn-submit-large">
+          <button type="submit" class="btn-submit-large">
             <i class="fa fa-check-circle"></i>
-            <span>Créer le produit</span>
+            <span>Créer le Produit &amp; Publier les Affectations</span>
           </button>
         </div>
 

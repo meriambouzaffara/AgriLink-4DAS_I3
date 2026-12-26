@@ -18,10 +18,12 @@ export class FarmerHeader {
   currentPage = input<string>('Tableau de Bord');
 
   farmer = computed<FarmerProfile>(() => this.productService.getCurrentFarmer());
-  readonly error = this.productService.farmerError;
-  retry() { this.productService.loadFarmerDataFromBackend(); }
+  allFarmers = computed<FarmerProfile[]>(() => this.productService.getFarmers());
 
   offersCount = computed(() => this.productService.getOffersByFarmer(this.farmer().id).length);
   harvestsCount = computed(() => this.productService.getHarvestsByFarmer(this.farmer().id).length);
 
+  changeFarmer(farmerId: string) {
+    this.productService.setCurrentFarmer(farmerId);
+  }
 }

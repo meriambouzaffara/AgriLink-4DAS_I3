@@ -23,7 +23,7 @@
   <div class="farmer-profile-card">
     <div class="fpc-main">
       <div class="fpc-avatar-wrap">
-        <div class="fpc-avatar fpc-avatar-initial" [attr.aria-label]="farmer().name">{{ farmerInitial() }}</div>
+        <img [src]="farmer().avatar" [alt]="farmer().name" class="fpc-avatar">
         <span class="fpc-online-badge" title="En ligne"></span>
       </div>
 
@@ -51,8 +51,21 @@
       </div>
     </div>
 
-    <!-- QUICK ACTIONS -->
+    <!-- FARMER SWITCHER & QUICK ACTIONS -->
     <div class="fpc-actions">
+      <div class="profile-switcher">
+        <label for="farmer-header-select"><i class="fa fa-user-circle"></i> Compte Agriculteur :</label>
+        <select 
+          id="farmer-header-select" 
+          [value]="farmer().id" 
+          (change)="changeFarmer($any($event.target).value)"
+        >
+          @for (f of allFarmers(); track f.id) {
+            <option [value]="f.id">{{ f.name }} ({{ f.farmName }})</option>
+          }
+        </select>
+      </div>
+
       <div class="fpc-cta-buttons">
         <a routerLink="/espace-agriculteur/nouveau-produit" class="btn-create-prod-header">
           <i class="fa fa-plus-circle"></i>
@@ -104,5 +117,3 @@
     </a>
   </nav>
 </div>
-
-@if (error()) { <p class="container" role="alert">{{ error() }} <button (click)="retry()">Réessayer</button></p> }
