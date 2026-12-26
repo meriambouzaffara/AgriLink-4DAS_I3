@@ -24,6 +24,46 @@ export class FarmerCreateProduct {
   toastMessage = signal<string>('');
   isSubmitting = signal<boolean>(false);
   selectedImageFile = signal<File | null>(null);
+  imagePreviewUrl = signal<string | null>(null);
+
+  // Selection mode: existing catalog product vs new product
+  mode = signal<'existing' | 'new'>('existing');
+  productSearch = signal<string>('');
+  selectedProductId = signal<string>('');
+
+  existingProducts = computed(() => this.productService.getProducts());
+  filteredProducts = computed(() => {
+    const normalize = (value: string) =>
+      value
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase();
+
+    const q = normalize(this.productSearch().trim());
+    const list = this.existingProducts();
+    if (!q) return list;
+    return list.filter(
+      (p) =>
+        normalize(p.name).includes(q) ||
+        normalize(p.frenchName).includes(q)
+    );
+  });
+  selectedProduct = computed(() =>
+    this.existingProducts().find((p) => p.id === this.selectedProductId()) || null
+  );
+
+  // Detect duplicate product name (case-insensitive)
+  duplicateProduct = computed(() => {
+    const name = this.prodName().trim().toLowerCase();
+    if (!name) return null;
+    return (
+      this.existingProducts().find(
+        (p) =>
+          p.name.trim().toLowerCase() === name ||
+          p.frenchName.trim().toLowerCase() === name
+      ) || null
+    );
+  });
 
   // Product Fields
   prodName = signal<string>('');
@@ -37,7 +77,7 @@ export class FarmerCreateProduct {
   prodConservation = signal<string>('Conserver dans un endroit frais et aéré');
   prodDesc = signal<string>('');
 
-  // Assignment Toggles
+  // Assignment Toggles (an offer is always mandatory)
   attachOffer = signal<boolean>(true);
   attachHarvest = signal<boolean>(true);
 
@@ -60,38 +100,92 @@ export class FarmerCreateProduct {
   harvestStatus = signal<'Planifiée' | 'En cours' | 'Récoltée' | 'Commercialisée'>('Récoltée');
   harvestNotes = signal<string>('');
 
-  // Image Presets
-  imagePresets = [
-    { label: 'Oranges / Agrumes', url: 'https://images.unsplash.com/photo-1547514701-42782101795e?w=600&q=80' },
-    { label: 'Avocats', url: 'https://images.unsplash.com/photo-1523049673857-eb18f1d7b578?w=600&q=80' },
-    { label: 'Tomates fermières', url: 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=600&q=80' },
-    { label: 'Fraises fraîches', url: 'https://images.unsplash.com/photo-1543528176-61b239494933?w=600&q=80' },
-    { label: 'Huile d\'Olive', url: 'https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?w=600&q=80' },
-    { label: 'Grenades', url: 'https://images.unsplash.com/photo-1615485290382-441e4d049cb5?w=600&q=80' },
-    { label: 'Dattes du Sud', url: 'https://images.unsplash.com/photo-1546548970-71785318a17b?w=600&q=80' },
-    { label: 'Miel de Thym', url: 'https://images.unsplash.com/photo-1587049352846-4a222e784d38?w=600&q=80' }
-  ];
-
   constructor() {
     this.prodOrigin.set(this.farmer().location);
-    this.offerFarmerNote.set(`Produit cultivé avec fierté à ${this.farmer().location} par ${this.farmer().farmName}. Fraîcheur garantie.`);
+    this.offerFarmerNote.set(
+      `Produit cultivé avec fierté à ${this.farmer().location} par ${this.farmer().farmName}. Fraîcheur garantie.`
+    );
+  }
+
+  onImageUrlInput(url: string) {
+    this.prodImage.set(url);
+    this.revokePreviewUrl();
+    this.selectedImageFile.set(null);
   }
 
   onImageFileSelected(event: Event) {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0] ?? null;
     this.selectedImageFile.set(file);
+    this.revokePreviewUrl();
+    if (file) {
+      this.imagePreviewUrl.set(URL.createObjectURL(file));
+    }
+  }
+
+  private revokePreviewUrl() {
+    const prev = this.imagePreviewUrl();
+    if (prev && prev.startsWith('blob:')) {
+      URL.revokeObjectURL(prev);
+    }
+    this.imagePreviewUrl.set(null);
+  }
+
+  setMode(mode: 'existing' | 'new') {
+    this.mode.set(mode);
+    // An offer is always required
+    this.attachOffer.set(true);
+    this.toastMessage.set('');
+  }
+
+  selectExistingProduct(product: Product) {
+    this.selectedProductId.set(product.id);
+    const cleanedUnit = product.unit.replace(/[()]/g, '').trim();
+    if (cleanedUnit) {
+      this.prodUnit.set(cleanedUnit);
+    }
+    this.mode.set('existing');
+  }
+
+  useDuplicateProduct() {
+    const dup = this.duplicateProduct();
+    if (dup) {
+      this.selectExistingProduct(dup);
+    }
   }
 
   submitProduct() {
-    if (!this.prodName().trim()) {
-      alert('Veuillez renseigner le nom du nouveau produit.');
+    // 1. Offer is always mandatory
+    if (this.offerPrice() === null || this.offerPrice() <= 0) {
+      this.toastMessage.set('❌ Veuillez renseigner un prix de vente valide (strictement positif).');
+      return;
+    }
+    if (this.offerStock() === null || this.offerStock() <= 0) {
+      this.toastMessage.set('❌ Veuillez renseigner un stock initial disponible (strictement positif).');
       return;
     }
 
-    if (!this.attachOffer() && !this.attachHarvest()) {
-      alert('Veuillez affecter au moins une offre de vente ou une récolte à ce nouveau produit.');
-      return;
+    // 2. Validate product selection or new product fields
+    const isExistingMode = this.mode() === 'existing';
+    if (isExistingMode) {
+      if (!this.selectedProduct()) {
+        this.toastMessage.set(
+          '❌ Veuillez sélectionner un produit existant ou choisir "Nouveau produit + Offre".'
+        );
+        return;
+      }
+    } else {
+      if (!this.prodName().trim()) {
+        this.toastMessage.set('❌ Veuillez renseigner le nom du nouveau produit.');
+        return;
+      }
+      const duplicate = this.duplicateProduct();
+      if (duplicate) {
+        this.toastMessage.set(
+          `❌ Le produit "${duplicate.name}" existe déjà. Sélectionnez-le dans le catalogue pour créer votre offre.`
+        );
+        return;
+      }
     }
 
     const farmerUuid = this.productService.getActiveFarmerUuid();
@@ -102,68 +196,64 @@ export class FarmerCreateProduct {
         ? this.harvestDate()
         : todayIso;
 
-      this.productService
-        .createProductApi(
-          {
-            designation: this.prodName().trim(),
-            description:
-              this.prodDesc().trim() ||
-              `Produit frais et authentique issu du terroir de ${this.farmer().location}.`,
-            categorie: toMs2Categorie(this.prodCategory()),
-            creeParAgriculteurId: farmerUuid,
-          },
-          this.selectedImageFile()
-        )
-        .pipe(
-          switchMap((createdProd) => {
-            const needHarvest = this.attachHarvest() || this.attachOffer();
-            const harvest$ = needHarvest
-              ? this.productService.declareHarvestApi({
-                  produitId: createdProd.id,
-                  agriculteurId: farmerUuid,
-                  quantiteTotale: this.attachHarvest()
-                    ? this.harvestQty()
-                    : this.offerStock(),
-                  dateRecolte,
-                  dateDisponibilite: dateRecolte,
-                  description:
-                    this.harvestNotes() ||
-                    this.harvestParcel() ||
-                    'Récolte déclarée à la création du produit',
-                })
-              : of(null);
+      const targetProduct$ = isExistingMode
+        ? of(this.selectedProduct()!)
+        : this.productService.createProductApi(
+            {
+              designation: this.prodName().trim(),
+              description:
+                this.prodDesc().trim() ||
+                `Produit frais et authentique issu du terroir de ${this.farmer().location}.`,
+              categorie: toMs2Categorie(this.prodCategory()),
+              creeParAgriculteurId: farmerUuid,
+            },
+            this.selectedImageFile()
+          );
 
-            return harvest$.pipe(
-              switchMap(() =>
-                this.attachOffer()
-                  ? this.productService.createOfferApi(
-                      {
-                        produitId: createdProd.id,
-                        agriculteurId: farmerUuid,
-                        prix: this.offerPrice(),
-                        quantite: this.offerStock(),
-                        dateDisponibilite: todayIso,
-                      },
-                      true
-                    )
-                  : of(null)
-              ),
-              switchMap(() => of(createdProd))
-            );
-          })
+      targetProduct$
+        .pipe(
+          switchMap((targetProd) =>
+            this.productService
+              .declareHarvestApi({
+                produitId: targetProd.id,
+                agriculteurId: farmerUuid,
+                quantiteTotale: this.attachHarvest()
+                  ? this.harvestQty()
+                  : this.offerStock(),
+                dateRecolte,
+                dateDisponibilite: dateRecolte,
+                description:
+                  this.harvestNotes() ||
+                  this.harvestParcel() ||
+                  'Récolte déclarée à la création de l\'offre',
+              })
+              .pipe(
+                switchMap(() =>
+                  this.productService.createOfferApi(
+                    {
+                      produitId: targetProd.id,
+                      agriculteurId: farmerUuid,
+                      prix: this.offerPrice(),
+                      quantite: this.offerStock(),
+                      dateDisponibilite: todayIso,
+                    },
+                    true
+                  )
+                ),
+                switchMap(() => of(targetProd))
+              )
+          )
         )
         .subscribe({
-          next: (createdProd) => {
+          next: (targetProd) => {
             this.isSubmitting.set(false);
             this.toastMessage.set(
-              `🎉 Produit "${createdProd.name}" enregistré dans MS2 avec succès !`
+              isExistingMode
+                ? `🎉 Offre publiée avec succès sur "${targetProd.name}" !`
+                : `🎉 Produit "${targetProd.name}" créé et offre publiée avec succès !`
             );
             setTimeout(() => {
-              if (this.attachOffer()) {
-                this.router.navigate(['/espace-agriculteur/offres']);
-              } else {
-                this.router.navigate(['/espace-agriculteur/recoltes']);
-              }
+              this.router.navigate(['/espace-agriculteur/offres']);
             }, 1000);
           },
           error: (err: Error) => {
@@ -175,98 +265,102 @@ export class FarmerCreateProduct {
     }
 
     const farmer = this.farmer();
-    const productId = 'prod-' + Date.now();
+    let targetProduct: Product;
 
-    const createdProduct: Product = {
-      id: productId,
-      name: this.prodName().trim(),
-      frenchName: this.prodName().trim(),
-      category: this.prodCategory(),
-      isBio: this.prodIsBio(),
-      isNonTraite: this.prodIsNonTraite(),
-      unit: this.prodUnit().startsWith('(') ? this.prodUnit() : `(${this.prodUnit()})`,
-      image: this.prodImage(),
-      gallery: [this.prodImage()],
-      sku: 'AGRI-' + Math.floor(1000 + Math.random() * 9000),
-      tags: [this.prodCategory().toUpperCase(), 'TERROIR', 'NOUVEAU'],
-      shortDescription: this.prodDesc() || `Produit frais et authentique issu du terroir de ${farmer.location}.`,
-      fullDescription: this.prodDesc() || `Produit frais et authentique issu du terroir de ${farmer.location}.`,
-      additionalInfo: {
-        origin: this.prodOrigin() || farmer.location,
-        conservation: this.prodConservation() || 'À conserver au frais',
-        variety: this.prodVariety() || this.prodName(),
-        packaging: 'Caisse fermière recyclable'
-      },
-      rating: 5.0,
-      reviewsCount: 1,
-      viewersCount: 3,
-      soldLastHours: 0,
-      offers: []
-    };
-
-    // 1. Attach offer if checked
-    if (this.attachOffer()) {
-      const offerId = 'off-' + Date.now();
-      const newOffer: FarmerOffer = {
-        id: offerId,
-        farmerId: farmer.id,
-        farmerName: farmer.name,
-        farmName: farmer.farmName,
-        farmerAvatar: farmer.avatar,
-        location: farmer.location,
-        region: farmer.region,
-        distanceKm: 22,
-        rating: farmer.rating,
-        reviewsCount: farmer.reviewsCount,
-        price: this.offerPrice(),
-        originalPrice: this.offerOriginalPrice() || undefined,
-        unit: this.prodUnit().replace(/[()]/g, '').trim(),
-        minOrderQuantity: this.offerMinQty(),
-        availableStock: this.offerStock(),
-        harvestDate: this.offerHarvestDate(),
-        certification: this.offerCertification(),
-        deliveryTime: this.offerDeliveryTime(),
-        farmerNote: this.offerFarmerNote(),
-        isBestPrice: true,
-        status: 'Actif'
+    if (isExistingMode) {
+      targetProduct = this.selectedProduct()!;
+    } else {
+      const productId = 'prod-' + Date.now();
+      targetProduct = {
+        id: productId,
+        name: this.prodName().trim(),
+        frenchName: this.prodName().trim(),
+        category: this.prodCategory(),
+        isBio: this.prodIsBio(),
+        isNonTraite: this.prodIsNonTraite(),
+        unit: this.prodUnit().startsWith('(') ? this.prodUnit() : `(${this.prodUnit()})`,
+        image: this.prodImage(),
+        gallery: [this.prodImage()],
+        sku: 'AGRI-' + Math.floor(1000 + Math.random() * 9000),
+        tags: [this.prodCategory().toUpperCase(), 'TERROIR', 'NOUVEAU'],
+        shortDescription:
+          this.prodDesc() || `Produit frais et authentique issu du terroir de ${farmer.location}.`,
+        fullDescription:
+          this.prodDesc() || `Produit frais et authentique issu du terroir de ${farmer.location}.`,
+        additionalInfo: {
+          origin: this.prodOrigin() || farmer.location,
+          conservation: this.prodConservation() || 'À conserver au frais',
+          variety: this.prodVariety() || this.prodName(),
+          packaging: 'Caisse fermière recyclable',
+        },
+        rating: 5.0,
+        reviewsCount: 1,
+        viewersCount: 3,
+        soldLastHours: 0,
+        offers: [],
       };
-      createdProduct.offers.push(newOffer);
     }
 
-    // Add product to catalogue
-    this.productService.addProduct(createdProduct);
+    const newOffer: FarmerOffer = {
+      id: 'off-' + Date.now(),
+      farmerId: farmer.id,
+      farmerName: farmer.name,
+      farmName: farmer.farmName,
+      farmerAvatar: farmer.avatar,
+      location: farmer.location,
+      region: farmer.region,
+      distanceKm: 22,
+      rating: farmer.rating,
+      reviewsCount: farmer.reviewsCount,
+      price: this.offerPrice(),
+      originalPrice: this.offerOriginalPrice() || undefined,
+      unit: this.prodUnit().replace(/[()]/g, '').trim(),
+      minOrderQuantity: this.offerMinQty(),
+      availableStock: this.offerStock(),
+      harvestDate: this.offerHarvestDate(),
+      certification: this.offerCertification(),
+      deliveryTime: this.offerDeliveryTime(),
+      farmerNote: this.offerFarmerNote(),
+      isBestPrice: true,
+      status: 'Actif',
+    };
 
-    // 2. Attach harvest if checked
+    if (isExistingMode) {
+      this.productService.addOfferToProduct(targetProduct.id, newOffer);
+    } else {
+      targetProduct.offers.push(newOffer);
+      this.productService.addProduct(targetProduct);
+    }
+
     if (this.attachHarvest()) {
       const harvestId = 'harv-' + Date.now();
       const newHarvest: Harvest = {
         id: harvestId,
         farmerId: farmer.id,
-        productId: createdProduct.id,
-        productName: createdProduct.name,
-        productImage: createdProduct.image,
-        productCategory: createdProduct.category,
+        productId: targetProduct.id,
+        productName: targetProduct.name,
+        productImage: targetProduct.image,
+        productCategory: targetProduct.category,
         parcelName: this.harvestParcel(),
         harvestDate: this.harvestDate(),
         quantity: this.harvestQty(),
-        unit: createdProduct.unit.replace(/[()]/g, '').trim(),
+        unit: targetProduct.unit.replace(/[()]/g, '').trim(),
         qualityGrade: this.harvestGrade(),
         method: this.harvestMethod(),
         status: this.harvestStatus(),
         notes: this.harvestNotes(),
-        syncedWithStock: true
+        syncedWithStock: true,
       };
       this.productService.addHarvest(newHarvest);
     }
 
-    // Success notification & redirect
-    this.toastMessage.set(`🎉 Produit "${createdProduct.name}" créé avec succès avec ses affectations !`);
+    this.toastMessage.set(
+      isExistingMode
+        ? `🎉 Offre ajoutée au produit "${targetProduct.name}" avec succès !`
+        : `🎉 Produit "${targetProduct.name}" créé avec son offre !`
+    );
     setTimeout(() => {
-      if (this.attachOffer()) {
-        this.router.navigate(['/espace-agriculteur/offres']);
-      } else {
-        this.router.navigate(['/espace-agriculteur/recoltes']);
-      }
+      this.router.navigate(['/espace-agriculteur/offres']);
     }, 1200);
   }
 }

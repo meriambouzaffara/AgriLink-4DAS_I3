@@ -19,8 +19,8 @@
         <div class="cpc-title">
           <i class="fa fa-sparkles"></i>
           <div>
-            <h2>Création Complète de Produit &amp; Affectation Immédiate</h2>
-            <p>Ajoutez une nouvelle variété au catalogue AgriLink et affectez-lui directement une offre commerciale et/ou une récolte.</p>
+            <h2>Création d'Offre — Produit Existant ou Nouveau Produit</h2>
+            <p>Sélectionnez un produit déjà présent dans le catalogue AgriLink, ou ajoutez un nouveau produit obligatoirement associé à une offre commerciale.</p>
           </div>
         </div>
         <a routerLink="/espace-agriculteur" class="btn-back">← Retour Tableau de Bord</a>
@@ -29,41 +29,125 @@
       <form class="cpc-form" (ngSubmit)="submitProduct()">
 
         <!-- ============================================== -->
-        <!-- SECTION 1: FICHE PRODUIT -->
+        <!-- SECTION 1: SELECTION OU CREATION DE PRODUIT -->
         <!-- ============================================== -->
         <div class="form-block">
           <div class="form-block__title">
             <span class="step-num">1</span>
-            <h3>Informations Générales du Produit</h3>
-          </div>
-
-          <div class="form-grid-2">
-            <div class="form-group">
-              <label class="form-label">Nom du Produit *</label>
-              <input 
-                type="text" 
-                class="form-control" 
-                placeholder="Ex: Pêches Rouges de Mornag, Figues de Djebba..."
-                [value]="prodName()"
-                (input)="prodName.set($any($event.target).value)"
-                required
-              >
-            </div>
-
-            <div class="form-group">
-              <label class="form-label">Catégorie *</label>
-              <select 
-                class="form-control"
-                [value]="prodCategory()"
-                (change)="prodCategory.set($any($event.target).value)"
-              >
-                <option value="Fruits">Fruits</option>
-                <option value="Legumes">Légumes</option>
-                <option value="Herbes">Herbes Aromatiques</option>
-                <option value="Epicerie">Épicerie Fermière</option>
-              </select>
+            <div class="fbt-text">
+              <h3>Choix du Produit</h3>
+              <p>Utilisez un produit existant ou créez un nouveau produit unique (obligatoirement lié à une offre).</p>
             </div>
           </div>
+
+          <!-- Mode Switcher -->
+          <div class="mode-switcher">
+            <button
+              type="button"
+              class="mode-btn"
+              [class.active]="mode() === 'existing'"
+              (click)="setMode('existing')"
+            >
+              <i class="fa fa-list"></i>
+              Produit existant ({{ existingProducts().length }})
+            </button>
+            <button
+              type="button"
+              class="mode-btn"
+              [class.active]="mode() === 'new'"
+              (click)="setMode('new')"
+            >
+              <i class="fa fa-plus-circle"></i>
+              Nouveau produit + Offre
+            </button>
+          </div>
+
+          @if (mode() === 'existing') {
+            <div class="existing-product-picker animate-fade">
+              <div class="form-group">
+                <label class="form-label">Rechercher un produit du catalogue</label>
+                <input
+                  type="text"
+                  class="form-control"
+                  placeholder="Rechercher par nom de produit..."
+                  [value]="productSearch()"
+                  (input)="productSearch.set($any($event.target).value)"
+                >
+              </div>
+
+              @if (filteredProducts().length === 0) {
+                <div class="empty-catalog-hint">
+                  <span>Aucun produit ne correspond à votre recherche.</span>
+                  <button type="button" class="link-action" (click)="setMode('new')">
+                    Créer un nouveau produit
+                  </button>
+                </div>
+              } @else {
+                <div class="product-picker-grid">
+                  @for (p of filteredProducts(); track p.id) {
+                    <button
+                      type="button"
+                      class="product-picker-card"
+                      [class.selected]="selectedProductId() === p.id"
+                      (click)="selectExistingProduct(p)"
+                    >
+                      <img [src]="p.image" [alt]="p.name" class="ppc-img">
+                      <div class="ppc-info">
+                        <strong>{{ p.name }}</strong>
+                        <span>{{ p.category }} · {{ p.unit }}</span>
+                      </div>
+                      @if (selectedProductId() === p.id) {
+                        <i class="fa fa-check-circle ppc-check"></i>
+                      }
+                    </button>
+                  }
+                </div>
+              }
+            </div>
+          } @else {
+            <div class="animate-fade">
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label class="form-label">Nom du Produit *</label>
+                  <input 
+                    type="text" 
+                    class="form-control" 
+                    placeholder="Ex: Pêches Rouges de Mornag, Figues de Djebba..."
+                    [value]="prodName()"
+                    (input)="prodName.set($any($event.target).value)"
+                    required
+                  >
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label">Catégorie *</label>
+                  <select 
+                    class="form-control"
+                    [value]="prodCategory()"
+                    (change)="prodCategory.set($any($event.target).value)"
+                  >
+                    <option value="Fruits">Fruits</option>
+                    <option value="Legumes">Légumes</option>
+                    <option value="Herbes">Herbes Aromatiques</option>
+                    <option value="Epicerie">Épicerie Fermière</option>
+                  </select>
+                </div>
+              </div>
+
+              @if (duplicateProduct(); as dup) {
+                <div class="duplicate-warning">
+                  <div class="dw-text">
+                    <i class="fa fa-exclamation-triangle"></i>
+                    <span>
+                      Le produit <strong>"{{ dup.name }}"</strong> existe déjà dans le catalogue.
+                      Vous ne pouvez pas l'ajouter comme nouveau produit.
+                    </span>
+                  </div>
+                  <button type="button" class="btn-use-existing" (click)="useDuplicateProduct()">
+                    Sélectionner ce produit
+                  </button>
+                </div>
+              }
 
           <div class="form-grid-3">
             <div class="form-group">
@@ -104,7 +188,7 @@
             </div>
           </div>
 
-          <!-- Image & Presets -->
+          <!-- Image Upload & URL -->
           <div class="form-grid-2">
             <div class="form-group">
               <label class="form-label">Photo du Produit (URL)</label>
@@ -112,12 +196,12 @@
                 type="text" 
                 class="form-control" 
                 [value]="prodImage()"
-                (input)="prodImage.set($any($event.target).value)"
+                (input)="onImageUrlInput($any($event.target).value)"
               >
             </div>
 
             <div class="form-group">
-              <label class="form-label">Ou téléverser une photo (Cloudinary MS2)</label>
+              <label class="form-label">Ou téléverser une photo</label>
               <input 
                 type="file" 
                 accept="image/*"
@@ -127,49 +211,13 @@
             </div>
           </div>
 
-          <div class="image-preset-picker">
-            <span class="ipp-label">Suggestions de photos agricoles en 1 clic :</span>
-            <div class="ipp-chips">
-              @for (preset of imagePresets; track preset.label) {
-                <button 
-                  type="button" 
-                  class="ipp-chip" 
-                  [class.active]="prodImage() === preset.url"
-                  (click)="prodImage.set(preset.url)"
-                >
-                  {{ preset.label }}
-                </button>
-              }
-            </div>
-          </div>
-
           <!-- Live Image Preview -->
           <div class="image-preview-box">
-            <img [src]="prodImage()" alt="Aperçu Produit" class="ipb-img">
+            <img [src]="imagePreviewUrl() || prodImage()" alt="Aperçu Produit" class="ipb-img">
             <div class="ipb-text">
               <strong>Aperçu du Produit</strong>
               <span>Ce visuel apparaîtra sur la Marketplace et la fiche produit détaillée.</span>
             </div>
-          </div>
-
-          <div class="checkbox-row">
-            <label class="custom-checkbox">
-              <input 
-                type="checkbox" 
-                [checked]="prodIsBio()" 
-                (change)="prodIsBio.set(!prodIsBio())"
-              >
-              <span>🌿 Certifié 100% Biologique</span>
-            </label>
-
-            <label class="custom-checkbox">
-              <input 
-                type="checkbox" 
-                [checked]="prodIsNonTraite()" 
-                (change)="prodIsNonTraite.set(!prodIsNonTraite())"
-              >
-              <span>✓ Non Traité après récolte</span>
-            </label>
           </div>
 
           <div class="form-group">
@@ -182,26 +230,21 @@
               (input)="prodDesc.set($any($event.target).value)"
             ></textarea>
           </div>
+            </div>
+          }
         </div>
 
         <!-- ============================================== -->
-        <!-- SECTION 2: AFFECTATION COMMERCIALE (OFFRE) -->
+        <!-- SECTION 2: AFFECTATION COMMERCIALE (OFFRE OBLIGATOIRE) -->
         <!-- ============================================== -->
-        <div class="form-block" [class.form-block-disabled]="!attachOffer()">
+        <div class="form-block">
           <div class="form-block__title">
             <span class="step-num step-offer">2</span>
             <div class="fbt-text">
-              <h3>Affecter une Offre Commerciale (Marketplace)</h3>
-              <p>Activez cette section pour mettre directement en vente ce produit auprès des consommateurs.</p>
+              <h3>Offre Commerciale (Marketplace)</h3>
+              <p>Obligatoire : un nouveau produit ne peut pas être ajouté sans être associé à une offre de vente.</p>
             </div>
-            <label class="switch-toggle">
-              <input 
-                type="checkbox" 
-                [checked]="attachOffer()" 
-                (change)="attachOffer.set(!attachOffer())"
-              >
-              <span class="slider"></span>
-            </label>
+            <span class="required-badge">Obligatoire</span>
           </div>
 
           @if (attachOffer()) {
@@ -392,9 +435,17 @@
         <!-- SUBMIT BAR -->
         <div class="submit-action-bar">
           <a routerLink="/espace-agriculteur" class="btn-cancel-large">Annuler</a>
-          <button type="submit" class="btn-submit-large">
+          <button
+            type="submit"
+            class="btn-submit-large"
+            [disabled]="isSubmitting() || (mode() === 'new' && !!duplicateProduct())"
+          >
             <i class="fa fa-check-circle"></i>
-            <span>Créer le Produit &amp; Publier les Affectations</span>
+            @if (mode() === 'existing') {
+              <span>Publier l'Offre sur ce Produit</span>
+            } @else {
+              <span>Créer le Produit &amp; Publier l'Offre</span>
+            }
           </button>
         </div>
 
